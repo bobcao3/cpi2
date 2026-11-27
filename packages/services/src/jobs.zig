@@ -136,16 +136,24 @@ pub fn status(self: Self, c: Context, job: Job) !j.Value {
     };
     c.warnSize("process.backend", "status record bytes", bytes.len, 16384);
     if (bytes.len == 0) return result;
-    const record = try j.parse(c.allocator, bytes);
-    const session = j.get(record, "session");
-    const output_bytes = j.get(session, "bytes");
-    if (output_bytes == .integer and output_bytes.integer >= 0) c.warnSize("process.backend", "retained log bytes", @intCast(output_bytes.integer), expected_backend_log_bytes);
-    const exit_code = j.get(session, "exit_code");
-    try j.put(c.allocator, &result, "exit_code", exit_code);
-    try j.put(c.allocator, &result, "pid", j.get(session, "pid"));
+    const a = c.allocator;
+    const fields = try j.Cursor.selectFromSlice(enum { session, error_name }, a, bytes);
+    const session = if (fields.get(.session)) |raw| if (raw.kind == .object_begin)
+        try j.Cursor.selectFromSlice(enum { bytes, exit_code, pid }, a, raw.bytes)
+    else
+        null else null;
+    var exit_code: j.Value = .null;
+    if (session) |record| {
+        if (record.get(.bytes)) |raw| if (raw.integer()) |n| {
+            if (n >= 0) c.warnSize("process.backend", "retained log bytes", @intCast(n), expected_backend_log_bytes);
+        };
+        if (record.get(.exit_code)) |raw| exit_code = try j.parse(a, raw.bytes);
+        if (record.get(.pid)) |raw| try j.put(a, &result, "pid", try j.parse(a, raw.bytes));
+    }
+    try j.put(a, &result, "exit_code", exit_code);
     const state = if (exit_code != .null) "completed" else if (j.get(result, "detached").bool) "detached" else "running";
     try j.put(c.allocator, &result, "status", .{ .string = state });
-    try j.put(c.allocator, &result, "backend_error", j.get(record, "error_name"));
+    try j.put(a, &result, "backend_error", if (fields.get(.error_name)) |raw| try j.parse(a, raw.bytes) else .null);
     return result;
 }
 

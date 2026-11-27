@@ -46,35 +46,29 @@ fn obsolete(name: []const u8) bool {
     }
     return false;
 }
-fn hasObsolete(value: j.Value) bool {
-    switch (value) {
-        .object => |object| {
-            var entries = object.iterator();
-            while (entries.next()) |entry| {
-                if (obsolete(entry.key_ptr.*) or hasObsolete(entry.value_ptr.*)) return true;
-            }
-        },
-        .array => |array| for (array.items) |item| if (hasObsolete(item)) return true,
-        else => {},
-    }
-    return false;
+fn checkOptionKey(key: []const u8) error{InvalidArgument}!void {
+    if (obsolete(key)) return error.InvalidArgument;
 }
+
 fn memoryBytes(options: []const u8) !usize {
     var arena = std.heap.ArenaAllocator.init(backing);
     defer arena.deinit();
-    const parsed = try j.parse(arena.allocator(), options);
-    if (hasObsolete(parsed)) return error.InvalidArgument;
-    const resource = try budgetValue(j.get(j.get(parsed, "resources"), "memory_bytes"));
-    const limit = try budgetValue(j.get(j.get(parsed, "limits"), "memory_bytes"));
+    const a = arena.allocator();
+    try @import("json_tree").text.validateKeys(a, options, checkOptionKey);
+    const fields = try j.select(enum { resources, limits }, a, options);
+    const resource = try budgetValue(a, fields.get(.resources));
+    const limit = try budgetValue(a, fields.get(.limits));
     if (resource != null and limit != null and resource.? != limit.?) return error.InvalidArgument;
     return resource orelse limit orelse types.default_memory_bytes;
 }
-fn budgetValue(value: j.Value) !?usize {
-    if (value == .null) return null;
-    if (value != .integer or value.integer <= 0) return error.InvalidArgument;
-    const bytes = std.math.cast(usize, value.integer) orelse return error.InvalidArgument;
-    if (bytes == 0) return error.InvalidArgument;
-    return bytes;
+
+fn budgetValue(a: std.mem.Allocator, raw: ?@import("json_tree").text.Cursor.Raw) !?usize {
+    const fields = try j.select(enum { memory_bytes }, a, (raw orelse return null).bytes);
+    const value = fields.get(.memory_bytes) orelse return null;
+    if (value.kind == .null) return null;
+    const integer = value.integer() orelse return error.InvalidArgument;
+    if (integer <= 0) return error.InvalidArgument;
+    return std.math.cast(usize, integer) orelse error.InvalidArgument;
 }
 
 pub fn init(config: *const api.cpi_agent_config, seed: j.Value) !*Foreign {
@@ -220,8 +214,10 @@ fn call(self: *Foreign, allocator: std.mem.Allocator, io: std.Io, method: []cons
     const result = if (operation.kind == api.CPI_AGENT_IO_DONE and operation.data.items.len > 0) blk: {
         var arena = std.heap.ArenaAllocator.init(allocator);
         defer arena.deinit();
-        const terminal = try j.parse(arena.allocator(), if (operation.result.len == 0) "{}" else operation.result);
-        if (j.get(terminal, "body") != .null) break :blk try allocator.dupe(u8, operation.result);
+        if (operation.result.len != 0) {
+            const fields = try @import("json_tree").text.selectValidated(enum { body }, arena.allocator(), operation.result);
+            if (fields.get(.body)) |body| if (body.kind != .null) break :blk try allocator.dupe(u8, operation.result);
+        }
         const body = try j.parse(arena.allocator(), operation.data.items);
         break :blk try j.encode(allocator, .{ .body = body, .status = if (operation.meta) |meta| j.get(meta.value, "status") else j.integer(200) });
     } else try allocator.dupe(u8, if (operation.result.len == 0) "{}" else operation.result);

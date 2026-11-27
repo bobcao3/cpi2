@@ -147,10 +147,28 @@ pub const Registry = struct {
         return (self.operations.get(endpoint) orelse return error.UnsupportedEndpoint).operation;
     }
 
-    pub fn validate(self: *const Registry, context: Context, endpoint: []const u8, args: json.Value) !*const Operation {
-        const operation = try self.resolve(endpoint);
-        try operation.validate_arguments(context.allocator, args);
-        return operation;
+    /// Prepared arguments are scoped to one dispatch and the context allocator.
+    pub const Prepared = struct {
+        binding: Binding,
+        args: json.Value,
+        typed: ?*const anyopaque,
+
+        pub fn dispatch(self: Prepared, context: Context) !json.Value {
+            try context.io.checkCancel();
+            const operation = self.binding.operation;
+            const endpoint = operation.name;
+            context.warnSize(endpoint, "argument JSON nesting depth", try json.depth(context.allocator, self.args), json.expected_depth);
+            context.warnSize(endpoint, "argument bytes", try encodedSize(context.allocator, self.args), operation.limits.arguments);
+            const result = try operation.call_prepared(self.binding.context, context, self.args, self.typed);
+            context.warnSize(endpoint, "result JSON nesting depth", try json.depth(context.allocator, result), json.expected_depth);
+            context.warnSize(endpoint, "result bytes", try encodedSize(context.allocator, result), operation.limits.result);
+            return result;
+        }
+    };
+
+    pub fn prepare(self: *const Registry, scratch: std.mem.Allocator, endpoint: []const u8, args: json.Value) !Prepared {
+        const binding = self.operations.get(endpoint) orelse return error.UnsupportedEndpoint;
+        return .{ .binding = binding, .args = args, .typed = try binding.operation.prepare_arguments(scratch, args) };
     }
 
     pub fn dispatchGranted(self: *const Registry, context: Context, grants: []const *const Operation, endpoint: []const u8, args: json.Value) !json.Value {
@@ -159,17 +177,28 @@ pub const Registry = struct {
         return error.PermissionDenied;
     }
 
+    /// The CLI has no JSON policy callback. Decode the operation's schema
+    /// directly unless the implementation consumes the original wire Value.
+    pub fn dispatchText(self: *const Registry, context: Context, endpoint: []const u8, bytes: []const u8) !json.Value {
+        try context.io.checkCancel();
+        const binding = self.operations.get(endpoint) orelse return error.UnsupportedEndpoint;
+        const prepare_text = binding.operation.prepare_text orelse return self.dispatch(context, endpoint, try json.parse(context.allocator, bytes));
+        var scratch: std.heap.ArenaAllocator = .init(context.allocator);
+        defer scratch.deinit();
+        const args = try prepare_text(scratch.allocator(), bytes);
+        context.warnSize(endpoint, "argument wire bytes", bytes.len, binding.operation.limits.arguments);
+        const result = try binding.operation.call_prepared(binding.context, context, .null, args);
+        context.warnSize(endpoint, "result JSON nesting depth", try json.depth(context.allocator, result), json.expected_depth);
+        context.warnSize(endpoint, "result bytes", try encodedSize(context.allocator, result), binding.operation.limits.result);
+        return result;
+    }
+
     pub fn dispatch(self: *const Registry, context: Context, endpoint: []const u8, args: json.Value) !json.Value {
         try context.io.checkCancel();
-        const operation = try self.validate(context, endpoint, args);
-        context.warnSize(endpoint, "argument JSON nesting depth", try json.depth(context.allocator, args), json.expected_depth);
-        context.warnSize(endpoint, "argument bytes", try encodedSize(context.allocator, args), operation.limits.arguments);
-        const binding = self.operations.get(endpoint).?;
-        const result = try operation.call(binding.context, context, args);
-        operation.validate_result(context.allocator, result) catch return error.InvalidServiceResult;
-        context.warnSize(endpoint, "result JSON nesting depth", try json.depth(context.allocator, result), json.expected_depth);
-        context.warnSize(endpoint, "result bytes", try encodedSize(context.allocator, result), operation.limits.result);
-        return result;
+        var scratch: std.heap.ArenaAllocator = .init(context.allocator);
+        defer scratch.deinit();
+        const prepared = try self.prepare(scratch.allocator(), endpoint, args);
+        return prepared.dispatch(context);
     }
 };
 

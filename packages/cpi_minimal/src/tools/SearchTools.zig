@@ -281,20 +281,27 @@ const Grep = struct {
     const no_match_status: u32 = 1;
 
     fn line(self: *Grep, a: A, scratch: A, raw: []const u8) !bool {
-        const event = std.json.parseFromSliceLeaky(j.Value, scratch, raw, .{}) catch |err| switch (err) {
+        const Cursor = @import("json_tree").text.Cursor;
+        const event = Cursor.selectFromSlice(enum { type, data }, scratch, raw) catch |err| switch (err) {
             error.OutOfMemory => return err,
             else => return false,
         };
-        const match = j.equal(j.get(event, "type"), "match");
-        if (!match and !j.equal(j.get(event, "type"), "context")) return false;
-        const data = j.get(event, "data");
-        const file = try eventText(scratch, j.get(data, "path"));
-        const number = j.number(j.get(data, "line_number"));
+        const kind = (try (event.get(.type) orelse return false).string(scratch)) orelse return false;
+        const match = std.mem.eql(u8, kind, "match");
+        if (!match and !std.mem.eql(u8, kind, "context")) return false;
+        const payload = event.get(.data) orelse return false;
+        const data = Cursor.selectFromSlice(enum { path, line_number, lines }, scratch, payload.bytes) catch |err| switch (err) {
+            error.OutOfMemory => return err,
+            else => return false,
+        };
+        const file = try eventText(scratch, data.get(.path));
+        const line_number = data.get(.line_number) orelse return false;
+        const number = if (line_number.integer()) |n| std.math.cast(u64, n) orelse 0 else 0;
         if (file.len == 0 or number == 0) return false;
         const capped = self.matches == self.limit;
         const trailing = std.mem.eql(u8, file, self.last_path.items) and number <= self.trailing_end;
         if (!capped or trailing) {
-            const text = try eventText(scratch, j.get(data, "lines"));
+            const text = try eventText(scratch, data.get(.lines));
             var trimmed = text;
             if (std.mem.endsWith(u8, trimmed, "\n")) trimmed = trimmed[0 .. trimmed.len - 1];
             if (std.mem.endsWith(u8, trimmed, "\r")) trimmed = trimmed[0 .. trimmed.len - 1];
@@ -321,9 +328,14 @@ const Grep = struct {
     }
 };
 
-fn eventText(a: A, part: j.Value) ![]const u8 {
-    if (j.get(part, "text") == .string) return j.text(j.get(part, "text"));
-    const encoded = j.text(j.get(part, "bytes"));
+fn eventText(a: A, part: ?@import("json_tree").text.Cursor.Raw) ![]const u8 {
+    const Cursor = @import("json_tree").text.Cursor;
+    const fields = Cursor.selectFromSlice(enum { text, bytes }, a, (part orelse return "").bytes) catch |err| switch (err) {
+        error.OutOfMemory => return err,
+        else => return "",
+    };
+    if (fields.get(.text)) |raw| if (try raw.string(a)) |value| return value;
+    const encoded = (try (fields.get(.bytes) orelse return "").string(a)) orelse return "";
     const decoder = std.base64.standard.Decoder;
     const decoded = try a.alloc(u8, decoder.calcSizeForSlice(encoded) catch return "");
     decoder.decode(decoded, encoded) catch return "";

@@ -58,6 +58,11 @@ pub const Codec = struct {
     model_cancel_task: ?[]const u8 = null,
     /// Return pending provider polls to the harness with a durable wake deadline.
     defer_model_poll: bool = false,
+    /// Keep recovery data but omit provider diagnostics and request echoes.
+    /// Embedders that expose raw provider replies leave this disabled.
+    compact_model_receipts: bool = false,
+    /// Factor immutable invocation inputs out of run-slot assignments.
+    intern_runtime_snapshots: bool = false,
     /// Permit a harness to project a replacement request input into an
     /// isolated, model-only context, including raw provider tool items.
     request_input_projection: bool = false,

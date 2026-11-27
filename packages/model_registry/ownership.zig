@@ -1,9 +1,8 @@
-//! Copies across discovery/injection lifetimes retain typed metadata, not a
-//! serialized surrogate. All allocations belong to the registry arena.
 const std = @import("std");
 const registry = @import("root.zig");
 const Allocator = std.mem.Allocator;
 
+/// Deep copy into `a`; no references to the source survive.
 pub fn provider(a: Allocator, input: registry.Provider) !registry.Provider {
     var result = input;
     inline for (.{ "id", "name", "base_url", "api_key_env" }) |field| @field(result, field) = try a.dupe(u8, @field(input, field));
@@ -16,6 +15,7 @@ pub fn provider(a: Allocator, input: registry.Provider) !registry.Provider {
     return result;
 }
 
+/// Deep copy into `a`; no references to the source survive.
 pub fn model(a: Allocator, source: registry.Model) !registry.Model {
     var result = source;
     result.id = try a.dupe(u8, source.id);

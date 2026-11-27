@@ -39,36 +39,57 @@ pub fn url(allocator: Allocator, config: Config) ![]u8 {
     return std.fmt.allocPrint(allocator, "{s}/responses", .{base});
 }
 
-pub fn request(allocator: Allocator, config: Config, input: Value, descriptors: Value) ![]u8 {
+const lua_tool = .{
+    .type = "function",
+    .name = "execute_lua",
+    .description = "Run a safe Luau program using registered tools and persistent ctx.",
+    .strict = true,
+    .parameters = .{
+        .type = "object",
+        .properties = .{ .source = .{ .type = "string" } },
+        .required = .{"source"},
+        .additionalProperties = false,
+    },
+};
+const RequestBody = struct {
+    model: []const u8,
+    instructions: []const u8,
+    input: Value,
+    reasoning: ?struct { effort: []const u8 },
+    max_output_tokens: u32,
+    stream: bool = false,
+    store: bool = false,
+    parallel_tool_calls: bool = false,
+    include: struct { []const u8 } = .{"reasoning.encrypted_content"},
+    tool_choice: []const u8 = "auto",
+    tools: struct { @TypeOf(lua_tool) } = .{lua_tool},
+};
+
+fn makeRequest(a: Allocator, config: Config, input: Value, descriptors: Value) !RequestBody {
     if (config.model.len == 0 or (config.reasoning_effort != null and config.reasoning_effort.?.len == 0) or config.max_output_tokens == 0)
         return error.InvalidConfig;
     if (input != .array) return error.InvalidInput;
-    const instructions = try openai.instructions(allocator, config.instructions, descriptors);
-    defer allocator.free(instructions);
-    return std.json.Stringify.valueAlloc(allocator, .{
+    return .{
         .model = config.model,
-        .instructions = instructions,
+        .instructions = try openai.instructions(a, config.instructions, descriptors),
         .input = input,
         .reasoning = if (config.reasoning_effort) |effort| .{ .effort = effort } else null,
         .max_output_tokens = config.max_output_tokens,
-        .stream = false,
-        .store = false,
-        .parallel_tool_calls = false,
-        .include = .{"reasoning.encrypted_content"},
-        .tool_choice = "auto",
-        .tools = .{.{
-            .type = "function",
-            .name = "execute_lua",
-            .description = "Run a safe Luau program using registered tools and persistent ctx.",
-            .strict = true,
-            .parameters = .{
-                .type = "object",
-                .properties = .{ .source = .{ .type = "string" } },
-                .required = .{"source"},
-                .additionalProperties = false,
-            },
-        }},
-    }, .{ .emit_null_optional_fields = false });
+    };
+}
+
+pub fn request(a: Allocator, config: Config, input: Value, descriptors: Value) ![]u8 {
+    const body = try makeRequest(a, config, input, descriptors);
+    defer a.free(body.instructions);
+    return std.json.Stringify.valueAlloc(a, body, .{ .emit_null_optional_fields = false });
+}
+
+/// The worker journal consumes the same body as a mutable value, not as wire text.
+pub fn requestValue(a: Allocator, config: Config, input: Value, descriptors: Value) !Value {
+    const body = try makeRequest(a, config, input, descriptors);
+    var projected = try @import("json.zig").project(a, body);
+    if (body.reasoning == null) _ = projected.object.orderedRemove("reasoning");
+    return projected;
 }
 
 fn checkStatus(status: []const u8) !void {
@@ -383,35 +404,14 @@ pub fn retryableBody(body: Value) bool {
     return retryableFailureCode(stringField(field(body, "error") orelse return false, "code") orelse "");
 }
 
-fn streamTerminal(a: Allocator, event: Value, dialect: Dialect) !?Value {
-    const kind = stringField(event, "type") orelse return error.InvalidStreamEvent;
-    const terminal = .{
-        .{ "response.completed", "completed" },
-        .{ "response.incomplete", "incomplete" },
-        .{ "response.failed", "failed" },
-        .{ "response.cancelled", "cancelled" },
+pub const EventField = enum { type, delta, output_index, arguments, item, response, sequence_number, code, @"error" };
+pub const EventFields = std.EnumArray(EventField, ?json_text.Cursor.Raw);
+
+pub fn eventFields(a: Allocator, data: []const u8) !EventFields {
+    return json_text.Cursor.selectFromSlice(EventField, a, data) catch |err| switch (err) {
+        error.UnexpectedToken => error.InvalidStreamEvent,
+        else => err,
     };
-    inline for (terminal) |pair| {
-        if (std.mem.eql(u8, kind, pair[0])) {
-            const body = field(event, "response") orelse return error.InvalidStreamEvent;
-            if (body != .object or !std.mem.eql(u8, stringField(body, "status") orelse "", pair[1])) return error.InvalidStreamEvent;
-            return body;
-        }
-    }
-    if (dialect == .codex and std.mem.eql(u8, kind, "response.done")) {
-        const body = field(event, "response") orelse return error.InvalidStreamEvent;
-        const status = stringField(body, "status") orelse return error.InvalidStreamEvent;
-        inline for (terminal) |pair| if (std.mem.eql(u8, status, pair[1])) return body;
-        return error.InvalidStreamEvent;
-    }
-    if (std.mem.eql(u8, kind, "error")) {
-        const j = @import("json.zig");
-        var body = j.object();
-        try j.put(a, &body, "status", j.string("failed"));
-        try j.put(a, &body, "error", field(event, "error") orelse event);
-        return body;
-    }
-    return null;
 }
 
 pub const Decoder = struct {
@@ -457,87 +457,127 @@ pub const Decoder = struct {
             if (self.result == null) return error.MissingCompletedResponse;
             return;
         }
-        var parsed = try json_text.parseFromSlice(std.json.Value, self.allocator, data, .{});
-        defer parsed.deinit();
-        if (parsed.value != .object) return error.InvalidStreamEvent;
-        const object = parsed.value.object;
-        const kind = object.get("type") orelse return error.InvalidStreamEvent;
-        if (kind != .string) return error.InvalidStreamEvent;
+        var scratch: std.heap.ArenaAllocator = .init(self.allocator);
+        defer scratch.deinit();
+        const a = scratch.allocator();
+        return self.eventSelected(a, data, try eventFields(a, data), false);
+    }
+
+    pub fn eventSelected(self: *Decoder, a: Allocator, data: []const u8, fields: EventFields, keys_checked: bool) !void {
+        const Cursor = json_text.Cursor;
+        const tag = (try wireText(fields.get(.type), a)) orelse return error.InvalidStreamEvent;
         if (self.result != null) return error.EventAfterCompletedResponse;
-        if (self.start_on_event and !std.mem.eql(u8, kind.string, "error") and !std.mem.eql(u8, kind.string, "response.failed") and
-            !(self.dialect == .codex and std.mem.eql(u8, kind.string, "codex.rate_limits")))
+        const slot = if (fields.get(.output_index)) |raw| if (raw.integer()) |n| std.math.cast(u32, n) else null else null;
+        if (self.start_on_event and !std.mem.eql(u8, tag, "error") and !std.mem.eql(u8, tag, "response.failed") and
+            !(self.dialect == .codex and std.mem.eql(u8, tag, "codex.rate_limits")))
         {
             self.start_on_event = false;
             try self.notify(.started);
         }
-        if (std.mem.eql(u8, kind.string, "response.output_text.delta")) {
-            const delta = object.get("delta") orelse return error.InvalidStreamEvent;
-            if (delta != .string) return error.InvalidStreamEvent;
-            try self.notify(.{ .delta = delta.string });
-        } else if (std.mem.eql(u8, kind.string, "response.reasoning_summary_text.delta") or
-            std.mem.eql(u8, kind.string, "response.reasoning_text.delta"))
-        {
-            const slot = index(object, "output_index") orelse return;
-            if (!self.reasoning_slots.contains(slot)) return;
-            const delta = object.get("delta") orelse return error.InvalidStreamEvent;
-            if (delta != .string) return error.InvalidStreamEvent;
-            try self.notify(.{ .reasoning_delta = delta.string });
-        } else if (std.mem.eql(u8, kind.string, "response.reasoning_summary_part.done")) {
-            const slot = index(object, "output_index") orelse return;
-            if (self.reasoning_slots.contains(slot)) try self.notify(.{ .reasoning_delta = "\n\n" });
-        } else if (std.mem.eql(u8, kind.string, "response.output_item.added")) {
-            const item = object.get("item") orelse return error.InvalidStreamEvent;
-            if (item != .object) return error.InvalidStreamEvent;
-            if (self.preview != null and fieldEqual(item, "type", "reasoning")) {
-                if (index(object, "output_index")) |slot| try self.reasoning_slots.put(self.allocator, slot, {});
-                return;
-            }
-            if (!fieldEqual(item, "type", "function_call")) return;
-            const call_id = fieldText(item, "call_id") orelse return error.InvalidStreamEvent;
-            const name = fieldText(item, "name") orelse return error.InvalidStreamEvent;
-            try self.addCall(index(object, "output_index"), call_id, name, fieldText(item, "arguments") orelse "");
-        } else if (std.mem.eql(u8, kind.string, "response.function_call_arguments.delta")) {
-            const delta = object.get("delta") orelse return error.InvalidStreamEvent;
-            if (delta != .string) return error.InvalidStreamEvent;
-            const call = self.openCall(index(object, "output_index")) orelse return;
-            try self.appendArguments(call, delta.string);
-        } else if (std.mem.eql(u8, kind.string, "response.function_call_arguments.done")) {
-            const arguments = object.get("arguments") orelse return error.InvalidStreamEvent;
-            if (arguments != .string) return error.InvalidStreamEvent;
-            const call = self.openCall(index(object, "output_index")) orelse return;
-            try self.endCall(call, arguments.string);
-        } else if (std.mem.eql(u8, kind.string, "response.output_item.done")) {
-            const item = object.get("item") orelse return error.InvalidStreamEvent;
-            if (item != .object) return error.InvalidStreamEvent;
-            if (fieldEqual(item, "type", "reasoning")) {
-                if (index(object, "output_index")) |slot| _ = self.reasoning_slots.remove(slot);
-                return;
-            }
-            if (!fieldEqual(item, "type", "function_call")) return;
-            const call = self.openCall(index(object, "output_index")) orelse return;
-            try self.endCall(call, fieldText(item, "arguments") orelse "");
-        } else if (try streamTerminal(parsed.arena.allocator(), parsed.value, self.dialect)) |response| {
-            if (self.dialect == .codex) {
-                const code = if (std.mem.eql(u8, kind.string, "error"))
-                    fieldText(parsed.value, "code") orelse fieldText(field(parsed.value, "error") orelse .null, "code")
-                else
-                    fieldText(field(response, "error") orelse .null, "code");
-                self.previous_response_missing = if (code) |value| std.mem.eql(u8, value, "previous_response_not_found") else false;
-            }
-            // A provider may report the final text only in the completed
-            // response. Take it from there, then close whatever is left open so
-            // a consumer never waits for arguments that will not arrive.
-            for (jItems(response.object.get("output"))) |item| {
-                if (!fieldEqual(item, "type", "function_call")) continue;
-                const call_id = fieldText(item, "call_id") orelse continue;
-                for (self.calls.items) |*call| {
-                    if (call.ended or !std.mem.eql(u8, call.call_id, call_id)) continue;
-                    try self.endCall(call, fieldText(item, "arguments") orelse "");
+        const Event = enum { @"response.output_text.delta", @"response.reasoning_summary_text.delta", @"response.reasoning_text.delta", @"response.reasoning_summary_part.done", @"response.output_item.added", @"response.output_item.done", @"response.function_call_arguments.delta", @"response.function_call_arguments.done", @"response.completed", @"response.incomplete", @"response.failed", @"response.cancelled", @"response.done", @"error" };
+        switch (std.meta.stringToEnum(Event, tag) orelse return) {
+            .@"response.output_text.delta" => try self.notify(.{ .delta = (try wireText(fields.get(.delta), a)) orelse return error.InvalidStreamEvent }),
+            .@"response.reasoning_summary_text.delta", .@"response.reasoning_text.delta" => {
+                if (self.reasoning_slots.contains(slot orelse return)) try self.notify(.{ .reasoning_delta = (try wireText(fields.get(.delta), a)) orelse return error.InvalidStreamEvent });
+            },
+            .@"response.reasoning_summary_part.done" => {
+                if (self.reasoning_slots.contains(slot orelse return)) try self.notify(.{ .reasoning_delta = "\n\n" });
+            },
+            .@"response.output_item.added", .@"response.output_item.done" => |action| {
+                const raw = fields.get(.item) orelse return error.InvalidStreamEvent;
+                if (raw.kind != .object_begin) return error.InvalidStreamEvent;
+                const item = try Cursor.selectFromSlice(enum { type, call_id, name, arguments }, a, raw.bytes);
+                const kind = (try wireText(item.get(.type), a)) orelse return;
+                const added = action == .@"response.output_item.added";
+                if (std.mem.eql(u8, kind, "reasoning")) {
+                    if (slot) |index| {
+                        if (!added) _ = self.reasoning_slots.remove(index) else if (self.preview != null) try self.reasoning_slots.put(self.allocator, index, {});
+                    }
+                } else if (std.mem.eql(u8, kind, "function_call")) {
+                    if (added) {
+                        const id = (try wireText(item.get(.call_id), a)) orelse return error.InvalidStreamEvent;
+                        const name = (try wireText(item.get(.name), a)) orelse return error.InvalidStreamEvent;
+                        try self.addCall(slot, id, name, (try wireText(item.get(.arguments), a)) orelse "");
+                    } else if (self.openCall(slot)) |call| {
+                        try self.endCall(call, (try wireText(item.get(.arguments), a)) orelse "");
+                    }
+                }
+            },
+            .@"response.function_call_arguments.delta" => {
+                const delta = (try wireText(fields.get(.delta), a)) orelse return error.InvalidStreamEvent;
+                if (self.openCall(slot)) |call| try self.appendArguments(call, delta);
+            },
+            .@"response.function_call_arguments.done" => {
+                const arguments = (try wireText(fields.get(.arguments), a)) orelse return error.InvalidStreamEvent;
+                if (self.openCall(slot)) |call| try self.endCall(call, arguments);
+            },
+            else => |terminal| try self.terminalEvent(a, data, fields, @tagName(terminal), keys_checked),
+        }
+    }
+
+    pub fn wireText(raw: ?json_text.Cursor.Raw, a: Allocator) !?[]const u8 {
+        return if (raw) |value| value.string(a) else null;
+    }
+
+    fn terminalEvent(self: *Decoder, a: Allocator, data: []const u8, event_fields: EventFields, tag: []const u8, keys_checked: bool) !void {
+        const is_error = std.mem.eql(u8, tag, "error");
+        const done = std.mem.eql(u8, tag, "response.done");
+        if (done and self.dialect != .codex) return;
+        // This boundary exposes the whole response, including fields we don't
+        // inspect. Check decoded-key uniqueness without building the body.
+        if (!keys_checked) try json_text.validate(a, data);
+        const Cursor = json_text.Cursor;
+        if (is_error) {
+            const detail = event_fields.get(.@"error");
+            if (self.dialect == .codex) self.previous_response_missing = missingPrevious(
+                (try wireText(event_fields.get(.code), a)) orelse try errorCode(a, detail),
+            );
+            for (self.calls.items) |*call| if (!call.ended) try self.endCall(call, "");
+            self.result = try std.fmt.allocPrint(self.allocator, "{{\"status\":\"failed\",\"error\":{s}}}", .{if (detail) |raw| raw.bytes else data});
+            return;
+        }
+        const body = event_fields.get(.response) orelse return error.InvalidStreamEvent;
+        if (body.kind != .object_begin) return error.InvalidStreamEvent;
+        const fields = try Cursor.selectFromSlice(enum { status, output, @"error" }, a, body.bytes);
+        const status = (try wireText(fields.get(.status), a)) orelse return error.InvalidStreamEvent;
+        if (done) {
+            if (!std.mem.eql(u8, status, "completed") and !std.mem.eql(u8, status, "incomplete") and
+                !std.mem.eql(u8, status, "failed") and !std.mem.eql(u8, status, "cancelled")) return error.InvalidStreamEvent;
+        } else if (!std.mem.eql(u8, status, tag["response.".len..])) return error.InvalidStreamEvent;
+        if (self.dialect == .codex) self.previous_response_missing = missingPrevious(try errorCode(a, fields.get(.@"error")));
+        // Some providers report the final arguments only in the response.
+        if (self.calls.items.len != 0) if (fields.get(.output)) |output| {
+            if (output.kind == .array_begin) {
+                var window: Cursor.Window = undefined;
+                var cursor = Cursor.init(output.bytes, &window, a);
+                defer cursor.deinit();
+                try cursor.beginArray();
+                while (try cursor.nextElement()) {
+                    const raw = try cursor.capture();
+                    if (raw.kind != .object_begin) continue;
+                    const item = try Cursor.selectFromSlice(enum { type, call_id, arguments }, a, raw.bytes);
+                    if (!std.mem.eql(u8, (try wireText(item.get(.type), a)) orelse continue, "function_call")) continue;
+                    const call_id = (try wireText(item.get(.call_id), a)) orelse continue;
+                    for (self.calls.items) |*call| {
+                        if (call.ended or !std.mem.eql(u8, call.call_id, call_id)) continue;
+                        try self.endCall(call, (try wireText(item.get(.arguments), a)) orelse "");
+                    }
                 }
             }
-            for (self.calls.items) |*call| if (!call.ended) try self.endCall(call, "");
-            self.result = try std.json.Stringify.valueAlloc(self.allocator, response, .{});
-        }
+        };
+        for (self.calls.items) |*call| if (!call.ended) try self.endCall(call, "");
+        self.result = try self.allocator.dupe(u8, body.bytes);
+    }
+
+    fn errorCode(a: Allocator, raw: ?json_text.Cursor.Raw) !?[]const u8 {
+        const detail = raw orelse return null;
+        if (detail.kind != .object_begin) return null;
+        const fields = try json_text.Cursor.selectFromSlice(enum { code }, a, detail.bytes);
+        return wireText(fields.get(.code), a);
+    }
+
+    fn missingPrevious(code: ?[]const u8) bool {
+        return if (code) |value| std.mem.eql(u8, value, "previous_response_not_found") else false;
     }
 
     fn notify(self: *Decoder, update: Preview.Update) !void {
@@ -591,30 +631,6 @@ pub const Decoder = struct {
         if (call.ended) return;
         call.ended = true;
         try self.notify(.{ .tool_end = .{ .call_id = call.call_id, .arguments = arguments } });
-    }
-
-    fn jItems(value: ?std.json.Value) []const std.json.Value {
-        const items = value orelse return &.{};
-        return if (items == .array) items.array.items else &.{};
-    }
-
-    fn index(object: std.json.ObjectMap, name: []const u8) ?u32 {
-        const value = object.get(name) orelse return null;
-        return switch (value) {
-            .integer => |number| if (number >= 0 and number <= std.math.maxInt(u32)) @intCast(number) else null,
-            else => null,
-        };
-    }
-
-    fn fieldText(item: std.json.Value, name: []const u8) ?[]const u8 {
-        if (item != .object) return null;
-        const value = item.object.get(name) orelse return null;
-        return if (value == .string) value.string else null;
-    }
-
-    fn fieldEqual(item: std.json.Value, name: []const u8, expected: []const u8) bool {
-        const text = fieldText(item, name) orelse return false;
-        return std.mem.eql(u8, text, expected);
     }
 };
 

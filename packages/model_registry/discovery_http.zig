@@ -1,16 +1,14 @@
-//! Default HTTP adapter for credential-bound model discovery. No redirects or
-//! retries: the caller owns cancellation and decides when to refresh again.
 const std = @import("std");
-const json_text = @import("agent").session_protocol.json.text;
 const Io = std.Io;
 const registry = @import("root.zig");
 const HttpResponseReader = @import("services").HttpResponseReader;
 
-const Response = struct { status: u16, body: std.json.Value = .null };
+const Response = struct { status: u16, body: []const u8 = "" };
 fn deadline(io: Io) Io.Cancelable!void {
     try Io.sleep(io, .fromSeconds(25), .awake);
 }
 
+/// No redirects or retries; callers control cancellation and refresh policy.
 pub fn get(a: std.mem.Allocator, io: Io, url: []const u8, headers: []const std.http.Header, warnings: registry.SizeSink) !Response {
     // Bound the entire exchange, including DNS and TLS, not just reads after
     // connect. Join before the caller can free headers or the request arena.
@@ -66,5 +64,5 @@ fn getOnce(a: std.mem.Allocator, io: Io, url: []const u8, headers: []const std.h
     };
     warnings.report("model discovery response trailer bytes", request.reader.trailers.len, HttpResponseReader.expected_bytes);
     warnings.report("model discovery response bytes", bytes.len, 1024 * 1024);
-    return .{ .status = status, .body = try json_text.parseFromSliceLeaky(std.json.Value, a, bytes, .{ .allocate = .alloc_if_needed }) };
+    return .{ .status = status, .body = bytes };
 }

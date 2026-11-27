@@ -745,7 +745,9 @@ const State = struct {
         };
         const original = try self.registry.resolve(endpoint);
         audit.descriptor = original.name;
-        _ = try self.registry.validate(c, endpoint, args);
+        var decoded: std.heap.ArenaAllocator = .init(a);
+        defer decoded.deinit();
+        const requested = try self.registry.prepare(decoded.allocator(), endpoint, args);
         if (!contains(grants, original)) return error.PermissionDenied;
         if (ceiling) |identity| if (original == &provider.Service.operation and !identity.matches(args)) return error.PermissionDenied;
         if (delivery.binding) |binding| if (!matchesApplicationModel(binding.model, args)) return error.PermissionDenied;
@@ -789,7 +791,10 @@ const State = struct {
             } else if (delivery.resume_state != null) return error.PermissionDenied;
         }
         audit.descriptor = operation.name;
-        _ = try self.registry.validate(c, effective_endpoint, effective_args);
+        const replacement = if (operation != original or decision.arguments != null)
+            try self.registry.prepare(decoded.allocator(), effective_endpoint, effective_args)
+        else
+            null;
         if (!contains(grants, operation)) return error.PermissionDenied;
         if (ceiling) |identity| if (operation == &provider.Service.operation and !identity.matches(effective_args)) return error.PermissionDenied;
         audit.disposition = "failed";
@@ -797,7 +802,7 @@ const State = struct {
         const previous_callback = callback_controller;
         callback_controller = self;
         defer callback_controller = previous_callback;
-        const result = try self.registry.dispatchGranted(c, grants, effective_endpoint, effective_args);
+        const result = try (replacement orelse requested).dispatch(c);
         audit.disposition = "completed";
         return result;
     }
@@ -837,37 +842,50 @@ const State = struct {
         var arena = std.heap.ArenaAllocator.init(a);
         defer arena.deinit();
         const temporary = arena.allocator();
-        const packet = try j.parse(temporary, request.json);
-        const endpoint = if (request.method == .model) "model.request" else j.text(j.get(packet, "endpoint"));
-        var args = if (request.method == .model) packet else j.get(packet, "arguments");
+        const Field = enum { endpoint, arguments, model_binding, application_model, idempotency_key, provider_resume, defer_model_poll, model_attempt_key };
+        const Cursor = @import("json_tree").text.Cursor;
+        const model = request.method == .model;
+        // Legacy model requests expose the packet itself as arguments. Host
+        // requests have a fixed wrapper and only `arguments` is dynamic.
+        const packet: j.Value = if (model) try j.parse(temporary, request.json) else .null;
+        const fields = if (model) std.EnumArray(Field, ?Cursor.Raw).initFill(null) else try @import("json_tree").text.selectValidated(Field, temporary, request.json);
+        const endpoint = if (model) "model.request" else try packetText(fields.get(.endpoint), temporary);
+        var args = if (model) packet else if (fields.get(.arguments)) |value| try j.parse(temporary, value.bytes) else .null;
         var ceiling = entry.model;
         var binding: ?types.ApplicationModel = null;
-        if (request.method == .host and j.flag(j.get(packet, "model_binding")) and std.mem.eql(u8, endpoint, "model.request")) {
-            const selected = j.get(packet, "application_model");
-            if (selected != .null) {
+        if (request.method == .host and packetFlag(fields.get(.model_binding)) and std.mem.eql(u8, endpoint, "model.request")) {
+            if (fields.get(.application_model)) |selected| if (selected.kind != .null) {
                 if (!self.options.host_session_access or self.options.resolve_provider == null) return error.PermissionDenied;
-                binding = try std.json.parseFromValueLeaky(types.ApplicationModel, temporary, selected, .{});
+                binding = try selected.parse(types.ApplicationModel, temporary, .{ .allocate = .alloc_always });
                 ceiling = .{ .url = try @import("responses.zig").url(temporary, .{ .base_url = binding.?.model.base_url }), .credential = binding.?.model.credential };
-            }
+            };
             try j.put(temporary, &args, "url", j.string(ceiling.url));
             try j.put(temporary, &args, "credential", j.string(ceiling.credential));
         }
-        const effect_key = if (request.method == .model) request.request_id else j.text(j.get(packet, "idempotency_key"));
+        const effect_key = if (model) request.request_id else try packetText(fields.get(.idempotency_key), temporary);
         const key = try std.fmt.allocPrint(temporary, "{s}/{s}", .{ entry.effect_namespace, effect_key });
-        const resume_value = j.get(packet, "provider_resume");
-        const resume_state = if (resume_value == .object and request.model_progress != null)
-            try std.json.parseFromValueLeaky(services.ModelResume, temporary, resume_value, .{})
+        const resume_state: ?services.ModelResume = if (request.model_progress == null) null else if (model) blk: {
+            const saved = j.get(packet, "provider_resume");
+            break :blk if (saved == .object) try std.json.parseFromValueLeaky(services.ModelResume, temporary, saved, .{}) else null;
+        } else if (fields.get(.provider_resume)) |saved|
+            if (saved.kind == .object_begin) try saved.parse(services.ModelResume, temporary, .{ .allocate = .alloc_always }) else null
         else
             null;
         const result = try self.dispatch(temporary, io, entry.id.index, request.request_id, request.operation_id, key, entry.grants, ceiling, endpoint, args, .{
             .session_id = entry.session_id,
             .progress = request.model_progress,
             .resume_state = resume_state,
-            .defer_poll = request.model_progress != null and j.flag(j.get(packet, "defer_model_poll")),
-            .attempt_key = if (request.model_progress != null) j.text(j.get(packet, "model_attempt_key")) else "",
+            .defer_poll = request.model_progress != null and (if (model) j.flag(j.get(packet, "defer_model_poll")) else packetFlag(fields.get(.defer_model_poll))),
+            .attempt_key = if (request.model_progress == null) "" else if (model) j.text(j.get(packet, "model_attempt_key")) else try packetText(fields.get(.model_attempt_key), temporary),
             .binding = binding,
         });
         return .{ .json = try j.encode(a, result) };
+    }
+    fn packetText(raw: ?@import("json_tree").text.Cursor.Raw, a: std.mem.Allocator) ![]const u8 {
+        return if (raw) |field| (try field.string(a)) orelse "" else "";
+    }
+    fn packetFlag(raw: ?@import("json_tree").text.Cursor.Raw) bool {
+        return (raw orelse return false).kind == .true;
     }
     fn preview(raw: ?*anyopaque, request_id: []const u8, update: provider.Preview.Update) !void {
         const self: *State = @ptrCast(@alignCast(raw.?));

@@ -183,8 +183,13 @@ pub fn appendApplicationDisplay(self: *Prepared, expected_inode: u64, id: []cons
 
 pub fn take(self: *Prepared, a: Allocator, io: std.Io, path: []const u8, id: []const u8, codec: Codec, warnings: ?SizeSink) !Journal {
     const journal = if (self.journal) |*saved| saved else return error.InvalidPreparedJournal;
+    // These policies affect future writes only, not the codecs that validated
+    // the already-replayed journal.
+    var prepared_codec = self.codec;
+    prepared_codec.compact_model_receipts = codec.compact_model_receipts;
+    prepared_codec.intern_runtime_snapshots = codec.intern_runtime_snapshots;
     if (!std.mem.eql(u8, self.path, path) or !std.mem.eql(u8, try self.sessionId(), id) or
-        !std.meta.eql(self.codec, codec) or !std.meta.eql(journal.gpa, a) or !std.meta.eql(journal.io, io))
+        !std.meta.eql(prepared_codec, codec) or !std.meta.eql(journal.gpa, a) or !std.meta.eql(journal.io, io))
         return error.InvalidPreparedJournal;
     if (journal.file != null) try journal.finishWriterOpen(path);
     if (warnings) |reporter| journal.options.size_warnings = reporter;

@@ -51,13 +51,24 @@ pub fn parse(a: Allocator, bytes: []const u8) !Value {
 
 pub const validateText = json_text.validate;
 
+pub fn select(comptime Field: type, a: Allocator, bytes: []const u8) !std.EnumArray(Field, ?json_text.Cursor.Raw) {
+    var window: json_text.Cursor.Window = undefined;
+    var cursor = json_text.Cursor.init(bytes, &window, a);
+    defer cursor.deinit();
+    return cursor.select(Field) catch |err| switch (err) {
+        error.UnexpectedToken => blk: {
+            try cursor.skip();
+            try cursor.finish();
+            break :blk .initFill(null);
+        },
+        else => return err,
+    };
+}
+
 pub fn encode(a: Allocator, value: anytype) ![]u8 {
-    var temporary = std.heap.ArenaAllocator.init(a);
-    defer temporary.deinit();
-    const projected = try walk.fromAny(temporary.allocator(), value);
     var output: std.Io.Writer.Allocating = .init(a);
     defer output.deinit();
-    walk.write(a, &output.writer, projected) catch |err| return if (err == error.WriteFailed) error.OutOfMemory else err;
+    @import("json_tree").writeAny(a, &output.writer, value) catch |err| return if (err == error.WriteFailed) error.OutOfMemory else err;
     return output.toOwnedSlice();
 }
 

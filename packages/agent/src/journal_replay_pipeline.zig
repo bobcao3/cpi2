@@ -9,18 +9,25 @@ const Allocator = std.mem.Allocator;
 
 const members_per_chunk = 16;
 const target_chunk_bytes = 1024 * 1024;
+// Producer, decoded queue, parser, parsed queue, consumer.
+const workspace_count = 5;
+const Workspace = @import("journal_replay_workspace.zig");
+const FreeQueue = Io.Queue(*Workspace);
 
 const DecodedChunk = struct {
+    workspace: *Workspace,
     items: [members_per_chunk]members.Member = undefined,
     count: usize = 0,
 
-    fn releaseFrom(self: *const DecodedChunk, gpa: Allocator, first: usize) void {
-        for (self.items[first..self.count]) |member| gpa.free(member.bytes);
+    fn releaseFrom(self: *const DecodedChunk, first: usize) void {
+        const allocator = self.workspace.allocator();
+        for (self.items[first..self.count]) |member| allocator.free(member.bytes);
     }
 };
 
 const ParsedMember = struct { transaction: Transaction, length: u64 };
 const ParsedChunk = struct {
+    workspace: *Workspace,
     items: [members_per_chunk]ParsedMember = undefined,
     count: usize = 0,
 
@@ -43,8 +50,10 @@ const DecoderResult = struct {
     bytes: u64 = 0,
     ns: i96 = 0,
     chunks: usize = 0,
+    pooled_bytes: u64 = 0,
+    pooled_members: usize = 0,
 };
-const ParserResult = struct { frames: usize = 0, ns: i96 = 0 };
+const ParserResult = struct { frames: usize = 0, ns: i96 = 0, deferred_payloads: usize = 0, deferred_bytes: usize = 0 };
 pub const Result = struct { decode: DecoderResult, parse: ParserResult };
 
 fn mark(io: Io, profile: bool) ?Io.Timestamp {
@@ -55,7 +64,7 @@ fn elapsed(io: Io, start: ?Io.Timestamp) i96 {
     return if (start) |at| at.durationTo(.now(io, .awake)).nanoseconds else 0;
 }
 
-fn decode(initial: members.Reader, output: *DecodedQueue, profile: bool, decoded: *DecoderResult) !void {
+fn decode(initial: members.Reader, free: *FreeQueue, output: *DecodedQueue, profile: bool, decoded: *DecoderResult) !void {
     const io = initial.io;
     const gpa = initial.gpa;
     defer output.close(io);
@@ -65,14 +74,19 @@ fn decode(initial: members.Reader, output: *DecodedQueue, profile: bool, decoded
     // Preparation can load historical transactions while this decoder runs.
     const decoder: ?zstd.Decoder = if (reader.format == .zstandard) try .init() else null;
     defer if (decoder) |d| d.deinit();
+    var compressed: zstd.Workspace = .{ .allocator = gpa };
+    defer compressed.deinit();
     reader.decoder = decoder;
-    var buffer: [4096]u8 = undefined;
+    reader.compressed_workspace = if (decoder != null) &compressed else null;
+    var buffer: [64 * 1024]u8 = undefined;
     var input = Io.File.Reader.initSize(reader.file, io, &buffer, reader.end);
     var result: DecoderResult = .{};
     var done = false;
     while (!done) {
-        var chunk: DecodedChunk = .{};
-        errdefer chunk.releaseFrom(gpa, 0);
+        const workspace = try free.getOne(io);
+        var chunk: DecodedChunk = .{ .workspace = workspace };
+        errdefer chunk.releaseFrom(0);
+        reader.gpa = workspace.allocator();
         var bytes: usize = 0;
         while (chunk.count < chunk.items.len and bytes < target_chunk_bytes) {
             const start = mark(io, profile);
@@ -82,6 +96,10 @@ fn decode(initial: members.Reader, output: *DecodedQueue, profile: bool, decoded
                 chunk.items[chunk.count] = value;
                 chunk.count += 1;
                 bytes += value.bytes.len;
+                if (profile and workspace.owns(value.bytes.ptr)) {
+                    result.pooled_bytes += value.bytes.len;
+                    result.pooled_members += 1;
+                }
             } else {
                 done = true;
                 break;
@@ -97,8 +115,15 @@ fn decode(initial: members.Reader, output: *DecodedQueue, profile: bool, decoded
     decoded.* = result;
 }
 
-pub fn parseMember(gpa: Allocator, options: ParseOptions, first_sequence: u64, bytes: []u8) !Transaction {
-    return Transaction.parseOwnedObserved(gpa, options.session_id, first_sequence, bytes, options.limits, options.size_warnings) catch |err| {
+pub fn parseMember(gpa: Allocator, options: ParseOptions, first_sequence: u64, bytes: []u8, replay: bool) !Transaction {
+    return parseAllocatedMember(gpa, gpa, options, first_sequence, bytes, replay);
+}
+
+fn parseAllocatedMember(gpa: Allocator, input_allocator: Allocator, options: ParseOptions, first_sequence: u64, bytes: []u8, replay: bool) !Transaction {
+    return (if (replay)
+        Transaction.parseReplay(gpa, input_allocator, options.session_id, first_sequence, bytes, options.limits, options.size_warnings)
+    else
+        Transaction.parseAllocatedObserved(gpa, input_allocator, options.session_id, first_sequence, bytes, options.limits, options.size_warnings)) catch |err| {
         if (err == error.OutOfMemory) return err;
         return error.InvalidJournal;
     };
@@ -120,17 +145,24 @@ fn parse(gpa: Allocator, io: Io, options: ParseOptions, input: *DecodedQueue, ou
             error.Canceled => return err,
         };
         var consumed: usize = 0;
-        defer chunk.releaseFrom(gpa, consumed);
-        var parsed: ParsedChunk = .{};
+        defer chunk.releaseFrom(consumed);
+        const input_allocator = chunk.workspace.allocator();
+        var parsed: ParsedChunk = .{ .workspace = chunk.workspace };
         errdefer parsed.releaseFrom(0);
         for (chunk.items[0..chunk.count]) |member| {
             try io.checkCancel();
             // The parser owns the bytes even when it rejects the transaction.
             consumed += 1;
             const start = mark(io, profile);
-            const transaction = try parseMember(gpa, options, sequence, member.bytes);
+            const transaction = try parseAllocatedMember(gpa, input_allocator, options, sequence, member.bytes, true);
             result.ns += elapsed(io, start);
             result.frames += transaction.frames.len;
+            if (profile) for (transaction.frames) |frame| {
+                if (frame.deferred_payload) |raw| {
+                    result.deferred_payloads += 1;
+                    result.deferred_bytes += raw.len;
+                }
+            };
             sequence = transaction.lastSequence() + 1;
             parsed.items[parsed.count] = .{ .transaction = transaction, .length = member.length };
             parsed.count += 1;
@@ -149,6 +181,11 @@ pub fn run(
     comptime consume: fn (@TypeOf(context), *Transaction, u64) anyerror!void,
 ) !?Result {
     const io = reader.io;
+    var workspaces: [workspace_count]Workspace = @splat(.{ .gpa = reader.gpa });
+    defer for (&workspaces) |*workspace| workspace.deinit();
+    var free_buffer: [workspace_count]*Workspace = undefined;
+    var free: FreeQueue = .init(&free_buffer);
+    for (&workspaces) |*workspace| try free.putOneUncancelable(io, workspace);
     var decoded_buffer: [1]DecodedChunk = undefined;
     var parsed_buffer: [1]ParsedChunk = undefined;
     var decoded: DecodedQueue = .init(&decoded_buffer);
@@ -161,17 +198,18 @@ pub fn run(
     var producer: ?Io.Future(@typeInfo(@TypeOf(decode)).@"fn".return_type.?) = null;
     defer {
         // Wake blocked putters and getters, then join before releasing storage.
+        free.close(io);
         decoded.close(io);
         parsed.close(io);
         _ = parser.cancel(io) catch {};
         if (producer) |*task| _ = task.cancel(io) catch {};
-        while (decoded.getOneUncancelable(io)) |chunk| chunk.releaseFrom(reader.gpa, 0) else |_| {}
+        while (decoded.getOneUncancelable(io)) |chunk| chunk.releaseFrom(0) else |_| {}
         while (parsed.getOneUncancelable(io)) |chunk| {
             var remaining = chunk;
             remaining.releaseFrom(0);
         } else |_| {}
     }
-    producer = io.concurrent(decode, .{ reader, &decoded, profile, &decode_result }) catch return null;
+    producer = io.concurrent(decode, .{ reader, &free, &decoded, profile, &decode_result }) catch return null;
     while (true) {
         var chunk = parsed.getOne(io) catch |err| switch (err) {
             error.Closed => break,
@@ -184,6 +222,10 @@ pub fn run(
             try consume(context, &member.transaction, member.length);
             consumed += 1;
         }
+        // All transactions have released the input they borrowed from this
+        // chunk. No worker touches the workspace again until it is acquired.
+        chunk.workspace.reset();
+        try free.putOneUncancelable(io, chunk.workspace);
     }
     try parser.await(io);
     try producer.?.await(io);

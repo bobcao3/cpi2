@@ -59,7 +59,7 @@ automatic whole-turn replay.
 
 ## Configuration and storage
 
-Keep flat user config, external Lua registry, endpoint-scoped credential
+Keep flat user config, external JSON registry, endpoint-scoped credential
 selection, and config/env/CLI precedence. No implicit Pi credential import.
 Unknown/malformed explicit configuration fails with actionable diagnostics;
 --help remains available.

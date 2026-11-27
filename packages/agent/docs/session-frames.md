@@ -388,6 +388,31 @@ control.cancel {
 - Durable intent precedes native dispatch. Outside policy authorizes the binding
   and arguments. The service validates recovery classification and idempotency.
 - Generic effects do not require a language runtime or framework invocation.
+- A Luau model effect can store `agent.luau.model_arguments.v1` in `arguments`
+  instead of the rendered body. It names the existing `control.model.request`
+  and records original field presence and any values not represented by that
+  request. The worker reconstructs the body at the pinned `input_at` cut for
+  recovery or effect inspection. A reattachment refers to the original intent
+  rather than storing the body again. Older embedded arguments remain readable.
+  The live provider call still receives the full admitted input, and the
+  projection hash checks, progress records, and effect receipts are unchanged.
+- Minimal stores immutable runtime sources, capability snapshots, and
+  environments once per distinct value. `agent.luau.runtime_snapshots`
+  definitions and the first references commit together; subsequent run slots
+  name the saved digest. Replay checks the definitions and reference ordering.
+  A resumed run uses the historical value, never the installed source or
+  current capability list. Inline values from older journals still load.
+- Minimal context assignments can encode changed fields of `session` and
+  `__capture` against the previous committed value instead of rewriting the
+  object. A growing observations array can record just its new tail.
+- With no response hooks, new Minimal model-effect receipts retain output,
+  status, errors, and usage counters but omit provider request echoes and
+  diagnostics (`instructions`, `tools`, `input_transformations`,
+  `prompt_cache_diagnostics`, and `usage.attribution`). Response hooks and other
+  embedders keep full receipts. Non-model effects are unchanged.
+- When provider input cannot be generated from the conversation renderer,
+  the isolated request context selects immutable input documents by content
+  identity and occurrence rather than copying them per request.
 - `indeterminate` records uncertainty. A later confirmed receipt can resolve it.
 - Cancel records cancellation requested for the exact pending core operation.
   Harness-private cancellation belongs to its extension contract.
@@ -424,6 +449,14 @@ control.cancel {
 10. Default size thresholds are 8 MiB expanded per frame, 32 MiB per
     transaction, and 1024 frames per transaction. Exceeding a threshold emits a
     warning while the journal continues to validate the transaction.
+
+11. Cold recovery checks JSON syntax and replay-relevant fields before applying
+    a transaction. It may defer constructing and validating effect arguments,
+    effect results, and display-only content that it does not inspect. A
+    full-frame read or transaction callback validates deferred values before
+    receiving them; a malformed opaque value can therefore fail on access
+    instead of on cold open. Admission and duplicate-transaction comparison
+    still validate complete values.
 
 ## Projection
 

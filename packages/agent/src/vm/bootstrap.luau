@@ -158,7 +158,7 @@ native.bind({host=hostCall, output=output, tools=tools, invoke=invoke})
 if native.input ~= '' then environment.input = invocationInput end
 if native.application then
     environment.options = invocationOptions
-    environment.agent = applicationApi(environment, native, takeImages, setEnvironment, guard, definition, captures, registered)
+    environment.agent = applicationApi(environment, safe, native, takeImages, setEnvironment, guard, definition, captures, registered)
 end
 setEnvironment(program, environment)
 ready()

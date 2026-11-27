@@ -1,6 +1,3 @@
-//! Provider model-list protocol, independent of credentials storage and UI.
-//! HTTP ownership/cancellation stays with the calling service. Parsing copies all
-//! strings into the caller allocator; metadata is never inferred from ID prefixes.
 const std = @import("std");
 const json_text = @import("agent").session_protocol.json.text;
 const registry = @import("root.zig");
@@ -20,8 +17,7 @@ pub fn url(a: std.mem.Allocator, base_url: []const u8, kind: Kind) ![]const u8 {
     return std.fmt.allocPrint(a, "{s}/models", .{root});
 }
 
-/// The caller supplies a credential bound to this endpoint and a cancellable HTTP
-/// adapter. Both interactive and headless management use the same wire protocol.
+/// On success, models use the caller allocator. A fallback borrows the reference provider.
 pub const Listing = struct {
     models: []const registry.Model,
     fallback_reason: ?anyerror = null,
@@ -34,8 +30,7 @@ pub const Route = struct {
 };
 pub const Target = struct { route: Route, reference: ?*const registry.Provider = null };
 
-/// Discover over HTTP with the framework adapter. The caller supplies only a
-/// route that it has already authorized; credentials never follow redirects.
+/// The route must already be authorized for its endpoint.
 pub fn discover(a: std.mem.Allocator, io: std.Io, route: Route, reference: ?*const registry.Provider, warnings: registry.SizeSink) !Listing {
     return list(a, io, route, reference, warnings, @import("discovery_http.zig").get);
 }
@@ -67,7 +62,87 @@ fn fetch(a: std.mem.Allocator, io: std.Io, base_url: []const u8, kind: Kind, tok
     const response = try get(a, io, target, headers[0..count], warnings);
     if (response.status == 401 or response.status == 403) return error.LoginRequired;
     if (response.status != 200) return error.ModelDiscoveryFailed;
-    return parseObserved(a, response.body, kind, reference, target, warnings);
+    return if (@TypeOf(response.body) == Value)
+        parseObserved(a, response.body, kind, reference, target, warnings)
+    else
+        parseBytes(a, response.body, kind, reference, target, warnings);
+}
+
+const Cursor = json_text.Cursor;
+const WireModel = struct {
+    id: ?[]const u8 = null,
+    slug: ?[]const u8 = null,
+    name: ?[]const u8 = null,
+    display_name: ?[]const u8 = null,
+    visibility: ?[]const u8 = null,
+    // Retain scalar tags for limit validation; integer coercion is not allowed.
+    context_window: Value = .null,
+    max_output_tokens: Value = .null,
+    effort: ?struct { supported_levels: ?[]const []const u8 = null } = null,
+    supported_reasoning_levels: ?[]const struct { effort: []const u8 } = null,
+    transports: ?[]const []const u8 = null,
+};
+
+fn parseBytes(a: std.mem.Allocator, bytes: []const u8, kind: Kind, reference: ?*const registry.Provider, source_url: ?[]const u8, warnings: registry.SizeSink) ![]const registry.Model {
+    var scratch: std.heap.ArenaAllocator = .init(a);
+    defer scratch.deinit();
+    const temp = scratch.allocator();
+    const fields = try Cursor.selectFromSlice(enum { models, data }, temp, bytes);
+    const data = fields.get(if (kind == .codex) .models else .data) orelse return error.InvalidModelList;
+    if (data.kind != .array_begin) return error.InvalidModelList;
+    var window: Cursor.Window = undefined;
+    var cursor = Cursor.init(data.bytes, &window, temp);
+    defer cursor.deinit();
+    try cursor.beginArray();
+    var models: std.ArrayList(registry.Model) = .empty;
+    var seen: std.StringHashMapUnmanaged(void) = .empty;
+    defer seen.deinit(a);
+    while (try cursor.nextElement()) {
+        const row = try cursor.read(WireModel, temp, .{ .ignore_unknown_fields = true });
+        if (kind == .codex and std.mem.eql(u8, row.visibility orelse "", "hide")) continue;
+        const id = (if (kind == .codex) row.slug else row.id) orelse return error.InvalidModelList;
+        if (!registry.token(id)) return error.InvalidModelList;
+        if ((try seen.getOrPut(a, id)).found_existing) continue;
+        warnings.report("model ID bytes", id.len, 512);
+        const known = if (reference) |provider| provider.find(id) else null;
+        var model: registry.Model = if (known) |entry| entry.* else .{ .id = id, .name = id };
+        model.id = try a.dupe(u8, id);
+        const name = (if (kind == .codex) row.display_name else row.name) orelse "";
+        model.name = try a.dupe(u8, if (name.len != 0) name else model.name);
+        model.context_window = try limit(u64, row.context_window, model.context_window);
+        model.max_output_tokens = try limit(u32, row.max_output_tokens, model.max_output_tokens);
+        if (kind == .codex and row.supported_reasoning_levels != null) {
+            const levels = row.supported_reasoning_levels.?;
+            const values = try a.alloc([]const u8, levels.len);
+            for (levels, values) |entry, *value| {
+                warnings.report("reasoning effort name bytes", entry.effort.len, 128);
+                value.* = try a.dupe(u8, entry.effort);
+            }
+            model.reasoning_efforts = values;
+        } else if (if (row.effort) |effort| effort.supported_levels else null) |levels| {
+            const values = try a.alloc([]const u8, levels.len + 1);
+            values[0] = "none";
+            try copyWireStrings(a, levels, values[1..], warnings, "reasoning effort name bytes");
+            model.reasoning_efforts = values;
+        } else model.reasoning_efforts = try copyStrings(a, model.reasoning_efforts);
+        if (row.transports) |transports| {
+            const values = try a.alloc([]const u8, transports.len);
+            try copyWireStrings(a, transports, values, warnings, "transport name bytes");
+            model.transports = values;
+        } else model.transports = if (kind == .codex) &.{"openai-codex-responses"} else try copyStrings(a, model.transports);
+        if (source_url orelse model.source_url) |source| model.source_url = try a.dupe(u8, source);
+        try models.append(a, model);
+    }
+    try cursor.finish();
+    return models.items;
+}
+
+fn copyWireStrings(a: std.mem.Allocator, items: []const []const u8, out: [][]const u8, warnings: registry.SizeSink, measurement: []const u8) !void {
+    for (items, out) |item, *value| {
+        if (!registry.token(item)) return error.InvalidModelList;
+        warnings.report(measurement, item.len, 128);
+        value.* = try a.dupe(u8, item);
+    }
 }
 
 pub fn parse(a: std.mem.Allocator, body: Value, kind: Kind, reference: ?*const registry.Provider, source_url: ?[]const u8) ![]const registry.Model {

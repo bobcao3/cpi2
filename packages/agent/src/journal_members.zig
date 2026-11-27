@@ -30,6 +30,7 @@ pub const Reader = struct {
     end: u64,
     offset: u64 = 0,
     incomplete: bool = false,
+    compressed_workspace: ?*zstd.Workspace = null,
 
     pub fn next(self: *Reader, input: *std.Io.File.Reader) !?Member {
         if (self.offset == self.end or self.incomplete) return null;
@@ -50,7 +51,7 @@ pub const Reader = struct {
         const remaining = self.end - offset;
         switch (self.format) {
             .zstandard => {
-                const decoded = try self.decoder.?.read(self.gpa, self.io, &input.interface, remaining);
+                const decoded = try self.decoder.?.read(self.gpa, self.io, &input.interface, remaining, self.compressed_workspace);
                 return .{ .bytes = decoded.bytes, .length = decoded.length };
             },
             .gzip => {

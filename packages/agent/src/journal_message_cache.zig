@@ -8,46 +8,29 @@ const Entry = struct {
     payload: union(enum) { message: *const frames.Message, control: *const frames.Frame },
 };
 
-const capacity = 4 * 1024 * 1024;
-
-gpa: Allocator,
-buffer: ?std.heap.FixedBufferAllocator = null,
+arena: std.heap.ArenaAllocator,
 entries: std.ArrayList(Entry) = .empty,
-unavailable: bool = false,
 
 pub fn init(gpa: Allocator) Cache {
-    return .{ .gpa = gpa };
+    return .{ .arena = .init(gpa) };
 }
 
 pub fn deinit(self: *Cache) void {
-    if (self.buffer) |buffer| self.gpa.free(buffer.buffer);
+    self.entries.deinit(self.arena.child_allocator);
+    self.arena.deinit();
     self.* = undefined;
 }
 
-/// Retain only message payloads from validated frames, in replay order.
-/// A message that does not fit leaves the previous entries available.
-pub fn remember(self: *Cache, frame: frames.Frame) void {
+/// Own only payloads used by historical model verification, not the full
+/// compressed transactions or display-only messages. Slab growth is stable.
+pub fn remember(self: *Cache, frame: frames.Frame) !void {
     switch (frame.action) {
         .@"document.message.append" => |message| if (message.display_only orelse false) return,
         .@"control.set_model", .@"control.provider_tool.register", .@"control.context.create" => {},
         else => return,
     }
-    if (self.unavailable) return;
-    if (self.buffer == null) {
-        const bytes = self.gpa.alloc(u8, capacity) catch {
-            self.unavailable = true;
-            return;
-        };
-        self.buffer = .init(bytes);
-    }
-    const buffer = &self.buffer.?;
-    const a = buffer.allocator();
-    const mark = buffer.end_index;
     if (self.entries.getLastOrNull()) |last| std.debug.assert(last.reference < frame.seq);
-    self.add(a, frame) catch {
-        // add publishes the new entry only after the payload is fully owned.
-        buffer.end_index = mark;
-    };
+    try self.add(self.arena.allocator(), frame);
 }
 
 fn add(self: *Cache, a: Allocator, frame: frames.Frame) !void {
@@ -64,7 +47,7 @@ fn add(self: *Cache, a: Allocator, frame: frames.Frame) !void {
             entry.payload = .{ .control = owned };
         },
     }
-    try self.entries.append(a, entry);
+    try self.entries.append(self.arena.child_allocator, entry);
 }
 
 fn lookup(self: *const Cache, reference: u64) ?Entry {

@@ -344,7 +344,25 @@ const client_id = "app_EMoamEEZ73f0CkXaXp7hrann";
 pub const auth_origin = "https://auth.openai.com";
 pub const verification_uri = "https://auth.openai.com/codex/device";
 
-const HttpResult = struct { status: u16, body: j.Value, retry_after_ms: u32 = 0 };
+const Cursor = json_text.Cursor;
+const ReplyField = enum { access_token, refresh_token, expires_in, device_auth_id, user_code, interval, authorization_code, code_verifier, @"error" };
+const HttpResult = struct {
+    status: u16,
+    fields: std.EnumArray(ReplyField, ?Cursor.Raw),
+    retry_after_ms: u32 = 0,
+};
+
+// The response has already been validated; non-objects have no fields.
+fn selectFields(comptime Field: type, a: Allocator, data: []const u8) !std.EnumArray(Field, ?Cursor.Raw) {
+    return Cursor.selectFromSlice(Field, a, data) catch |err| switch (err) {
+        error.UnexpectedToken => .initFill(null),
+        else => return err,
+    };
+}
+
+fn responseText(a: Allocator, raw: ?Cursor.Raw) ![]const u8 {
+    return if (raw) |value| (try value.string(a)) orelse "" else "";
+}
 const Deadline = struct {
     event: Io.Event = .unset,
     fn run(self: *Deadline, io: Io, connection: *std.http.Client.Connection) void {
@@ -423,12 +441,12 @@ fn httpOnce(a: Allocator, io: Io, method: std.http.Method, url: []const u8, body
     };
     size_warnings.report("authorization response trailer bytes", request.reader.trailers.len, HttpResponseReader.expected_bytes);
     size_warnings.report("response bytes", bytes.len, expected_response_bytes);
-    const value = j.parse(a, bytes) catch |err| {
+    const fields = json_text.selectValidated(ReplyField, a, bytes) catch |err| {
         if (err == error.OutOfMemory) return err;
-        if (@import("agent").responses.retryableStatus(status)) return .{ .status = status, .body = .null, .retry_after_ms = retry_after_ms };
+        if (@import("agent").responses.retryableStatus(status)) return .{ .status = status, .fields = .initFill(null), .retry_after_ms = retry_after_ms };
         return error.InvalidAuthResponse;
     };
-    return .{ .status = status, .body = value, .retry_after_ms = retry_after_ms };
+    return .{ .status = status, .fields = fields, .retry_after_ms = retry_after_ms };
 }
 
 pub fn formEncode(a: Allocator, fields: []const struct { []const u8, []const u8 }) ![]const u8 {
@@ -449,20 +467,32 @@ pub fn formEncode(a: Allocator, fields: []const struct { []const u8, []const u8 
 }
 
 pub fn tokens(a: Allocator, io: Io, value: j.Value, model: []const u8) !Record {
-    const access = j.text(j.get(value, "access_token"));
-    const refresh_token = j.text(j.get(value, "refresh_token"));
     const expires = j.get(value, "expires_in");
-    if (access.len == 0 or refresh_token.len == 0 or expires != .integer or expires.integer <= 0 or expires.integer > 366 * 24 * 3600) return error.InvalidTokenResponse;
+    if (expires != .integer) return error.InvalidTokenResponse;
+    return tokenRecord(a, io, j.text(j.get(value, "access_token")), j.text(j.get(value, "refresh_token")), expires.integer, model);
+}
+
+fn responseTokens(a: Allocator, io: Io, response: HttpResult, model: []const u8) !Record {
+    const fields = response.fields;
+    const expires = (fields.get(.expires_in) orelse return error.InvalidTokenResponse).integer() orelse return error.InvalidTokenResponse;
+    return tokenRecord(a, io, try responseText(a, fields.get(.access_token)), try responseText(a, fields.get(.refresh_token)), expires, model);
+}
+
+fn tokenRecord(a: Allocator, io: Io, access: []const u8, refresh_token: []const u8, expires: i64, model: []const u8) !Record {
+    if (access.len == 0 or refresh_token.len == 0 or expires <= 0 or expires > 366 * 24 * 3600) return error.InvalidTokenResponse;
     var parts = std.mem.splitScalar(u8, access, '.');
     _ = parts.next() orelse return error.InvalidTokenResponse;
     const encoded = parts.next() orelse return error.InvalidTokenResponse;
     const decoder = std.base64.url_safe_no_pad.Decoder;
     const decoded = try a.alloc(u8, try decoder.calcSizeForSlice(encoded));
     try decoder.decode(decoded, encoded);
-    const claims = try j.parse(a, decoded);
-    const account = j.text(j.get(j.get(claims, "https://api.openai.com/auth"), "chatgpt_account_id"));
+    const claims = try json_text.selectValidated(enum { @"https://api.openai.com/auth" }, a, decoded);
+    const auth = claims.get(.@"https://api.openai.com/auth") orelse return error.MissingAccountId;
+    if (auth.kind != .object_begin) return error.MissingAccountId;
+    const fields = try Cursor.selectFromSlice(enum { chatgpt_account_id }, a, auth.bytes);
+    const account = (try (fields.get(.chatgpt_account_id) orelse return error.MissingAccountId).string(a)) orelse return error.MissingAccountId;
     if (account.len == 0) return error.MissingAccountId;
-    const record: Record = .{ .kind = .openai, .base_url = "https://chatgpt.com/backend-api/codex", .model = model, .token = access, .refresh = refresh_token, .expires = Io.Timestamp.now(io, .real).toMilliseconds() + expires.integer * 1000, .account_id = account };
+    const record: Record = .{ .kind = .openai, .base_url = "https://chatgpt.com/backend-api/codex", .model = model, .token = access, .refresh = refresh_token, .expires = Io.Timestamp.now(io, .real).toMilliseconds() + expires * 1000, .account_id = account };
     _ = try provider(a, record);
     return record;
 }
@@ -475,7 +505,7 @@ pub fn refresh(a: Allocator, io: Io, record: Record, size_warnings: SizeSink) !R
         if (@import("agent").responses.retryableStatus(result.status)) return error.CredentialRefreshUnavailable;
         return error.LoginRequired;
     }
-    const renewed = try tokens(a, io, result.body, record.model);
+    const renewed = try responseTokens(a, io, result, record.model);
     if (!std.mem.eql(u8, renewed.account_id.?, record.account_id orelse return error.MissingAccountId)) return error.AccountMismatch;
     return renewed;
 }
@@ -531,10 +561,14 @@ pub const DeviceJob = struct {
         const a = self.arena.allocator();
         const response = try http(a, self.io, .POST, try std.fmt.allocPrint(a, "{s}/api/accounts/deviceauth/usercode", .{self.origin}), try j.encode(a, .{ .client_id = client_id }), &.{}, false, self.size_warnings);
         if (response.status != 200) return error.DeviceLoginUnavailable;
-        const id = j.text(j.get(response.body, "device_auth_id"));
-        const code = j.text(j.get(response.body, "user_code"));
-        const raw_interval = j.get(response.body, "interval");
-        const seconds = if (raw_interval == .integer) raw_interval.integer else if (raw_interval == .string) std.fmt.parseInt(i64, raw_interval.string, 10) catch return error.InvalidAuthResponse else return error.InvalidAuthResponse;
+        const device = response.fields;
+        const id = try responseText(a, device.get(.device_auth_id));
+        const code = try responseText(a, device.get(.user_code));
+        const raw_interval = device.get(.interval) orelse return error.InvalidAuthResponse;
+        const seconds = raw_interval.integer() orelse blk: {
+            const text = (try raw_interval.string(a)) orelse return error.InvalidAuthResponse;
+            break :blk std.fmt.parseInt(i64, text, 10) catch return error.InvalidAuthResponse;
+        };
         if (id.len == 0 or code.len == 0 or seconds < 0 or seconds > 60) return error.InvalidAuthResponse;
         self.size_warnings.report("device code bytes", code.len, expected_code_bytes);
         self.mutex.lockUncancelable(self.io);
@@ -551,18 +585,21 @@ pub const DeviceJob = struct {
             };
             if (@import("agent").responses.retryableStatus(polled.status)) continue;
             if (polled.status == 200) {
-                const authorization = j.text(j.get(polled.body, "authorization_code"));
-                const verifier = j.text(j.get(polled.body, "code_verifier"));
+                const fields = polled.fields;
+                const authorization = try responseText(a, fields.get(.authorization_code));
+                const verifier = try responseText(a, fields.get(.code_verifier));
                 if (authorization.len == 0 or verifier.len == 0) return error.InvalidAuthResponse;
                 const body = try formEncode(a, &.{ .{ "grant_type", "authorization_code" }, .{ "client_id", client_id }, .{ "code", authorization }, .{ "code_verifier", verifier }, .{ "redirect_uri", try std.fmt.allocPrint(a, "{s}/deviceauth/callback", .{self.origin}) } });
                 const exchanged = try http(a, self.io, .POST, try std.fmt.allocPrint(a, "{s}/oauth/token", .{self.origin}), body, &.{}, true, self.size_warnings);
                 if (exchanged.status != 200) return error.TokenExchangeFailed;
-                self.result = try tokens(a, self.io, exchanged.body, "unconfigured");
+                self.result = try responseTokens(a, self.io, exchanged, "unconfigured");
                 if (self.credential_store) |*store| try store.remember(self.result.?);
                 return;
             }
-            const code_value = j.get(polled.body, "error");
-            const problem = if (code_value == .string) code_value.string else j.text(j.get(code_value, "code"));
+            const problem = if (polled.fields.get(.@"error")) |raw|
+                if (raw.kind == .string) try responseText(a, raw) else try responseText(a, (try selectFields(enum { code }, a, raw.bytes)).get(.code))
+            else
+                "";
             if (std.mem.eql(u8, problem, "access_denied") or std.mem.eql(u8, problem, "authorization_declined")) return error.DeviceLoginDenied;
             if (std.mem.eql(u8, problem, "expired_token")) return error.DeviceLoginExpired;
             if (std.mem.eql(u8, problem, "slow_down")) {

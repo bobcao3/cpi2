@@ -2,21 +2,24 @@ const std = @import("std");
 const tree = @import("json_tree");
 pub const Value = std.json.Value;
 pub const Allocator = std.mem.Allocator;
+pub const fixed = tree.fixed;
+pub const Cursor = tree.text.Cursor;
 pub const expected_depth = 64;
 pub const depth = tree.depth;
 pub const write = tree.write;
 
 pub fn parse(a: Allocator, bytes: []const u8) !Value {
-    return tree.text.parseFromSliceLeaky(Value, a, bytes, .{ .allocate = .alloc_always, .duplicate_field_behavior = .@"error" });
+    return decode(Value, a, bytes);
+}
+
+pub fn decode(comptime T: type, a: Allocator, bytes: []const u8) !T {
+    return tree.text.parseFromSliceLeaky(T, a, bytes, .{ .allocate = .alloc_always, .duplicate_field_behavior = .@"error" });
 }
 
 pub fn encode(a: Allocator, item: anytype) ![]u8 {
-    var temporary = std.heap.ArenaAllocator.init(a);
-    defer temporary.deinit();
-    const projected = try tree.fromAny(temporary.allocator(), item);
     var out: std.Io.Writer.Allocating = .init(a);
     defer out.deinit();
-    try tree.write(a, &out.writer, projected);
+    try tree.writeAny(a, &out.writer, item);
     return out.toOwnedSlice();
 }
 

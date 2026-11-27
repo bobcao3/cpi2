@@ -1,4 +1,3 @@
-//! Shared selection policy. Harnesses supply overrides/defaults, not forked metadata.
 const std = @import("std");
 const registry = @import("root.zig");
 

@@ -1,5 +1,3 @@
-//! The C traversal calls this sink only inside its protected Lua frame. This
-//! callback never invokes Lua or unwinds across C; errors return to C first.
 const std = @import("std");
 const c = @import("registry_bridge");
 const Self = @This();
@@ -12,6 +10,7 @@ depth: usize = 0,
 result: Value = .null,
 failure: ?anyerror = null,
 
+/// Never unwind across the protected Lua frame; return errors to C.
 pub fn emit(raw: ?*anyopaque, event: c_int, bytes: [*c]const u8, length: usize, number: f64) callconv(.c) c_int {
     const self: *Self = @ptrCast(@alignCast(raw.?));
     self.accept(event, if (length == 0) "" else bytes[0..length], number) catch |err| {

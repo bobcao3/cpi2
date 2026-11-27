@@ -52,14 +52,16 @@ pub fn dispatch(self: *W) !bool {
     const body = if (summary) blk: {
         const index: usize = @intCast(j.number(j.get(active, "part")));
         const generate = j.get(j.get(active, "parts").array.items[index], "generate");
-        break :blk try std.json.Stringify.valueAlloc(a, .{ .model = config.model, .instructions = j.get(generate, "instructions"), .input = .{.{ .role = "user", .content = j.get(generate, "input") }}, .max_output_tokens = config.max_output_tokens, .reasoning = if (config.reasoning_effort) |effort| .{ .effort = effort } else null, .store = false, .include = .{"reasoning.encrypted_content"} }, .{ .emit_null_optional_fields = false });
-    } else try responses.request(a, config, try Conversation.project(a, projection), descriptors);
+        var value = try j.project(a, .{ .model = config.model, .instructions = j.get(generate, "instructions"), .input = .{.{ .role = "user", .content = j.get(generate, "input") }}, .max_output_tokens = config.max_output_tokens, .reasoning = if (config.reasoning_effort) |effort| .{ .effort = effort } else null, .store = false, .include = .{"reasoning.encrypted_content"} });
+        if (config.reasoning_effort == null) _ = value.object.orderedRemove("reasoning");
+        break :blk value;
+    } else try responses.requestValue(a, config, try Conversation.project(a, projection), descriptors);
     const url = try responses.url(a, config);
     var packet = j.object();
     try j.put(a, &packet, "url", j.string(url));
     const credential = setting(self, "credential", if (std.mem.startsWith(u8, url, "https://api.deepseek.com/")) "deepseek" else "");
     try j.put(a, &packet, "credential", j.string(credential));
-    try j.put(a, &packet, "body", try j.parse(a, body));
+    try j.put(a, &packet, "body", body);
     self.external = try self.request(.http, "http.request", j.text(j.get(active, "id")), packet);
     return false;
 }

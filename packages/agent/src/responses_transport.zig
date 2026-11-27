@@ -156,21 +156,50 @@ pub const Deadline = struct {
     }
 };
 
-pub fn remoteResponse(a: std.mem.Allocator, stage: []const u8, status: u16, body: std.json.Value, hint: u32) !agent.AdapterResponse {
-    const reason = responses.rejection(status, body);
+/// A reply borrows the destination arena. Only external adapters serialize
+/// its envelope; native service retries and polling consume these fields.
+pub const Reply = union(enum) {
+    remote: struct { status: u16, body: std.json.Value, retry_after_ms: u32 },
+    failure: struct { code: []const u8, message: []const u8 },
+
+    pub fn encode(self: Reply, a: std.mem.Allocator) !agent.AdapterResponse {
+        return switch (self) {
+            .remote => |reply| .{ .json = try std.json.Stringify.valueAlloc(a, reply, .{}) },
+            .failure => |failure| .{ .json = try std.json.Stringify.valueAlloc(a, failure, .{}), .failed = true },
+        };
+    }
+
+    pub fn status(self: Reply) u16 {
+        return if (self == .remote) self.remote.status else 0;
+    }
+
+    pub fn hint(self: Reply) u32 {
+        return if (self == .remote) @min(300000, self.remote.retry_after_ms) else 0;
+    }
+
+    pub fn retryable(self: Reply) bool {
+        return switch (self) {
+            .remote => |reply| responses.retryableResponse(reply.status, reply.body),
+            .failure => |failure| responses.retryableFailureCode(failure.code),
+        };
+    }
+};
+
+pub fn remoteResponse(a: std.mem.Allocator, stage: []const u8, status: u16, value: std.json.Value, hint: u32) !Reply {
+    const reason = responses.rejection(status, value);
     // Recognized context overflow is delivered to the application for compaction.
-    if ((status >= 300 or field(body, "error") != .null) and !responses.isOverflow(body)) {
-        std.log.warn("provider {s}: status={d} cause={s} retryable={} retry_after_ms={d}", .{ stage, status, if (reason) |r| @tagName(r) else if (status == 429) "rate_limit" else "provider_rejection", responses.retryableResponse(status, body), hint });
+    if ((status >= 300 or field(value, "error") != .null) and !responses.isOverflow(value)) {
+        std.log.warn("provider {s}: status={d} cause={s} retryable={} retry_after_ms={d}", .{ stage, status, if (reason) |r| @tagName(r) else if (status == 429) "rate_limit" else "provider_rejection", responses.retryableResponse(status, value), hint });
     }
-    if (body != .object) {
-        const message = if (reason) |r| r.message() else if (status == 429) "Provider rate limit reached." else "Provider returned an unsuccessful HTTP status without a structured error.";
-        return .{ .json = try std.json.Stringify.valueAlloc(a, .{ .status = status, .body = .{ .@"error" = .{ .code = "http_status", .message = message } }, .retry_after_ms = hint }, .{}) };
-    }
-    return .{ .json = try std.json.Stringify.valueAlloc(a, .{ .status = status, .body = body, .retry_after_ms = hint }, .{}) };
+    const body = if (value == .object) value else try @import("json_tree").fromAny(a, .{ .@"error" = .{
+        .code = "http_status",
+        .message = if (reason) |r| r.message() else if (status == 429) "Provider rate limit reached." else "Provider returned an unsuccessful HTTP status without a structured error.",
+    } });
+    return .{ .remote = .{ .status = status, .body = body, .retry_after_ms = hint } };
 }
 
-pub fn errorResponse(a: std.mem.Allocator, code: []const u8, message: []const u8) !agent.AdapterResponse {
+pub fn errorResponse(code: []const u8, message: []const u8) Reply {
     // Transport-generated codes and messages only; never log remote payloads or headers.
     std.log.warn("provider transport: {s}: {s}", .{ code, message });
-    return .{ .json = try std.json.Stringify.valueAlloc(a, .{ .code = code, .message = message }, .{}), .failed = true };
+    return .{ .failure = .{ .code = code, .message = message } };
 }

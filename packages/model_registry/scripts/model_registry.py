@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Load, query, validate, and refresh the version 2 Lua model catalog."""
 
 from __future__ import annotations
 
@@ -10,13 +9,8 @@ import json
 import math
 import os
 from pathlib import Path
-import re
-import selectors
-import shutil
-import subprocess
 import sys
 import tempfile
-import time
 from typing import Any
 import urllib.error
 import urllib.parse
@@ -27,11 +21,9 @@ SOURCES = {
     "models.dev": "https://models.dev/api.json",
     "openrouter": "https://openrouter.ai/api/v1/models",
 }
-DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "data" / "models.lua"
+DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "data" / "models.json"
 DEFAULT_API_OVERLAY = DEFAULT_CONFIG.with_name("api_overrides.json")
 MAX_BYTES = 32 * 1024 * 1024
-EVALUATOR_TIMEOUT = 15
-MAX_STDERR_BYTES = 64 * 1024
 MAX_EXACT_INTEGER = 2**53 - 1
 PRICE_FIELDS = ("input", "output", "cache_read", "cache_write")
 IMAGE_RESIZE_FIELDS = ("max_width", "max_height", "max_bytes", "jpeg_quality")
@@ -97,7 +89,7 @@ def _limit(value, path, bits):
     if value is None:
         return None
     if bits == 64 and (type(value) is not int or not 0 < value <= MAX_EXACT_INTEGER):
-        raise CatalogError(f"{path}: expected positive exact Lua integer at most {MAX_EXACT_INTEGER} or null")
+        raise CatalogError(f"{path}: expected positive exact integer at most {MAX_EXACT_INTEGER} or null")
     if type(value) is not int or not 0 < value < 2**bits:
         raise CatalogError(f"{path}: expected positive u{bits} or null")
     return value
@@ -129,7 +121,6 @@ def _image_resize(value, path):
 
 
 def validate(document) -> dict[str, Any]:
-    """Return a normalized copy; reject unknown fields, invalid values, and duplicate IDs."""
     _object(document, "catalog", ("version", "providers"), ("version", "providers"))
     if type(document["version"]) is not int or document["version"] not in (1, 2):
         raise CatalogError("catalog.version: expected integer 1 or 2")
@@ -208,7 +199,6 @@ def _constant(value):
 
 
 def decode(raw):
-    """Decode strict UTF-8 JSON, including duplicate-key and nonfinite-constant checks."""
     try:
         return json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs, parse_constant=_constant)
     except (UnicodeError, ValueError, RecursionError) as error:
@@ -221,71 +211,14 @@ def read_snapshot(path):
     return decode(raw)
 
 
-def find_evaluator():
-    """Resolve the explicit override, repository build, package build, then PATH."""
-    name = "cpi-model-registry"
-    override = os.environ.get("CPI_MODEL_REGISTRY_EVALUATOR")
-    if override is not None:
-        executable = shutil.which(override) if override else None
-        if executable is None:
-            raise CatalogError("CPI_MODEL_REGISTRY_EVALUATOR does not name an executable")
-        return executable
-    script = Path(__file__).resolve()
-    for directory in (script.parents[3], script.parents[1]):
-        candidate = directory / "zig-out" / "bin" / name
-        if candidate.is_file() and os.access(candidate, os.X_OK):
-            return str(candidate)
-    executable = shutil.which(name)
-    if executable is None:
-        raise CatalogError("cpi-model-registry evaluator not found; build/install the native evaluator or set CPI_MODEL_REGISTRY_EVALUATOR")
-    return executable
-
-
 def load(path=DEFAULT_CONFIG):
-    """Evaluate sandboxed Lua through the shared native evaluator and normalize JSON output."""
-    executable = find_evaluator()
-    deadline = time.monotonic() + EVALUATOR_TIMEOUT
-    buffers = {"stdout": bytearray(), "stderr": bytearray()}
-    limits = {"stdout": MAX_BYTES, "stderr": MAX_STDERR_BYTES}
-    try:
-        with subprocess.Popen([executable, str(Path(path).resolve())], stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
-            try:
-                assert process.stdout is not None and process.stderr is not None
-                with selectors.DefaultSelector() as selector:
-                    selector.register(process.stdout, selectors.EVENT_READ, "stdout")
-                    selector.register(process.stderr, selectors.EVENT_READ, "stderr")
-                    while selector.get_map():
-                        remaining = deadline - time.monotonic()
-                        if remaining <= 0:
-                            raise CatalogError(f"native evaluator exceeded {EVALUATOR_TIMEOUT} second timeout")
-                        for key, _ in selector.select(remaining):
-                            name = key.data
-                            chunk = os.read(key.fd, 65536)
-                            if not chunk:
-                                selector.unregister(key.fileobj)
-                                continue
-                            buffers[name].extend(chunk)
-                    try:
-                        process.wait(timeout=max(0, deadline - time.monotonic()))
-                    except subprocess.TimeoutExpired as error:
-                        raise CatalogError(f"native evaluator exceeded {EVALUATOR_TIMEOUT} second timeout") from error
-            except BaseException:
-                process.kill()
-                process.wait()
-                raise
-    except OSError as error:
-        raise CatalogError(f"cannot execute native evaluator {executable!r}: {error}") from error
-    for name, expected in limits.items():
-        _report_size(f"native evaluator {name} bytes", len(buffers[name]), expected)
-    if process.returncode != 0:
-        message = buffers["stderr"].decode("utf-8", errors="replace").strip()
-        raise CatalogError(f"native evaluator failed ({process.returncode}): {message}")
-    return validate(decode(bytes(buffers["stdout"])))
+    document = read_snapshot(path)
+    if not isinstance(document, dict) or document.get("version") != 2:
+        raise CatalogError("expected version 2 JSON catalog")
+    return validate(document)
 
 
 def iter_models(catalog, *, provider_id=None, text=None):
-    """Yield (provider, model) pairs in catalog order, with optional literal filters."""
     needle = text.casefold() if text is not None else None
     for provider in catalog["providers"]:
         if provider_id is not None and provider["id"] != provider_id:
@@ -297,61 +230,28 @@ def iter_models(catalog, *, provider_id=None, text=None):
 
 
 def find_model(catalog, provider_id, model_id):
-    """Return a model by provider-scoped identity, or raise KeyError."""
     for provider, model in iter_models(catalog, provider_id=provider_id):
         if model["id"] == model_id:
             return model
     raise KeyError((provider_id, model_id))
 
 
-LUA_RESERVED = frozenset("and break do else elseif end false for function goto if in local nil not or repeat return then true until while".split())
-
-
-def _lua_string(value):
-    parts = ['"']
-    for character in value:
-        if character in ('"', "\\"):
-            parts.append("\\" + character)
-        elif ord(character) < 32 or ord(character) == 127:
-            parts.append(f"\\{ord(character):03d}")
-        else:
-            parts.append(character)
-    parts.append('"')
-    return "".join(parts)
-
-
-def _lua_value(value, depth=0):
-    if isinstance(value, str):
-        return _lua_string(value)
-    if type(value) in (int, float):
-        return repr(value)
-    indent = "  " * (depth + 1)
-    if isinstance(value, dict):
-        entries = []
-        for key, item in sorted(value.items()):
-            if item is None:
-                continue
-            field = key if re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", key) and key not in LUA_RESERVED else f"[{_lua_string(key)}]"
-            entries.append(f"{indent}{field} = {_lua_value(item, depth + 1)},")
-    else:
-        entries = [f"{indent}{_lua_value(item, depth + 1)}," for item in value]
-    if not entries:
-        return "{}"
-    return "{\n" + "\n".join(entries) + "\n" + "  " * depth + "}"
-
-
 def dumps(catalog):
-    """Serialize portable Lua with stable ordering and absent optional nil fields."""
-    return "return " + _lua_value(validate(catalog)) + "\n"
+    def present(value):
+        if isinstance(value, dict):
+            return {k: present(v) for k, v in value.items() if v is not None}
+        if isinstance(value, list):
+            return [present(v) for v in value]
+        return value
+
+    return json.dumps(present(validate(catalog)), ensure_ascii=False, allow_nan=False, indent=2) + "\n"
 
 
 def write_atomic(path, catalog):
-    """Replace the target only after validation, serialization, and a complete temporary write."""
     write_text_atomic(path, dumps(catalog))
 
 
 def write_text_atomic(path, content):
-    """Atomic UTF-8 replacement, also used for retained first-party raw inputs."""
     path = Path(path)
     temporary = None
     try:
@@ -378,7 +278,6 @@ class _PublicRedirects(urllib.request.HTTPRedirectHandler):
 
 
 def download(source, *, timeout=20):
-    """Read at most 32 MiB from a fixed unauthenticated HTTPS source."""
     if source not in SOURCES:
         raise CatalogError(f"unsupported source {source!r}")
     if not 0 < timeout <= 60:
@@ -502,7 +401,6 @@ def _openrouter(snapshot, retrieved_at):
 
 
 def convert_snapshot(source, snapshot, *, retrieved_at=None, provider_ids=None, model_ids=None):
-    """Transform a public snapshot without guessing protocol support or merging providers."""
     if source == "models.dev":
         providers = _models_dev(snapshot, retrieved_at)
     elif source == "openrouter":
@@ -528,7 +426,6 @@ def convert_snapshot(source, snapshot, *, retrieved_at=None, provider_ids=None, 
 
 
 def apply_api_overlay(catalog, overlay):
-    """Apply reviewed exact-ID protocol claims without adding or removing offers."""
     catalog = validate(catalog)
     seen = set()
     for index, entry in enumerate(_array(overlay, "API overlay")):
@@ -563,7 +460,6 @@ def apply_api_overlay(catalog, overlay):
 def refresh(*, models_dev_input=None, openrouter_input=None, models_dev_retrieved_at=None,
             openrouter_retrieved_at=None, api_overlay=DEFAULT_API_OVERLAY, first_party_input=None,
             output=DEFAULT_CONFIG, timeout=20):
-    """Materialize both complete public sources before replacing the installed snapshot."""
     converted = {}
     for source, path, timestamp in (
         ("models.dev", models_dev_input, models_dev_retrieved_at),

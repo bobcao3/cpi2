@@ -29,6 +29,9 @@ pub const Source = struct {
     context: *const anyopaque,
     frame: *const fn (*const anyopaque, u64) anyerror!*const F.Frame,
     transaction: *const fn (*const anyopaque, Allocator, u64) anyerror!Transaction,
+    transaction_end: ?*const fn (*const anyopaque, u64) anyerror!u64 = null,
+    /// First frame of the next validated extension-bearing transaction.
+    next_extension: ?*const fn (*const anyopaque, u64, u64) anyerror!?u64 = null,
     /// Borrows a previously validated message from the source's immutable cache.
     /// A cache miss returns null and leaves the regular frame lookup available.
     borrow_message: ?*const fn (*const anyopaque, u64) ?F.Message = null,
@@ -44,15 +47,20 @@ pub const Source = struct {
         if (self.borrow_message) |lookup| if (lookup(self.context, ref)) |cached| return cached;
         return (try self.get(ref)).action.@"document.message.append".message;
     }
-    pub fn cut(self: Source, ref: u64) !void {
-        if (ref == 0) return;
+    pub fn transactionEnd(self: Source, ref: u64) !u64 {
+        if (self.transaction_end) |end| return end(self.context, ref);
         const f = try self.get(ref);
-        if (f.tx.index + 1 != f.tx.count) return error.UncommittedPosition;
+        return f.seq + (f.tx.count - f.tx.index - 1);
+    }
+
+    pub fn cut(self: Source, ref: u64) !void {
+        if (ref != 0 and try self.transactionEnd(ref) != ref) return error.UncommittedPosition;
     }
 };
 pub const Context = struct {
     head: u64 = 0,
     created_at: u64 = 0,
+    changes: std.ArrayList(u64) = .empty,
     ids: std.ArrayList([]const u8) = .empty,
     display_ids: std.ArrayList([]const u8) = .empty,
 };
@@ -175,13 +183,20 @@ pub const Snapshot = struct {
         var names = &self.state.tools;
         if (self.at < self.state.tools_changed_at or self.at > self.state.sequence) {
             names = &historical;
-            var seq: u64 = 1;
-            while (seq <= self.at) : (seq += 1) {
-                const f = try self.source.get(seq);
-                switch (f.action) {
-                    .@"control.provider_tool.register" => |v| try historical.put(a, try a.dupe(u8, v.name), seq),
-                    .@"control.provider_tool.deregister" => |v| _ = historical.orderedRemove(v.name),
-                    else => {},
+            if (self.at <= self.state.sequence) {
+                for (self.state.tool_events.items) |event| {
+                    if (event.reference > self.at) break;
+                    if (event.registered) try historical.put(a, event.name, event.reference) else _ = historical.orderedRemove(event.name);
+                }
+            } else {
+                var seq: u64 = 1;
+                while (seq <= self.at) : (seq += 1) {
+                    const f = try self.source.get(seq);
+                    switch (f.action) {
+                        .@"control.provider_tool.register" => |v| try historical.put(a, try a.dupe(u8, v.name), seq),
+                        .@"control.provider_tool.deregister" => |v| _ = historical.orderedRemove(v.name),
+                        else => {},
+                    }
                 }
             }
         }
@@ -199,12 +214,16 @@ pub const Snapshot = struct {
     }
 };
 
+const ToolEvent = struct { reference: u64, name: []const u8, registered: bool };
+
 gpa: Allocator,
 arena: *std.heap.ArenaAllocator,
 extensions: Extensions,
 sequence: u64 = 0,
 selected: []const u8 = "main",
 model_frame: ?u64 = null,
+model_events: std.ArrayList(u64) = .empty,
+tool_events: std.ArrayList(ToolEvent) = .empty,
 bindings: std.StringArrayHashMapUnmanaged(u64) = .empty,
 tools: std.StringArrayHashMapUnmanaged(u64) = .empty,
 tools_changed_at: u64 = 0,
@@ -254,6 +273,8 @@ fn clone(self: *const State, source: Source, transaction: *const Transaction, co
     var next: State = .{ .gpa = self.gpa, .arena = arena, .extensions = ext, .sequence = self.sequence, .selected = try arena.allocator().dupe(u8, self.selected), .model_frame = self.model_frame };
     next.tools_changed_at = self.tools_changed_at;
     const a = arena.allocator();
+    try next.model_events.appendSlice(a, self.model_events.items);
+    next.tool_events = .fromOwnedSlice(try F.copy([]ToolEvent, a, self.tool_events.items));
     inline for (.{ "bindings", "tools", "messages", "displays", "requests", "effects", "calls" }) |field| {
         for (@field(self, field).keys(), @field(self, field).values()) |key, item| try @field(next, field).put(a, try a.dupe(u8, key), try F.copy(@TypeOf(item), a, item));
     }
@@ -261,6 +282,7 @@ fn clone(self: *const State, source: Source, transaction: *const Transaction, co
     while (keys.next()) |key| try next.effect_keys.put(a, try a.dupe(u8, key.*), {});
     for (self.contexts.keys(), self.contexts.values()) |key, context| {
         var owned: Context = .{ .head = context.head, .created_at = context.created_at };
+        try owned.changes.appendSlice(a, context.changes.items);
         for (context.ids.items) |id| try owned.ids.append(a, try a.dupe(u8, id));
         for (context.display_ids.items) |id| try owned.display_ids.append(a, try a.dupe(u8, id));
         try next.contexts.put(a, try a.dupe(u8, key), owned);
@@ -288,9 +310,13 @@ const ContextHeads = std.StringHashMapUnmanaged(u64);
 pub fn replayUnpublished(self: *State, source: Source, transaction: *const Transaction, contracts: []const Extensions.Contract, renderers: []const Renderer, scratch: *std.heap.ArenaAllocator) !void {
     defer _ = scratch.reset(.{ .retain_with_limit = 4 * 1024 * 1024 });
     var changed = false;
+    var changes_extensions = false;
     for (transaction.frames) |owned| {
         const needs_base = switch (owned.frame.action) {
-            .@"control.extension" => continue,
+            .@"control.extension" => {
+                changes_extensions = true;
+                continue;
+            },
             .@"control.context.create" => |create| create.base != null,
             .@"control.model.request" => true,
             else => false,
@@ -303,8 +329,11 @@ pub fn replayUnpublished(self: *State, source: Source, transaction: *const Trans
         }
         changed = true;
     }
-    var extensions = try self.prepareExtensions(source, transaction, contracts, scratch);
-    errdefer extensions.deinit();
+    var extensions = if (changes_extensions) try self.prepareExtensions(source, transaction, contracts, scratch) else blk: {
+        try self.extensions.checkTransaction(transaction);
+        break :blk null;
+    };
+    errdefer if (extensions) |*next| next.deinit();
 
     const temporary = scratch.allocator();
     var heads: ContextHeads = .empty;
@@ -315,8 +344,10 @@ pub fn replayUnpublished(self: *State, source: Source, transaction: *const Trans
         try heads.put(temporary, name, head);
     }
     try self.apply(self, source, transaction, contracts, renderers, &heads, temporary);
-    self.extensions.deinit();
-    self.extensions = extensions;
+    if (extensions) |next| {
+        self.extensions.deinit();
+        self.extensions = next;
+    } else self.extensions.sequence = transaction.lastSequence();
 }
 
 fn apply(self: *const State, next: *State, source: Source, transaction: *const Transaction, contracts: []const Extensions.Contract, renderers: []const Renderer, heads: ?*const ContextHeads, temporary: Allocator) !void {
@@ -332,15 +363,23 @@ fn apply(self: *const State, next: *State, source: Source, transaction: *const T
                 if (next.bindings.get(v.name) != v.binding) return error.StaleBinding;
                 _ = next.bindings.orderedRemove(v.name);
             },
-            .@"control.set_model" => next.model_frame = frame.seq,
+            .@"control.set_model" => {
+                next.model_frame = frame.seq;
+                try next.model_events.append(a, frame.seq);
+            },
             .@"control.provider_tool.register" => |v| {
                 if (next.tools.contains(v.name)) return error.DuplicateProviderTool;
-                try next.tools.put(a, try a.dupe(u8, v.name), frame.seq);
+                const name = try a.dupe(u8, v.name);
+                try next.tools.put(a, name, frame.seq);
+                try next.tool_events.append(a, .{ .reference = frame.seq, .name = name, .registered = true });
                 next.tools_changed_at = frame.seq;
             },
             .@"control.provider_tool.deregister" => |v| {
-                if (next.tools.get(v.name) != v.registration) return error.StaleRegistration;
-                _ = next.tools.orderedRemove(v.name);
+                const index = next.tools.getIndex(v.name) orelse return error.StaleRegistration;
+                if (next.tools.values()[index] != v.registration) return error.StaleRegistration;
+                const name = next.tools.keys()[index];
+                next.tools.orderedRemoveAt(index);
+                try next.tool_events.append(a, .{ .reference = frame.seq, .name = name, .registered = false });
                 next.tools_changed_at = frame.seq;
             },
             .@"control.extension" => {},
@@ -350,7 +389,7 @@ fn apply(self: *const State, next: *State, source: Source, transaction: *const T
                 const message_id = try a.dupe(u8, m.id);
                 if (v.source) |ref| {
                     if (ref >= frame.seq) return error.FutureReference;
-                    _ = try source.get(ref);
+                    _ = try source.transactionEnd(ref);
                 }
                 if (v.request) |id| {
                     const request = next.requests.get(id) orelse return error.UnknownRequest;
@@ -378,6 +417,7 @@ fn apply(self: *const State, next: *State, source: Source, transaction: *const T
                     const index = try insertionIndex(context.ids.items, p.after);
                     try context.ids.insert(a, index, message_id);
                     if (v.display_only orelse false) try context.display_ids.append(a, message_id);
+                    try context.changes.append(a, frame.seq);
                     context.head = frame.seq;
                 }
             },
@@ -388,8 +428,7 @@ fn apply(self: *const State, next: *State, source: Source, transaction: *const T
                     if (base.at > self.sequence) return error.UncommittedPosition;
                     try source.cut(base.at);
                     const ids = if (base.fork) |fork| blk: {
-                        const anchor = try source.get(fork.anchor);
-                        if (base.at != anchor.seq + (anchor.tx.count - anchor.tx.index - 1)) return error.UncommittedPosition;
+                        if (base.at != try source.transactionEnd(fork.anchor)) return error.UncommittedPosition;
                         const origin = (try self.historyOrigin(source, fork.parent, fork.anchor)) orelse return error.UnselectedAnchor;
                         if (!std.mem.eql(u8, origin, base.context)) return error.UnselectedAnchor;
                         var seen: std.StringHashMapUnmanaged(void) = .empty;
@@ -429,6 +468,7 @@ fn apply(self: *const State, next: *State, source: Source, transaction: *const T
                         try insert(a, context, e.after, e.ids);
                     },
                 };
+                try context.changes.append(a, frame.seq);
                 context.head = frame.seq;
             },
             .@"control.model.request" => |v| {
@@ -556,9 +596,19 @@ pub fn contextAt(self: *const State, a: Allocator, source: Source, id: []const u
     var context: Context = .{};
     try context.ids.appendSlice(a, seed);
     while (segments.pop()) |segment| {
+        const indexed = if (segment.end <= self.sequence) self.contexts.get(segment.id).?.changes.items else null;
+        var cursor: usize = 0;
         var seq = segment.start;
-        while (seq <= segment.end) : (seq += 1) {
-            const f = try source.get(seq);
+        while (seq <= segment.end) {
+            const ref = if (indexed) |changes| blk: {
+                if (cursor == changes.len or changes[cursor] > segment.end) break;
+                const ref = changes[cursor];
+                cursor += 1;
+                break :blk ref;
+            } else seq;
+            seq = ref + 1;
+            if (ref < segment.start) continue;
+            const f = try source.get(ref);
             switch (f.action) {
                 .@"document.message.append" => |v| if (v.placement) |p| {
                     if (std.mem.eql(u8, p.context, segment.id)) try insert(a, &context, p.after, &.{v.message.id});
@@ -610,13 +660,28 @@ pub fn modelAt(self: *const State, source: Source, at: u64) !u64 {
     if (at <= self.sequence) {
         const current = self.model_frame orelse return error.NoModel;
         if (current <= at) return current;
+        const refs = self.model_events.items;
+        const end = std.sort.upperBound(u64, refs, at, compareReference);
+        return if (end == 0) error.NoModel else refs[end - 1];
     }
     var seq = at;
     while (seq > 0) : (seq -= 1) if ((try source.get(seq)).action == .@"control.set_model") return seq;
     return error.NoModel;
 }
+fn compareReference(at: u64, ref: u64) std.math.Order {
+    return std.math.order(at, ref);
+}
+
 fn toolAt(self: *const State, source: Source, name: []const u8, at: u64) !u64 {
     if (at >= self.tools_changed_at) return self.tools.get(name) orelse error.UnknownProviderTool;
+    if (at <= self.sequence) {
+        var events = std.mem.reverseIterator(self.tool_events.items);
+        while (events.next()) |event| {
+            if (event.reference <= at and std.mem.eql(u8, name, event.name))
+                return if (event.registered) event.reference else error.UnknownProviderTool;
+        }
+        return error.UnknownProviderTool;
+    }
     var seq = at;
     while (seq > 0) : (seq -= 1) switch ((try source.get(seq)).action) {
         .@"control.provider_tool.register" => |v| if (std.mem.eql(u8, name, v.name)) return seq,
@@ -632,14 +697,28 @@ pub fn extensionsAt(self: *const State, source: Source, at: u64, contracts: []co
     var past = try Extensions.init(self.gpa, self.extensions.session_id);
     errdefer past.deinit();
     var seq: u64 = 1;
+    var scratch: std.heap.ArenaAllocator = .init(self.gpa);
+    defer scratch.deinit();
+    var replay = Extensions.ReplayStorage.init(self.gpa);
+    defer replay.deinit();
+    defer past.detachReplay();
+    replay.start();
     while (seq <= at) {
+        if (source.next_extension) |next| {
+            seq = (try next(source.context, seq, at)) orelse break;
+            past.sequence = seq - 1;
+        }
         var transaction = try source.transaction(source.context, self.gpa, seq);
         defer transaction.deinit();
-        const candidate = try past.prepare(&transaction, contracts);
+        const candidate = try past.prepareWithReplay(&transaction, contracts, &scratch, &replay);
         past.deinit();
         past = candidate;
+        try past.compactReplay(&replay, contracts);
         seq = transaction.lastSequence() + 1;
     }
+    past.sequence = at;
+    try past.ownReplayValues();
+    past.detachReplay();
     return past;
 }
 

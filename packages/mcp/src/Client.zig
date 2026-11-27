@@ -105,10 +105,11 @@ pub const Client = struct {
         try Json.put(a, &info, "version", Json.string("0.1.0"));
         try Json.put(a, &params, "clientInfo", info);
 
-        const result = self.request(a, io, "initialize", params, true) catch |err| {
+        const raw = self.requestRaw(a, io, "initialize", params, true) catch |err| {
             self.setError(err);
             return err;
         };
+        const result = if (raw) |value| try self.decodeField(Initialize, a, value) else Initialize{};
         self.setMetadata(result) catch |err| {
             self.setError(err);
             return err;
@@ -125,12 +126,29 @@ pub const Client = struct {
         self.clearError();
     }
 
-    fn setMetadata(self: *Client, result: Value) !void {
-        const info = Json.get(result, "serverInfo");
-        self.replaceMetadata(&self.server_name, try self.a.dupe(u8, Json.text(Json.get(info, "name"))));
-        self.replaceMetadata(&self.server_version, try self.a.dupe(u8, Json.text(Json.get(info, "version"))));
-        self.replaceMetadata(&self.instructions, try self.a.dupe(u8, Json.text(Json.get(result, "instructions"))));
-        const version = Json.text(Json.get(result, "protocolVersion"));
+    const ServerInfo = struct { name: ?[]const u8 = null, version: ?[]const u8 = null };
+    const Initialize = struct {
+        serverInfo: ?ServerInfo = null,
+        instructions: ?[]const u8 = null,
+        protocolVersion: ?[]const u8 = null,
+    };
+    const CatalogPage = struct {
+        tools: ?[]const struct {
+            name: ?[]const u8 = null,
+            title: ?[]const u8 = null,
+            description: ?[]const u8 = null,
+            inputSchema: Value = .null,
+            annotations: Value = .null,
+        } = null,
+        nextCursor: ?[]const u8 = null,
+    };
+
+    fn setMetadata(self: *Client, result: Initialize) !void {
+        const info = result.serverInfo orelse ServerInfo{};
+        self.replaceMetadata(&self.server_name, try self.a.dupe(u8, info.name orelse ""));
+        self.replaceMetadata(&self.server_version, try self.a.dupe(u8, info.version orelse ""));
+        self.replaceMetadata(&self.instructions, try self.a.dupe(u8, result.instructions orelse ""));
+        const version = result.protocolVersion orelse "";
         if (version.len > 0) self.replaceMetadata(&self.negotiated_version, try self.a.dupe(u8, version));
     }
 
@@ -177,21 +195,22 @@ pub const Client = struct {
             pages += 1;
             var params = Json.object();
             if (cursor.len > 0) try Json.put(a, &params, "cursor", Json.string(cursor));
-            const result = try self.request(a, io, "tools/list", params, true);
-            for (Json.items(Json.get(result, "tools"))) |tool| {
-                const name = Json.text(Json.get(tool, "name"));
+            const raw = try self.requestRaw(a, io, "tools/list", params, true);
+            const result = if (raw) |value| try self.decodeField(CatalogPage, a, value) else CatalogPage{};
+            for (result.tools orelse &.{}) |tool| {
+                const name = tool.name orelse "";
                 if (name.len == 0) continue;
                 const entry = try names.getOrPut(na, name);
                 if (entry.found_existing) return error.DuplicateMcpTool;
                 try list.append(na, .{
                     .name = try na.dupe(u8, name),
-                    .title = try na.dupe(u8, Json.text(Json.get(tool, "title"))),
-                    .description = try na.dupe(u8, Json.text(Json.get(tool, "description"))),
-                    .input_schema = try Json.copy(na, Json.get(tool, "inputSchema")),
-                    .annotations = try Json.copy(na, Json.get(tool, "annotations")),
+                    .title = try na.dupe(u8, tool.title orelse ""),
+                    .description = try na.dupe(u8, tool.description orelse ""),
+                    .input_schema = try Json.copy(na, tool.inputSchema),
+                    .annotations = try Json.copy(na, tool.annotations),
                 });
             }
-            const next_cursor = Json.text(Json.get(result, "nextCursor"));
+            const next_cursor = result.nextCursor orelse "";
             if (next_cursor.len == 0 or std.mem.eql(u8, next_cursor, cursor)) break;
             cursor = try a.dupe(u8, next_cursor);
             if ((try cursors.getOrPut(a, cursor)).found_existing) return error.McpProtocol;
@@ -246,6 +265,14 @@ pub const Client = struct {
     }
 
     fn request(self: *Client, a: Allocator, io: std.Io, method: []const u8, params: Value, expect_response: bool) !Value {
+        const raw = try self.requestRaw(a, io, method, params, expect_response) orelse return .null;
+        return self.decodeField(Value, a, raw) catch |err| {
+            self.disconnect(io);
+            return err;
+        };
+    }
+
+    fn requestRaw(self: *Client, a: Allocator, io: std.Io, method: []const u8, params: Value, expect_response: bool) !?Cursor.Raw {
         const t = self.transport orelse return error.McpClosed;
         const id = self.next_id;
         self.next_id +%= 1;
@@ -279,23 +306,24 @@ pub const Client = struct {
         return result;
     }
 
-    fn handleExchange(self: *Client, a: Allocator, io: std.Io, response: transport.Response, expected_id: ?u64) !Value {
-        var found: ?Value = null;
+    fn handleExchange(self: *Client, a: Allocator, io: std.Io, response: transport.Response, expected_id: ?u64) !?Cursor.Raw {
+        var found: ?Cursor.Raw = null;
+        var matched = false;
         self.size_warnings.report("HTTP response bytes", response.body.len, transport.expected_message_bytes);
-        if (response.body.len == 0) return if (expected_id == null) .null else error.McpProtocol;
+        if (response.body.len == 0) return if (expected_id == null) null else error.McpProtocol;
         if (response.sse) {
             const events = try Sse.decodeObserved(a, response.body, self.size_warnings);
             for (events) |event| {
-                _ = try self.handleMessage(a, io, event, expected_id, &found);
+                if (try self.handleMessage(a, io, event, expected_id, &found)) matched = true;
             }
         } else {
-            _ = try self.handleMessage(a, io, response.body, expected_id, &found);
+            matched = try self.handleMessage(a, io, response.body, expected_id, &found);
         }
-        return if (found) |value| value else if (expected_id == null) .null else error.McpProtocol;
+        return if (matched or expected_id == null) found else error.McpProtocol;
     }
 
-    fn handleStream(self: *Client, a: Allocator, io: std.Io, t: transport.Transport, expected_id: ?u64) !Value {
-        if (expected_id == null) return .null;
+    fn handleStream(self: *Client, a: Allocator, io: std.Io, t: transport.Transport, expected_id: ?u64) !?Cursor.Raw {
+        if (expected_id == null) return null;
         var messages: usize = 0;
         const deadline = std.Io.Clock.awake.now(io).toMilliseconds() + @as(i64, @intCast(self.server.timeout_ms));
         while (true) {
@@ -307,12 +335,12 @@ pub const Client = struct {
             self.size_warnings.report("stdio message bytes", line.len, transport.expected_message_bytes);
             const trimmed = std.mem.trim(u8, line, " \t\r\n");
             if (trimmed.len == 0) continue;
-            var found: ?Value = null;
-            if (try self.handleMessage(a, io, trimmed, expected_id, &found)) return found.?;
+            var found: ?Cursor.Raw = null;
+            if (try self.handleMessage(a, io, trimmed, expected_id, &found)) return found;
         }
     }
 
-    fn handleMessage(self: *Client, a: Allocator, io: std.Io, bytes: []const u8, expected_id: ?u64, found: *?Value) !bool {
+    fn handleMessage(self: *Client, a: Allocator, io: std.Io, bytes: []const u8, expected_id: ?u64, found: *?Cursor.Raw) !bool {
         var local: [256]u8 = undefined;
         var scratch = std.heap.BufferFirstAllocator.init(&local, a);
         var window: Cursor.Window = undefined;
@@ -333,7 +361,7 @@ pub const Client = struct {
                 self.handleNotification(name);
                 return false;
             }
-            self.answerServerRequest(a, io, try self.decodeMessageField(temporary.allocator(), id.?), name);
+            self.answerServerRequest(a, io, try self.decodeField(Value, temporary.allocator(), id.?), name);
             return false;
         }
         if (id == null or id.?.kind == .null) {
@@ -345,17 +373,19 @@ pub const Client = struct {
         if (fields.get(.@"error")) |failure| if (failure.kind != .null) {
             var temporary = std.heap.ArenaAllocator.init(a);
             defer temporary.deinit();
-            const error_object = try self.decodeMessageField(temporary.allocator(), failure);
-            const message = Json.text(Json.get(error_object, "message"));
+            const message = if (failure.kind == .object_begin) blk: {
+                const fields_error = Cursor.selectFromSlice(enum { message }, temporary.allocator(), failure.bytes) catch return error.McpProtocol;
+                break :blk if (fields_error.get(.message)) |raw| (try raw.string(temporary.allocator())) orelse "" else "";
+            } else "";
             self.setMessage(if (message.len > 0) message else "MCP server error");
             return error.McpServerError;
         };
-        found.* = if (fields.get(.result)) |result| try self.decodeMessageField(a, result) else .null;
+        found.* = if (fields.get(.result)) |result| if (result.kind == .null) null else result else null;
         return true;
     }
 
-    fn decodeMessageField(self: *Client, a: Allocator, raw: Cursor.Raw) !Value {
-        return raw.parse(Value, a, .{ .allocate = .alloc_always, .duplicate_field_behavior = .@"error" }) catch {
+    fn decodeField(self: *Client, comptime T: type, a: Allocator, raw: Cursor.Raw) !T {
+        return raw.parse(T, a, .{ .allocate = .alloc_always, .ignore_unknown_fields = T != Value }) catch {
             self.setMessage("invalid JSON response");
             return error.McpProtocol;
         };

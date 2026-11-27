@@ -610,7 +610,9 @@ fn generate(self: *Self, c: services.Context, args: GeneratePrompt) anyerror!Gen
     if (self.settings.reasoning_effort) |effort| try body.object.put(a, "reasoning", try j.value(a, .{ .effort = effort }));
     const url, const credential = switch (self.settings.model) {
         .fixture => |base| blk: {
-            try body.object.put(a, "metadata", try j.value(a, .{ .worker = p.id, .parent = p.parent, .label = j.get(try j.parse(a, p.input), "label"), .call = p.calls }));
+            const fields = try json_text.selectValidated(enum { label }, a, p.input);
+            const label = if (fields.get(.label)) |raw| try raw.parse(Value, a, .{}) else .null;
+            try body.object.put(a, "metadata", try j.value(a, .{ .worker = p.id, .parent = p.parent, .label = label, .call = p.calls }));
             break :blk .{ try std.fmt.allocPrint(a, "{s}/responses", .{base}), "" };
         },
         .live => |live| .{ live.responses_url, provider.credential_label },

@@ -27,6 +27,27 @@ pub const ParseError = std.json.ParseError(Source);
 /// Check the same grammar and decoded-key uniqueness as the default Value
 /// decoder while borrowing text and discarding scalar tokens.
 pub fn validate(a: Allocator, input: []const u8) ParseError!void {
+    return validateKeys(a, input, acceptKey);
+}
+
+fn acceptKey(_: []const u8) error{}!void {}
+
+/// Validate without a tree, also applying a caller's rule to each decoded key.
+pub fn validateKeys(a: Allocator, input: []const u8, comptime check: anytype) (ParseError || @typeInfo(@typeInfo(@TypeOf(check)).@"fn".return_type.?).error_union.error_set)!void {
+    return scanValidated(void, a, input, check);
+}
+
+/// Like Cursor.selectFromSlice, but check decoded-key uniqueness in skipped
+/// values too. Non-object documents have no named fields.
+pub fn selectValidated(comptime Field: type, a: Allocator, input: []const u8) ParseError!std.EnumArray(Field, ?Cursor.Raw) {
+    return scanValidated(Field, a, input, acceptKey);
+}
+
+fn Selection(comptime Field: type) type {
+    return if (Field == void) void else std.EnumArray(Field, ?Cursor.Raw);
+}
+
+fn scanValidated(comptime Field: type, a: Allocator, input: []const u8, comptime check: anytype) (ParseError || @typeInfo(@typeInfo(@TypeOf(check)).@"fn".return_type.?).error_union.error_set)!Selection(Field) {
     const Object = struct {
         first: ?[]const u8 = null,
         rest: std.StringHashMapUnmanaged(void) = .empty,
@@ -44,29 +65,50 @@ pub fn validate(a: Allocator, input: []const u8) ParseError!void {
     var window: Source.Window = .{};
     var source = Source.init(input, &window, scratch);
     defer source.deinit();
-    while (try source.take()) |token| switch (token.tag) {
-        .object_begin => try objects.append(scratch, .{}),
-        .object_end => {
-            var object = objects.pop().?;
-            object.rest.deinit(scratch);
-        },
-        .string, .escaped_string => {
-            const span = input[token.start..token.end];
-            if (source.state != .object_colon) {
-                if (token.tag == .escaped_string) try validateSurrogates(span);
-                continue;
+    var fields: Selection(Field) = if (Field == void) {} else .initFill(null);
+    var selected: ?Field = null;
+    var start: ?Tokenizer.Token = null;
+    while (try source.take()) |token| {
+        if (Field != void) if (selected) |field| {
+            if (start == null) start = token;
+            if (source.stack.items.len == 1 and source.state == .object_after) {
+                const first = start.?;
+                fields.set(field, .{
+                    .bytes = input[first.start - @intFromBool(Source.isString(first)) .. token.end + @intFromBool(Source.isString(token))],
+                    .kind = Source.tokenType(first),
+                    .escaped = first.tag == .escaped_string,
+                });
+                start = null;
+                selected = null;
             }
-            const key = if (token.tag == .string) span else blk: {
-                const decoded = try keys.allocator().alloc(u8, span.len);
-                break :blk decoded[0..try unescape(span, decoded)];
-            };
-            const object = &objects.items[objects.items.len - 1];
-            if (object.first) |first| {
-                if (std.mem.eql(u8, first, key) or (try object.rest.getOrPut(scratch, key)).found_existing) return error.DuplicateField;
-            } else object.first = key;
-        },
-        else => {},
-    };
+        };
+        switch (token.tag) {
+            .object_begin => try objects.append(scratch, .{}),
+            .object_end => {
+                var object = objects.pop().?;
+                object.rest.deinit(scratch);
+            },
+            .string, .escaped_string => {
+                const span = input[token.start..token.end];
+                if (source.state != .object_colon) {
+                    if (token.tag == .escaped_string) try validateSurrogates(span);
+                    continue;
+                }
+                const key = if (token.tag == .string) span else blk: {
+                    const decoded = try keys.allocator().alloc(u8, span.len);
+                    break :blk decoded[0..try unescape(span, decoded)];
+                };
+                try check(key);
+                const object = &objects.items[objects.items.len - 1];
+                if (object.first) |first| {
+                    if (std.mem.eql(u8, first, key) or (try object.rest.getOrPut(scratch, key)).found_existing) return error.DuplicateField;
+                } else object.first = key;
+                if (Field != void and source.stack.items.len == 1) selected = std.meta.stringToEnum(Field, key);
+            },
+            else => {},
+        }
+    }
+    return fields;
 }
 
 pub fn parseFromSourceLeaky(comptime T: type, a: Allocator, source: *Source, options: ParseOptions) ParseError!T {
@@ -209,6 +251,10 @@ pub const Source = struct {
     pub fn peekNextTokenType(self: *Source) PeekError!std.json.TokenType {
         if (self.lookahead == null) self.lookahead = try self.read();
         const token = self.lookahead orelse return .end_of_document;
+        return tokenType(token);
+    }
+
+    fn tokenType(token: Tokenizer.Token) std.json.TokenType {
         return switch (token.tag) {
             .string, .escaped_string => .string,
             .number => .number,
@@ -236,7 +282,7 @@ pub const Source = struct {
         const token = (try self.take()) orelse return .end_of_document;
         if (token.tag != .escaped_string) return self.asToken(token);
         const span = input[token.start..token.end];
-        return .{ .string = span[0..try unescape(span, span)] };
+        return .{ .string = try unescapeInPlace(span) };
     }
 
     pub fn nextAllocMax(self: *Source, a: Allocator, when: std.json.AllocWhen, max_len: usize) AllocError!Token {
@@ -332,6 +378,19 @@ pub const Cursor = struct {
         return .{ .source = Source.init(input, window, scratch) };
     }
 
+    /// Start at the current lexical position in a shared tokenizer. For a
+    /// nested value, consume exactly one value, then take the tokenizer back
+    /// without calling `finish` (there can be enclosing punctuation left).
+    pub fn initAtValue(tokenizer: Tokenizer, scratch: Allocator) Cursor {
+        return .{ .source = .{ .input = tokenizer.input, .tokenizer = tokenizer, .scratch = scratch } };
+    }
+
+    /// Only valid after consuming one complete value without prefetching past it.
+    pub fn afterValue(self: *const Cursor) Tokenizer {
+        std.debug.assert(self.source.state == .done and self.source.lookahead == null);
+        return self.source.tokenizer;
+    }
+
     pub fn deinit(self: *Cursor) void {
         if (self.key) |key| self.source.scratch.free(key);
         self.source.deinit();
@@ -343,6 +402,10 @@ pub const Cursor = struct {
 
     pub fn depth(self: *const Cursor) usize {
         return self.source.peak_depth;
+    }
+
+    pub fn peekKind(self: *Cursor) Source.NextError!std.json.TokenType {
+        return self.source.peekNextTokenType();
     }
 
     pub fn beginObject(self: *Cursor) Source.NextError!void {
@@ -412,6 +475,14 @@ pub const Cursor = struct {
 
     /// Collect spans for named root fields, rejecting duplicate selected keys
     /// (including escape-equivalent spellings). Unknown fields are skipped.
+    /// Select fields from a complete document without allocating a tree.
+    pub fn selectFromSlice(comptime Field: type, scratch: Allocator, input: []const u8) SelectError!std.EnumArray(Field, ?Raw) {
+        var window: Window = undefined;
+        var cursor = init(input, &window, scratch);
+        defer cursor.deinit();
+        return cursor.select(Field);
+    }
+
     pub fn select(self: *Cursor, comptime Field: type) SelectError!std.EnumArray(Field, ?Raw) {
         var fields = std.EnumArray(Field, ?Raw).initFill(null);
         try self.beginObject();
@@ -428,6 +499,11 @@ pub const Cursor = struct {
         return fields;
     }
 };
+
+/// Borrows the consumed string token's writable content, excluding quotes.
+pub fn unescapeInPlace(raw: []u8) error{SyntaxError}![]u8 {
+    return raw[0..try unescape(raw, raw)];
+}
 
 fn unescape(raw: []const u8, output: []u8) error{SyntaxError}!usize {
     var read: usize = 0;

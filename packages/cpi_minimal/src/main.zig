@@ -93,7 +93,7 @@ fn usage() void {
             "  --fork ENTRY_ID             Create a conversation from a historical entry\n" ++
             "  --conversation ID           Address batch input, receipts, or a fork's parent\n" ++
             "  --interactive               Run initial prompts, then stay in the TUI\n" ++
-            "  --tui-mode MODE             Fullscreen (default) or regular terminal scrollback\n" ++
+            "  --tui-mode MODE             Regular terminal scrollback (default) or fullscreen\n" ++
             "  --theme PATH                Load a theme file or directory; may repeat\n" ++
             "  --workspace DIR             Working directory for all four tools\n" ++
             "  --session PATH              Open or create a Worker session file\n" ++
@@ -122,7 +122,7 @@ fn usage() void {
             "  --mcp-project               Allow .pi/mcp.lua from the workspace\n" ++
             "  --model NAME                Select the provider's model for this process\n" ++
             "  --provider ID               Select provider, e.g. deepseek (CPI_PROVIDER)\n" ++
-            "  --model-registry PATH       Load a Lua registry (CPI_MODEL_REGISTRY)\n" ++
+            "  --model-registry PATH       Load a JSON registry (CPI_MODEL_REGISTRY)\n" ++
             "  --list-models               Sync configured providers; print registry JSON (local fallback)\n" ++
             "  --base-url URL              Explicit provider endpoint override\n" ++
             "  --reasoning-effort VALUE    Select thinking effort\n" ++
@@ -156,7 +156,7 @@ fn usage() void {
             "OPENAI_ACCESS_TOKEN and CHATGPT_ACCOUNT_ID instead of OPENAI_API_KEY.\n" ++
             "Loads .env from the launch directory unless --no-env or --env-file is given.\n" ++
             "Loads external model metadata from --model-registry, CPI_MODEL_REGISTRY,\n" ++
-            "the per-user ~/.cpi-minimal/models.lua, or the installed share/cpi/models.lua.\n",
+            "the per-user ~/.cpi-minimal/models.json, or the installed share/cpi/models.json.\n",
         .{},
     );
 }
@@ -466,7 +466,7 @@ fn loadRegistry(a: std.mem.Allocator, io: std.Io, paths: Paths, configured: ?[]c
     }
     const executable_dir = try std.process.executableDirPathAlloc(io, a);
     defer a.free(executable_dir);
-    const installed_path = try std.fs.path.resolve(a, &.{ executable_dir, "..", "share", "cpi", "models.lua" });
+    const installed_path = try std.fs.path.resolve(a, &.{ executable_dir, "..", "share", "cpi", "models.json" });
     defer a.free(installed_path);
     return registry.Registry.loadObserved(a, io, installed_path, size_warnings) catch |err| {
         std.debug.print("Cannot load model registry {s}: {s}. Use --model-registry PATH or CPI_MODEL_REGISTRY.\n", .{ installed_path, @errorName(err) });
@@ -573,6 +573,7 @@ fn sessionView(gpa: std.mem.Allocator, io: std.Io, path: []const u8, conversatio
 }
 
 pub fn main(init: std.process.Init) !void {
+    const main_at = std.Io.Clock.awake.now(init.io);
     const started = kit.timing.Timestamp.now();
     const agent = @import("agent");
     var backing: std.heap.SafeAllocator = .init(std.heap.page_allocator, .{ .stack_trace_frames = 16 });
@@ -632,6 +633,14 @@ pub fn main(init: std.process.Init) !void {
         const target = try Controller.writableSessionPath(a, init.io, requested);
         return sessionView(gpa, init.io, target, opt.view_conversation orelse opt.conversation, view == .watch);
     }
+    const trace_path = if (opt.trace) try trace.init(init.io, a, opt.trace_path, local_directory) else null;
+    defer if (trace_path) |out| {
+        const summary = trace.finish(init.io, a, out);
+        if (trace.format(a, summary) catch null) |summary_text| {
+            std.debug.print("{s}", .{summary_text});
+            a.free(summary_text);
+        }
+    };
     const settings_path = try paths.configFile("settings.json");
     var presentation: UiPresentation.Launch = .{
         .a = gpa,
@@ -657,14 +666,6 @@ pub fn main(init: std.process.Init) !void {
     const launch_stdin = if (has_launch_files and !stdin_tty) try StartupFiles.pipedText(a, init.io) else "";
     if (opt.request_id != null and opt.prompts.items.len == 0 and launch_files.text.len == 0 and launch_stdin.len == 0)
         return error.RequestIdRequiresOneDurablePrompt;
-    const trace_path = if (opt.trace) try trace.init(init.io, a, opt.trace_path, local_directory) else null;
-    defer if (trace_path) |out| {
-        const summary = trace.finish(init.io, a, out);
-        if (trace.format(a, summary) catch null) |text| {
-            std.debug.print("{s}", .{text});
-            a.free(text);
-        }
-    };
     var session_scope = kit.tracing.begin("cpi.startup.session");
     const session_source: SessionIndex.Source = .{
         .directory = local_directory,
@@ -1080,7 +1081,7 @@ pub fn main(init: std.process.Init) !void {
     defer _ = ui_scope.end();
     const timings = if (opt.timings) blk: {
         const stats = try a.create(ui.Timings);
-        stats.* = .{ .started = started };
+        stats.* = .{ .started = started, .main_at = main_at };
         break :blk stats;
     } else null;
     defer if (timings) |stats| stats.report();

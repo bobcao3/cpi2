@@ -301,9 +301,21 @@ fn displayOnly(draft: Value) bool {
     return j.get(draft, "model") == .null and j.get(draft, "head") == .null and j.get(draft, "edits") == .null;
 }
 
+const DraftField = enum { model, head, edits };
+const DraftFields = std.EnumArray(DraftField, ?@import("json_tree").text.Cursor.Raw);
+
+fn draftFields(a: Allocator, record: Value) !DraftFields {
+    return @import("json_tree").text.selectValidated(DraftField, a, j.text(j.get(j.get(record, "input"), "json")));
+}
+
+fn selfTarget(a: Allocator, record: Value) !bool {
+    const head = (try draftFields(a, record)).get(.head) orelse return false;
+    return std.mem.eql(u8, (try head.string(a)) orelse return false, "self");
+}
+
 fn resetRecord(a: Allocator, record: Value) !bool {
     if (j.equal(j.get(record, "kind"), "reset")) return true;
-    return j.equal(j.get(record, "kind"), "write") and j.equal(j.get(try entryDraft(a, record), "head"), "self");
+    return j.equal(j.get(record, "kind"), "write") and try selfTarget(a, record);
 }
 
 fn queuedReset(a: Allocator, state: Value) !bool {
@@ -460,10 +472,7 @@ pub fn claimBoundary(a: Allocator, extensions: *const protocol.Extensions, conve
             if (status != .pending and status != .claimed) continue;
             const kind = j.get(entry, "kind");
             if (prompt(entry) or j.equal(kind, "reset")) return null;
-            if (j.equal(kind, "write")) {
-                const draft = try j.parse(a, j.text(j.get(j.get(entry, "input"), "json")));
-                if (j.equal(j.get(draft, "head"), "self")) return null;
-            }
+            if (j.equal(kind, "write") and try selfTarget(a, entry)) return null;
         }
         return (try claimWrites(a, scoped, inbox, false)) orelse .{ .value = j.array(a) };
     }
@@ -527,8 +536,11 @@ fn newContextWrite(a: Allocator, state: Value) !bool {
         if (status != .pending and status != .claimed) continue;
         if (j.equal(j.get(entry, "kind"), "reset")) break;
         if (!j.equal(j.get(entry, "kind"), "write") or held(entry)) continue;
-        const draft = try j.parse(a, j.text(j.get(j.get(entry, "input"), "json")));
-        if (activatesQueue(entry, draft)) return true;
+        const draft = try draftFields(a, entry);
+        if (j.flag(j.get(entry, "passive_write"))) continue;
+        for (std.enums.values(DraftField)) |field| {
+            if (draft.get(field)) |value| if (value.kind != .null) return true;
+        }
     }
     return false;
 }
@@ -984,8 +996,8 @@ fn reduce(a: Allocator, previous: Value, name: []const u8, input: Value) !Value 
             }
             if (next.object.contains(id)) continue;
             if (j.equal(j.get(value, "kind"), "write")) {
-                const draft = try j.parse(a, j.text(j.get(j.get(value, "input"), "json")));
-                const parsed = try std.json.parseFromValueLeaky(EntryDraft, a, draft, .{});
+                const draft = j.text(j.get(j.get(value, "input"), "json"));
+                const parsed = try protocol.json.text.parseFromSliceLeaky(EntryDraft, a, draft, .{ .allocate = .alloc_always });
                 try validateWrite(parsed);
                 try validateWriteActivation(a, parsed, if (j.flag(j.get(value, "passive_write"))) .passive else .normal);
             }

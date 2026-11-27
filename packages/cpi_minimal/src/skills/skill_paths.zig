@@ -1090,103 +1090,84 @@ const Settings = struct {
     packages: []const PackageFilter = &.{},
 };
 
-fn stringArray(a: std.mem.Allocator, value: std.json.Value) !?[]const []const u8 {
-    switch (value) {
-        .array => |array| {
-            var out: PathList = .empty;
-            for (array.items) |item| switch (item) {
-                .string => |s| try out.append(a, s),
-                else => {},
-            };
-            return try out.toOwnedSlice(a);
-        },
-        else => return null,
+const Cursor = json_text.Cursor;
+
+fn stringArray(a: std.mem.Allocator, value: Cursor.Raw, comptime strict: bool) !?[]const []const u8 {
+    if (value.kind != .array_begin) return null;
+    var window: Cursor.Window = undefined;
+    var reader = Cursor.init(value.bytes, &window, a);
+    defer reader.deinit();
+    try reader.beginArray();
+    var result: PathList = .empty;
+    errdefer result.deinit(a);
+    while (try reader.nextElement()) {
+        if (try (try reader.capture()).string(a)) |item| {
+            try result.append(a, item);
+        } else if (strict) {
+            result.deinit(a);
+            return null;
+        }
     }
+    return try result.toOwnedSlice(a);
 }
 
-fn strictStringArray(a: std.mem.Allocator, value: std.json.Value) !?[]const []const u8 {
-    switch (value) {
-        .array => |array| {
-            var out: PathList = .empty;
-            for (array.items) |item| switch (item) {
-                .string => |s| try out.append(a, s),
-                else => return null,
-            };
-            return try out.toOwnedSlice(a);
-        },
-        else => return null,
-    }
-}
-
-fn readJson(a: std.mem.Allocator, io: std.Io, path: []const u8) ?std.json.Value {
-    const data = readWholeFile(a, io, path) orelse return null;
-    return json_text.parseFromSliceLeaky(std.json.Value, a, data, .{}) catch null;
+fn selectFile(comptime Field: type, a: std.mem.Allocator, io: std.Io, path: []const u8) ?std.EnumArray(Field, ?Cursor.Raw) {
+    const bytes = readWholeFile(a, io, path) orelse return null;
+    return json_text.selectValidated(Field, a, bytes) catch null;
 }
 
 fn readSettings(a: std.mem.Allocator, io: std.Io, config_root: []const u8, scope: PackageScope, home: []const u8) Settings {
     var settings = Settings{};
     const path = std.fs.path.join(a, &.{ config_root, "settings.json" }) catch return settings;
-    const root = readJson(a, io, path) orelse return settings;
-    switch (root) {
-        .object => |object| {
-            if (object.get("enableSkillCommands")) |value| switch (value) {
-                .bool => |b| settings.enable_skill_commands = b,
-                else => {},
-            };
-            if (object.get("skills")) |value| switch (value) {
-                .array => settings.skills = stringArray(a, value) catch null,
-                .object => |legacy| {
-                    if (settings.enable_skill_commands == null) {
-                        if (legacy.get("enableSkillCommands")) |flag| switch (flag) {
-                            .bool => |b| settings.enable_skill_commands = b,
-                            else => {},
-                        };
-                    }
-                    if (legacy.get("customDirectories")) |dirs| switch (dirs) {
-                        .array => {
-                            const list = (stringArray(a, dirs) catch null) orelse &.{};
-                            if (list.len > 0) settings.skills = list;
-                        },
-                        else => {},
-                    };
-                },
-                else => {},
-            };
-            if (object.get("packages")) |value| switch (value) {
-                .array => |array| {
-                    var packages: std.ArrayList(PackageFilter) = .empty;
-                    for (array.items) |item| {
-                        switch (item) {
-                            .string => |source| packages.append(a, .{
-                                .source = source,
-                                .scope = scope,
-                                .base = config_root,
-                                .home = home,
-                            }) catch {},
-                            .object => |filter_object| {
-                                const source = switch (filter_object.get("source") orelse continue) {
-                                    .string => |s| s,
-                                    else => continue,
-                                };
-                                var filter = PackageFilter{ .source = source, .scope = scope, .base = config_root, .home = home, .has_filter = true };
-                                if (filter_object.get("autoload")) |flag| switch (flag) {
-                                    .bool => |b| filter.autoload = b,
-                                    else => {},
-                                };
-                                if (filter_object.get("skills")) |skills| filter.skills = stringArray(a, skills) catch null;
-                                packages.append(a, filter) catch {};
-                            },
-                            else => {},
-                        }
-                    }
-                    settings.packages = packages.toOwnedSlice(a) catch &.{};
-                },
-                else => {},
-            };
+    const root = selectFile(enum { enableSkillCommands, skills, packages }, a, io, path) orelse return settings;
+    settings.enable_skill_commands = boolean(root.get(.enableSkillCommands));
+    if (root.get(.skills)) |value| switch (value.kind) {
+        .array_begin => settings.skills = stringArray(a, value, false) catch null,
+        .object_begin => if (Cursor.selectFromSlice(enum { enableSkillCommands, customDirectories }, a, value.bytes) catch null) |legacy| {
+            if (settings.enable_skill_commands == null) settings.enable_skill_commands = boolean(legacy.get(.enableSkillCommands));
+            if (legacy.get(.customDirectories)) |dirs| {
+                const list = (stringArray(a, dirs, false) catch null) orelse &.{};
+                if (list.len > 0) settings.skills = list;
+            }
         },
         else => {},
-    }
+    };
+    if (root.get(.packages)) |value| settings.packages = readPackages(a, value, scope, config_root, home) catch &.{};
     return settings;
+}
+
+fn boolean(value: ?Cursor.Raw) ?bool {
+    return switch ((value orelse return null).kind) {
+        .true => true,
+        .false => false,
+        else => null,
+    };
+}
+
+fn readPackages(a: std.mem.Allocator, value: Cursor.Raw, scope: PackageScope, base: []const u8, home: []const u8) ![]const PackageFilter {
+    if (value.kind != .array_begin) return &.{};
+    var window: Cursor.Window = undefined;
+    var reader = Cursor.init(value.bytes, &window, a);
+    defer reader.deinit();
+    try reader.beginArray();
+    var result: std.ArrayList(PackageFilter) = .empty;
+    errdefer result.deinit(a);
+    while (try reader.nextElement()) {
+        const raw = try reader.capture();
+        switch (raw.kind) {
+            .string => try result.append(a, .{ .source = (try raw.string(a)).?, .scope = scope, .base = base, .home = home }),
+            .object_begin => {
+                const fields = try Cursor.selectFromSlice(enum { source, autoload, skills }, a, raw.bytes);
+                const source = (try (fields.get(.source) orelse continue).string(a)) orelse continue;
+                var filter = PackageFilter{ .source = source, .scope = scope, .base = base, .home = home, .has_filter = true };
+                if (boolean(fields.get(.autoload))) |flag| filter.autoload = flag;
+                if (fields.get(.skills)) |skills| filter.skills = try stringArray(a, skills, false);
+                try result.append(a, filter);
+            },
+            else => {},
+        }
+    }
+    return try result.toOwnedSlice(a);
 }
 
 const Manifest = struct {
@@ -1197,21 +1178,15 @@ const Manifest = struct {
 fn readManifest(a: std.mem.Allocator, io: std.Io, package_root: []const u8) Manifest {
     var manifest = Manifest{};
     const path = std.fs.path.join(a, &.{ package_root, "package.json" }) catch return manifest;
-    const root = readJson(a, io, path) orelse return manifest;
-    const object = switch (root) {
-        .object => |o| o,
-        else => return manifest,
-    };
-    const pi = switch (object.get("pi") orelse return manifest) {
-        .object => |o| o,
-        else => return manifest,
-    };
-    const fields = [_][]const u8{ "extensions", "skills", "prompts", "themes" };
-    for (fields) |field| {
-        const value = pi.get(field) orelse continue;
-        const list = (strictStringArray(a, value) catch null) orelse continue;
+    const root = selectFile(enum { pi }, a, io, path) orelse return manifest;
+    const pi = root.get(.pi) orelse return manifest;
+    const Field = enum { extensions, skills, prompts, themes };
+    const fields = Cursor.selectFromSlice(Field, a, pi.bytes) catch return manifest;
+    for (std.enums.values(Field)) |field| {
+        const value = fields.get(field) orelse continue;
+        const list = (stringArray(a, value, true) catch null) orelse continue;
         manifest.has_fields = true;
-        if (eq(field, "skills")) manifest.skills = list;
+        if (field == .skills) manifest.skills = list;
     }
     return manifest;
 }

@@ -170,7 +170,7 @@ fn openConfigured(gpa: std.mem.Allocator, io: std.Io, config: types.Config, cont
     const a = arena.allocator();
     if (config.application) |application| {
         if (application.source.len == 0) return error.LimitExceeded;
-        _ = try j.parse(a, application.environment_json);
+        try j.validateText(a, application.environment_json);
     }
     var options = try j.project(a, config.model);
     try j.put(a, &options, "limits", try j.project(a, config.limits));

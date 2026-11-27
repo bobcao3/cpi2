@@ -2,6 +2,7 @@ const std = @import("std");
 const json_text = @import("json_tree").text;
 const p = @import("session_protocol");
 const Journal = @import("SessionJournal.zig");
+const ModelEffect = @import("LuauModelEffect.zig");
 const ContextCodec = @import("LuauContextJournal.zig").Codec;
 const application = @import("LuauContextJournal.zig");
 const j = @import("json.zig");
@@ -14,9 +15,24 @@ const Allocator = std.mem.Allocator;
 const Actions = std.ArrayList(F.Action);
 
 pub const runtime_namespace = "agent.luau.runtime";
+const snapshots_namespace = "agent.luau.runtime_snapshots";
 pub const commands_namespace = "agent.luau.commands";
 pub const markers_namespace = "agent.luau.history";
-pub const runtime_contract: p.Extensions.Contract = .{ .version = .{ .id = runtime_namespace, .version = "1" }, .initial_state = empty, .validate = validateEdits, .reduce = reduceEdits, .replay_strings = replayEdits };
+pub const runtime_contract: p.Extensions.Contract = .{
+    .version = .{ .id = runtime_namespace, .version = "1" },
+    .initial_state = empty,
+    .validate = validateEdits,
+    .reduce = reduceEdits,
+    .replay_strings = replayEdits,
+    .validate_working_state = validateRuntimeSnapshots,
+};
+const snapshots_contract: p.Extensions.Contract = .{
+    .version = .{ .id = snapshots_namespace, .version = "1" },
+    .initial_state = empty,
+    .validate = validateSnapshotDefinitions,
+    .reduce = reduceEdits,
+    .replay_strings = replayEdits,
+};
 pub const commands_contract = mapContract(commands_namespace);
 pub const markers_contract = mapContract(markers_namespace);
 pub const renderer: p.State.Renderer = .{
@@ -52,6 +68,48 @@ fn validateEdits(previous: Value, action: []const u8, input: Value) !void {
     if (previous != .object or !std.mem.eql(u8, action, "assign") or input != .object) return error.InvalidLuauRuntime;
     for (input.object.values()) |value| if (value != .string and value != .null) return error.InvalidLuauRuntime;
 }
+
+fn validateSnapshotDefinitions(previous: Value, action: []const u8, input: Value) !void {
+    if (previous != .object or input != .object or !std.mem.eql(u8, action, "define")) return error.InvalidRuntimeSnapshot;
+    for (input.object.keys(), input.object.values()) |id, value| {
+        if (value != .string or previous.object.contains(id) or !std.mem.eql(u8, id, &j.sourceHash(value.string)))
+            return error.InvalidRuntimeSnapshot;
+    }
+}
+
+const snapshot_prefix = "{\"snapshot\":\"";
+const snapshot_suffix = "\"}";
+
+fn snapshotField(key: []const u8) bool {
+    const field = if (std.mem.startsWith(u8, key, "active/")) key["active/".len..] else if (std.mem.startsWith(u8, key, "suspended/")) key["suspended/".len..] else return std.mem.eql(u8, key, "capabilities");
+    return std.mem.eql(u8, field, "capabilities") or std.mem.eql(u8, field, "source") or std.mem.eql(u8, field, "environment_json");
+}
+
+fn snapshotId(key: []const u8, encoded: []const u8) ?[]const u8 {
+    if (!snapshotField(key) or encoded.len != snapshot_prefix.len + 64 + snapshot_suffix.len or
+        !std.mem.startsWith(u8, encoded, snapshot_prefix) or !std.mem.endsWith(u8, encoded, snapshot_suffix)) return null;
+    return encoded[snapshot_prefix.len..][0..64];
+}
+
+fn runtimeField(snapshots: Value, key: []const u8, encoded: []const u8) ![]const u8 {
+    const id = snapshotId(key, encoded) orelse return encoded;
+    const snapshot = j.get(snapshots, id);
+    if (snapshot != .string) return error.UnknownRuntimeSnapshot;
+    return snapshot.string;
+}
+
+fn snapshotsAt(extensions: *const p.Extensions) Value {
+    return if (extensions.get(snapshots_namespace)) |saved| saved.value else .null;
+}
+
+fn validateRuntimeSnapshots(extensions: *const p.Extensions, frame: F.Frame) !void {
+    const action = frame.action.@"control.extension";
+    if (action.input.value != .object) return error.InvalidLuauRuntime;
+    const snapshots = snapshotsAt(extensions);
+    for (action.input.value.object.keys(), action.input.value.object.values()) |key, value| {
+        if (value == .string) _ = try runtimeField(snapshots, key, value.string);
+    }
+}
 fn reduceEdits(a: Allocator, previous: Value, _: []const u8, input: Value) !Value {
     return reduceEditsInto(null, a, a, previous, input);
 }
@@ -77,7 +135,7 @@ fn reduceEditsInto(pool: ?*p.Extensions.ReplayStorage, retained: Allocator, scra
 
 pub fn options(a: Allocator, codec: ContextCodec) !Journal.Options {
     var contracts: std.ArrayList(p.Extensions.Contract) = .empty;
-    try contracts.appendSlice(a, &.{ runtime_contract, commands_contract, markers_contract, codec.contract });
+    try contracts.appendSlice(a, &.{ runtime_contract, snapshots_contract, commands_contract, markers_contract, codec.contract });
     try contracts.appendSlice(a, codec.extra_contracts);
     var renderers: std.ArrayList(p.State.Renderer) = .empty;
     try renderers.appendSlice(a, &.{ renderer, p.State.standard_renderer });
@@ -119,11 +177,11 @@ pub fn effectValue(journal: *const Journal, allocator: std.mem.Allocator, effect
     if (reference != .integer or reference.integer <= 0) return error.InvalidReference;
     const result = (try journal.frame(allocator, @intCast(reference.integer))).action.@"control.effect.result";
     const operation = journal.state.effects.get(result.effect_id) orelse return error.UnknownEffect;
-    const intent = (try journal.frame(allocator, operation.intent)).action.@"control.effect.intent";
+    const intent = try journal.frame(allocator, operation.intent);
     var value = try j.copy(allocator, effect);
     _ = value.object.orderedRemove("effect_ref");
-    try j.put(allocator, &value, "endpoint", j.string(intent.endpoint.name));
-    try j.put(allocator, &value, "arguments", try j.parse(allocator, j.text(j.get(intent.arguments, "json"))));
+    try j.put(allocator, &value, "endpoint", j.string(intent.action.@"control.effect.intent".endpoint.name));
+    try j.put(allocator, &value, "arguments", try ModelEffect.readArguments(journal, allocator, intent));
     try j.put(allocator, &value, "result", try j.parse(allocator, j.text(j.get(result.result, "json"))));
     return value;
 }
@@ -226,9 +284,12 @@ pub fn restore(journal: *const Journal, codec: ContextCodec, gpa: Allocator) !j.
     errdefer document.deinit();
     const a = document.allocator();
     if (journal.state.extensions.get(runtime_namespace)) |entry| {
+        const span = tracing.beginEvent("cpi.json.restore_runtime_fields");
+        defer tracing.endEvent(span);
+        const snapshots = snapshotsAt(&journal.state.extensions);
         for (entry.value.object.keys(), entry.value.object.values()) |key, encoded| {
             if (std.mem.startsWith(u8, key, "active/") or std.mem.startsWith(u8, key, "suspended/")) continue;
-            var parsed = try j.parse(a, encoded.string);
+            var parsed = try j.parse(a, try runtimeField(snapshots, key, encoded.string));
             if ((std.mem.eql(u8, key, "active") or std.mem.eql(u8, key, "suspended")) and parsed == .bool) parsed = j.object();
             if (std.mem.eql(u8, key, "active")) try RunState.restore(&document, .active, &parsed) else if (std.mem.eql(u8, key, "suspended")) try RunState.restore(&document, .suspended, &parsed) else try j.put(a, &document.value, key, parsed);
         }
@@ -238,7 +299,7 @@ pub fn restore(journal: *const Journal, codec: ContextCodec, gpa: Allocator) !j.
             if (!std.mem.eql(u8, name, "active") and !std.mem.eql(u8, name, "suspended")) continue;
             const run = j.ptr(&document.value, name);
             if (run.* != .object) return error.InvalidLuauRecord;
-            try j.put(a, run, key[slash + 1 ..], try j.parse(a, encoded.string));
+            try j.put(a, run, key[slash + 1 ..], try j.parse(a, try runtimeField(snapshots, key, encoded.string)));
         }
     }
     try j.put(a, &document.value, "ctx", try applicationContext(journal, codec, a, application.scope(document.value)));
@@ -415,7 +476,8 @@ pub fn hasApplicationDialogue(a: Allocator, transaction: *const p.Transaction) !
         const prefix = "application/";
         if (!std.mem.eql(u8, wire.stream, "application") or !std.mem.startsWith(u8, message.id, prefix) or
             !try ownsApplicationEntry(a, application.main, message.id[prefix.len..])) continue;
-        const kind = j.text(j.get(try j.parse(a, wire.json), "kind"));
+        const fields = try j.select(enum { kind }, a, wire.json);
+        const kind = if (fields.get(.kind)) |raw| (try raw.string(a)) orelse "" else "";
         if (std.mem.eql(u8, kind, "input") or std.mem.eql(u8, kind, "response")) return true;
     }
     return false;
@@ -439,6 +501,8 @@ pub fn displayApplicationEntry(a: Allocator, scope: []const u8, after: ?[]const 
 }
 pub fn history(journal: *const Journal, a: Allocator, stream: []const u8, id: []const u8) !?Value {
     const bytes = (try historyText(journal, stream, id)) orelse return null;
+    const span = @import("kit").tracing.beginEvent("cpi.json.history_entry.parse");
+    defer @import("kit").tracing.endEvent(span);
     return try j.parse(a, bytes);
 }
 
@@ -983,16 +1047,30 @@ pub fn boundary(journal: *Journal, codec: ContextCodec, before: Value, document:
     }
     const view = try runtimeView(a, document.value);
     var edits = j.object();
+    var definitions = j.object();
+    const snapshots = snapshotsAt(&journal.state.extensions);
     const previous = if (journal.state.extensions.get(runtime_namespace)) |saved| saved.value else j.object();
     for (view.object.keys(), view.object.values()) |key, value| {
         const encoded = try j.encode(a, value);
-        const old = previous.object.get(key);
-        if (old != null and p.json.equalBytes(old.?.string, encoded)) continue;
-        try j.put(a, &edits, key, j.string(encoded));
+        if (previous.object.get(key)) |old| {
+            if (p.json.equalBytes(try runtimeField(snapshots, key, old.string), encoded)) continue;
+        }
+        const stored = if (codec.intern_runtime_snapshots and snapshotField(key) and encoded.len >= 256) blk: {
+            const digest = j.sourceHash(encoded);
+            const prior = j.get(snapshots, &digest);
+            const pending = j.get(definitions, &digest);
+            const existing = if (prior == .string) prior else pending;
+            if (existing == .string) {
+                if (!std.mem.eql(u8, existing.string, encoded)) return error.RuntimeSnapshotCollision;
+            } else try j.put(a, &definitions, try a.dupe(u8, &digest), j.string(encoded));
+            break :blk try std.mem.concat(a, u8, &.{ snapshot_prefix, &digest, snapshot_suffix });
+        } else encoded;
+        try j.put(a, &edits, key, j.string(stored));
     }
     for (previous.object.keys()) |key| if (!view.object.contains(key)) {
         try j.put(a, &edits, key, .null);
     };
+    if (definitions.object.count() > 0) try extension(a, &actions, journal, snapshots_namespace, snapshots_contract, "define", definitions);
     if (edits.object.count() > 0) try extension(a, &actions, journal, runtime_namespace, runtime_contract, "assign", edits);
     const gone = run == .null or !std.mem.eql(u8, j.text(j.get(old_run, "id")), j.text(j.get(run, "id")));
     const reply = j.get(j.get(old_run, "reply"), "value");

@@ -43,7 +43,7 @@ pub fn build(b: *std.Build) void {
     b.getInstallStep().dependOn(&licenses.step);
     build_minimal.dependOn(&licenses.step);
     b.installArtifact(registry.artifact("cpi-model-registry"));
-    const install_models = b.addInstallFile(b.path("packages/model_registry/data/models.lua"), "share/cpi/models.lua");
+    const install_models = b.addInstallFile(b.path("packages/model_registry/data/models.json"), "share/cpi/models.json");
     b.getInstallStep().dependOn(&install_models.step);
     build_minimal.dependOn(&install_models.step);
     const tests = b.step("test", "Test Luau and all cpi2 packages");

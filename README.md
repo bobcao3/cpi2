@@ -73,7 +73,7 @@ agent guides below.
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | [Agent](packages/agent/README.md)                   | Native Controller API, private Worker engine, Luau tools, durable context and foreign C ABI.                                  |
 | [cpi-minimal](packages/cpi_minimal/README.md)       | Coding assistant with Pi's four default tools, fixed prompts, skills, persistent compaction and a Pi-like terminal interface. |
-| [Model registry](packages/model_registry/README.md) | Shared Lua configuration catalog, Zig and Python loaders, provider-specific pricing, and public-catalog maintenance scripts.  |
+| [Model registry](packages/model_registry/README.md) | Shared JSON catalog, Zig and Python loaders, provider-specific pricing, and public-catalog maintenance scripts.  |
 | [MCP](packages/mcp/README.md)                       | Reusable MCP client, HTTP/stdio transports, request correlation, bounded lifecycle, and catalog/alias gateway.                |
 | [Terminus](packages/cpi_example_terminus/README.md) | Terminal-based agent using Controller and Ghostmux-backed operations.                                                         |
 | [Services](packages/services/README.md)             | Typed file, text and process operations, native Exec and Ghostmux-backed Process.                                             |

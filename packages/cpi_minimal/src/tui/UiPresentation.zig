@@ -305,7 +305,11 @@ fn load(a: std.mem.Allocator, io: std.Io, config_dir: ?[]const u8, environ: *con
     var document = try registry.parseLuaValue(a, source);
     errdefer document.deinit();
     if (customization != null) try validateText(document.value, 32);
-    const value = try std.json.parseFromValueLeaky(Self, document.arena.allocator(), document.value, .{});
+    const value = blk: {
+        const span = kit.tracing.beginEvent("cpi.json.ui_presentation.from_value");
+        defer kit.tracing.endEvent(span);
+        break :blk try std.json.parseFromValueLeaky(Self, document.arena.allocator(), document.value, .{});
+    };
     const actions = std.enums.values(Shortcut);
     inline for (actions, 0..) |action, index| {
         const chord = @field(value.shortcuts, @tagName(action));

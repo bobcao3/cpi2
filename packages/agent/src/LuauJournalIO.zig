@@ -2,6 +2,7 @@ const std = @import("std");
 const W = @import("Session.zig");
 const j = @import("json.zig");
 const persistence = @import("LuauJournal.zig");
+const ModelEffect = @import("LuauModelEffect.zig");
 const p = @import("session_protocol");
 const F = p.frames;
 const Value = j.Value;
@@ -110,18 +111,34 @@ fn prepareModel(self: *W, a: Allocator, packet: *Value, http: bool) !F.Action {
         context = try std.fmt.allocPrint(a, "request-input/{d}", .{self.journal.sequence + 1});
         var documents: std.ArrayList(F.Action) = .empty;
         try documents.append(a, .{ .@"control.context.create" = .{ .id = context, .base = null } });
-        var after: ?[]const u8 = null;
-        for (input.array.items, 0..) |item, index| {
+        const ids = try a.alloc([]const u8, input.array.items.len);
+        var occurrences: std.StringHashMapUnmanaged(usize) = .empty;
+        defer occurrences.deinit(a);
+        for (input.array.items, ids) |item, *id| {
             const kind = j.text(j.get(item, "type"));
             const role = std.meta.stringToEnum(F.Role, j.text(j.get(item, "role"))) orelse .assistant;
             const raw_tool = role == .tool or std.mem.eql(u8, kind, "function_call") or std.mem.eql(u8, kind, "function_call_output");
             if (raw_tool and (http or !self.context_codec.request_input_projection)) return error.ProjectionMismatch;
-            const id = try std.fmt.allocPrint(a, "{s}/{d}", .{ context, index });
+            const hash = try p.Canonical.hash(a, item);
+            const occurrence = try occurrences.getOrPut(a, &hash);
+            if (!occurrence.found_existing) {
+                occurrence.key_ptr.* = try a.dupe(u8, &hash);
+                occurrence.value_ptr.* = 0;
+            }
+            // Different occurrences in one request need distinct document IDs.
+            // Later requests can select those same immutable documents.
+            id.* = try std.fmt.allocPrint(a, "request-item/{s}/{d}", .{ &hash, occurrence.value_ptr.* });
+            occurrence.value_ptr.* += 1;
+            if (self.journal.state.messages.contains(id.*)) continue;
             const content = try a.alloc(Value, 1);
             content[0] = try j.project(a, .{ .type = "json", .value = .{ .format = "agent.luau.input.v1", .json = try j.encode(a, item) } });
-            try documents.append(a, .{ .@"document.message.append" = .{ .message = .{ .id = id, .role = if (raw_tool) .assistant else role, .content = content }, .placement = .{ .context = context, .after = after } } });
-            after = id;
+            try documents.append(a, .{ .@"document.message.append" = .{ .message = .{ .id = id.*, .role = if (raw_tool) .assistant else role, .content = content }, .placement = null } });
         }
+        if (ids.len != 0) try documents.append(a, .{ .@"control.document_mutation" = .{
+            .context = context,
+            .expected_head = 0,
+            .edits = &.{.{ .insert = .{ .after = null, .ids = ids } }},
+        } });
         try commit(self, documents.items);
     }
     const prefix = self.journal.sequence;
@@ -145,11 +162,7 @@ fn prepareModel(self: *W, a: Allocator, packet: *Value, http: bool) !F.Action {
 }
 
 fn recoverModelArguments(self: *W, a: Allocator, request: *const F.Frame, model: @FieldType(F.Action, "control.set_model"), route: @import("LuauContextJournal.zig").Codec.ModelRoute, packet: *Value) !void {
-    if (request.tx.index + 1 >= request.tx.count) return error.MissingModelEffect;
-    const effect = (try self.journal.frame(a, request.seq + 1)).action;
-    if (effect != .@"control.effect.intent" or !std.mem.eql(u8, effect.@"control.effect.intent".endpoint.name, "model.request")) return error.MissingModelEffect;
-    const original = try j.parse(a, j.text(j.get(effect.@"control.effect.intent".arguments, "json")));
-    const body = j.get(original, "body");
+    const body = try ModelEffect.initialBody(&self.journal, a, request);
     const max_output = std.math.cast(u32, j.number(j.get(model.kwargs, "max_output_tokens"))) orelse return error.InvalidModelRequest;
     if (max_output == 0 or !std.mem.eql(u8, j.text(j.get(body, "model")), model.model) or
         j.number(j.get(body, "max_output_tokens")) != max_output) return error.InvalidModelRequest;
@@ -174,6 +187,7 @@ pub fn prepare(self: *W, kind: @FieldType(W.Operation, "kind"), document: *j.Doc
     var actions: std.ArrayList(F.Action) = .empty;
     const is_model = kind == .http or j.flag(j.get(packet.*, "model_binding"));
     var request_id: ?[]const u8 = null;
+    var model_body: ?ModelEffect.BodySource = null;
     if (is_model) {
         if (kind == .effect and self.context_codec.defer_model_poll) {
             try j.put(a, packet, "defer_model_poll", .{ .bool = true });
@@ -194,6 +208,7 @@ pub fn prepare(self: *W, kind: @FieldType(W.Operation, "kind"), document: *j.Doc
             _ = j.ptr(packet, "arguments").object.orderedRemove("resume");
             if (route) |resolved| {
                 try recoverModelArguments(self, a, issued, selection, resolved, packet);
+                model_body = .initial_effect;
             } else {
                 _ = packet.object.orderedRemove("application_model");
             }
@@ -214,6 +229,7 @@ pub fn prepare(self: *W, kind: @FieldType(W.Operation, "kind"), document: *j.Doc
             const model = try prepareModel(self, a, packet, kind == .http);
             request_id = model.@"control.model.request".request_id;
             try actions.append(a, model);
+            if (kind == .effect) model_body = .projection;
         }
     }
     var effect_id: ?[]const u8 = null;
@@ -228,7 +244,19 @@ pub fn prepare(self: *W, kind: @FieldType(W.Operation, "kind"), document: *j.Doc
         const key = j.sourceHash(try std.fmt.allocPrint(a, "{s}/{s}", .{ self.session_id, effect_id.? }));
         const owned_key = try a.dupe(u8, &key);
         try j.put(a, packet, "idempotency_key", j.string(owned_key));
-        try actions.append(a, .{ .@"control.effect.intent" = .{ .effect_id = effect_id.?, .endpoint = .{ .name = endpoint, .binding = self.journal.state.bindings.get(endpoint).? }, .arguments = try j.project(a, .{ .format = "agent.luau.json", .json = try j.encode(a, j.get(packet.*, "arguments")) }), .source_message = null, .key = owned_key, .recovery = .never } });
+        const arguments = j.get(packet.*, "arguments");
+        const durable = if (model_body) |body_source|
+            try ModelEffect.record(a, arguments, request_id.?, body_source)
+        else
+            try j.project(a, .{ .format = "agent.luau.json", .json = try j.encode(a, arguments) });
+        try actions.append(a, .{ .@"control.effect.intent" = .{
+            .effect_id = effect_id.?,
+            .endpoint = .{ .name = endpoint, .binding = self.journal.state.bindings.get(endpoint).? },
+            .arguments = durable,
+            .source_message = null,
+            .key = owned_key,
+            .recovery = .never,
+        } });
     }
     var next = try self.mutate();
     errdefer next.deinit();
@@ -250,6 +278,26 @@ pub fn prepare(self: *W, kind: @FieldType(W.Operation, "kind"), document: *j.Doc
     };
 }
 
+// Minimal recovery needs the outcome, output and usage counters, not the
+// provider's diagnostics and request echoes. Leave the live reply untouched.
+fn recoveryReceipt(a: Allocator, value: Value) !Value {
+    const body = j.get(value, "body");
+    if (body != .object or !std.mem.eql(u8, j.text(j.get(body, "object")), "response")) return value;
+    var retained_body: Value = .{ .object = try body.object.clone(a) };
+    inline for (.{ "input_transformations", "prompt_cache_diagnostics", "instructions", "tools" }) |key| {
+        _ = retained_body.object.orderedRemove(key);
+    }
+    const usage = j.get(body, "usage");
+    if (usage == .object and usage.object.contains("attribution")) {
+        var counters: Value = .{ .object = try usage.object.clone(a) };
+        _ = counters.object.orderedRemove("attribution");
+        try j.put(a, &retained_body, "usage", counters);
+    }
+    var result: Value = .{ .object = try value.object.clone(a) };
+    try j.put(a, &result, "body", retained_body);
+    return result;
+}
+
 pub fn receipt(self: *W, operation: W.Operation, kind: u32, value: Value) !void {
     var arena: std.heap.ArenaAllocator = .init(self.gpa);
     defer arena.deinit();
@@ -260,7 +308,11 @@ pub fn receipt(self: *W, operation: W.Operation, kind: u32, value: Value) !void 
         const effect = self.journal.state.effects.get(intent_frame.effect_id).?;
         if (effect.finish == null) {
             const status: F.EffectStatus = if (kind == W.api.CPI_AGENT_IO_CANCELLED) .cancelled else if (kind == W.api.CPI_AGENT_IO_ERROR) .failed else .completed;
-            try actions.append(a, .{ .@"control.effect.result" = .{ .effect_id = intent_frame.effect_id, .status = status, .result = try j.project(a, .{ .format = "agent.luau.json", .json = try j.encode(a, value) }) } });
+            const retained = if (self.context_codec.compact_model_receipts and operation.semantic_model != null and std.mem.eql(u8, intent_frame.endpoint.name, "model.request"))
+                try recoveryReceipt(a, value)
+            else
+                value;
+            try actions.append(a, .{ .@"control.effect.result" = .{ .effect_id = intent_frame.effect_id, .status = status, .result = try j.project(a, .{ .format = "agent.luau.json", .json = try j.encode(a, retained) }) } });
         }
     }
     if (operation.semantic_model) |ref| {

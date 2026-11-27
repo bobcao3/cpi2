@@ -11,24 +11,44 @@ pub const SizeSink = Frame.SizeSink;
 
 arena: *std.heap.ArenaAllocator,
 frames: []Frame.Decoded,
-owned_input: ?[]u8 = null,
+owned_input: ?OwnedInput = null,
+
+const OwnedInput = struct { allocator: std.mem.Allocator, bytes: []u8 };
 
 pub fn parse(gpa: std.mem.Allocator, session: []const u8, next_sequence: u64, lines: []const u8, limits: Limits) !Transaction {
     return parseObserved(gpa, session, next_sequence, lines, limits, .{});
 }
 
 pub fn parseObserved(gpa: std.mem.Allocator, session: []const u8, next_sequence: u64, lines: []const u8, limits: Limits, sink: ?SizeSink) !Transaction {
-    return parseFrames(false, gpa, session, next_sequence, lines, limits, sink);
+    return parseFrames(false, gpa, session, next_sequence, lines, limits, sink, false);
 }
 
 /// Consumes the allocator-owned input on success or error and may mutate it.
 /// Decoded frames may reference the input until the transaction is released.
 pub fn parseOwnedObserved(gpa: std.mem.Allocator, session: []const u8, next_sequence: u64, lines: []u8, limits: Limits, sink: ?SizeSink) !Transaction {
-    errdefer gpa.free(lines);
-    return parseFrames(true, gpa, session, next_sequence, lines, limits, sink);
+    return parseAllocatedObserved(gpa, gpa, session, next_sequence, lines, limits, sink);
 }
 
-fn parseFrames(comptime consume_input: bool, gpa: std.mem.Allocator, session: []const u8, next_sequence: u64, lines: if (consume_input) []u8 else []const u8, limits: Limits, sink: ?SizeSink) !Transaction {
+/// The input allocator can differ from the tree allocator (e.g. a replay
+/// chunk). Both allocators must remain valid through transaction teardown.
+pub fn parseAllocatedObserved(gpa: std.mem.Allocator, input_allocator: std.mem.Allocator, session: []const u8, next_sequence: u64, lines: []u8, limits: Limits, sink: ?SizeSink) !Transaction {
+    return parseInput(gpa, input_allocator, session, next_sequence, lines, limits, sink, false);
+}
+
+/// Private journal replay only. Full-frame readers must materialize deferred
+/// display content before exposing a frame or transaction.
+pub fn parseReplay(gpa: std.mem.Allocator, input_allocator: std.mem.Allocator, session: []const u8, next_sequence: u64, lines: []u8, limits: Limits, sink: ?SizeSink) !Transaction {
+    return parseInput(gpa, input_allocator, session, next_sequence, lines, limits, sink, true);
+}
+
+fn parseInput(gpa: std.mem.Allocator, input_allocator: std.mem.Allocator, session: []const u8, next_sequence: u64, lines: []u8, limits: Limits, sink: ?SizeSink, replay: bool) !Transaction {
+    errdefer input_allocator.free(lines);
+    var result = try parseFrames(true, gpa, session, next_sequence, lines, limits, sink, replay);
+    result.owned_input = .{ .allocator = input_allocator, .bytes = lines };
+    return result;
+}
+
+fn parseFrames(comptime consume_input: bool, gpa: std.mem.Allocator, session: []const u8, next_sequence: u64, lines: if (consume_input) []u8 else []const u8, limits: Limits, sink: ?SizeSink, replay: bool) !Transaction {
     if (lines.len == 0) return error.IncompleteTransaction;
     if (sink) |reporter| reporter.report("transaction bytes", lines.len, limits.transaction_bytes);
     if (lines[lines.len - 1] != '\n') return error.IncompleteTransaction;
@@ -48,7 +68,7 @@ fn parseFrames(comptime consume_input: bool, gpa: std.mem.Allocator, session: []
         if (line.len == 0) return error.InvalidTransaction;
         if (sink) |reporter| reporter.report("frame bytes", line.len, limits.frame_bytes);
         const decoded = if (consume_input)
-            try Frame.Decoded.decodeInPlace(a, scratch.allocator(), line, sink)
+            if (replay) try Frame.Decoded.decodeForReplay(a, scratch.allocator(), line, sink) else try Frame.Decoded.decodeInPlace(a, scratch.allocator(), line, sink)
         else
             try Frame.Decoded.decode(a, scratch.allocator(), line, sink);
         scratch.fixed_buffer_allocator.reset();
@@ -66,10 +86,15 @@ fn parseFrames(comptime consume_input: bool, gpa: std.mem.Allocator, session: []
     }
     if (parsed.items.len != parsed.items[0].frame.tx.count) return error.IncompleteTransaction;
     if (sink) |reporter| reporter.report("transaction frames", parsed.items.len, limits.transaction_frames);
-    return .{ .arena = arena, .frames = parsed.items, .owned_input = if (consume_input) lines else null };
+    return .{ .arena = arena, .frames = parsed.items };
+}
+
+pub fn materializePayloads(self: *const Transaction, sink: ?SizeSink) !void {
+    for (self.frames) |*frame| try frame.materialize(self.arena.allocator(), sink);
 }
 
 pub fn clone(self: *const Transaction, gpa: std.mem.Allocator) !Transaction {
+    try self.materializePayloads(null);
     const arena = try gpa.create(std.heap.ArenaAllocator);
     errdefer gpa.destroy(arena);
     arena.* = .init(gpa);
@@ -78,7 +103,6 @@ pub fn clone(self: *const Transaction, gpa: std.mem.Allocator) !Transaction {
     const frames = try a.alloc(Frame.Decoded, self.frames.len);
     for (self.frames, frames) |original, *owned| {
         owned.* = .{
-            .data = try Frame.copy(Frame.Value, a, original.data),
             .frame = try Frame.copy(Frame.Frame, a, original.frame),
             .order = original.order,
         };
@@ -90,7 +114,7 @@ pub fn deinit(self: *Transaction) void {
     const gpa = self.arena.child_allocator;
     self.arena.deinit();
     gpa.destroy(self.arena);
-    if (self.owned_input) |bytes| gpa.free(bytes);
+    if (self.owned_input) |input| input.allocator.free(input.bytes);
     self.* = undefined;
 }
 

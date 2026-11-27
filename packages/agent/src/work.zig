@@ -104,7 +104,8 @@ pub fn advance(self: *W, instructions: u32) !bool {
                 var scratch: std.heap.ArenaAllocator = .init(self.gpa);
                 defer scratch.deinit();
                 const a = scratch.allocator();
-                const mode = j.text(j.get(try j.parse(a, effect.arguments_json), "mode"));
+                const fields = try j.select(enum { mode }, a, effect.arguments_json);
+                const mode = if (fields.get(.mode)) |raw| (try raw.string(a)) orelse "" else "";
                 const bindings = self.application_bindings;
                 const claim = if (bindings.claim_boundary_input) |claim_input|
                     if (!self.bootstrap) try claim_input(bindings.context, a, &self.journal.state.extensions, application_context.scope(self.state.value), j.get(self.state.value, "ctx"), mode) else null

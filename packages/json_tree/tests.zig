@@ -2,6 +2,28 @@ const std = @import("std");
 const tree = @import("root.zig");
 const Value = std.json.Value;
 
+test "fixed schema parses borrowed strings, reordered fields and nested arrays" {
+    const Row = struct { name: []const u8, enabled: bool = true, samples: []const ?u16 };
+    const input =
+        \\[{"samples":[3,null],"name":"a\u002fb"},{"name":"plain","samples":[],"enabled":false}]
+    ;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const bytes = try a.dupe(u8, input);
+    const escaped_offset = std.mem.indexOf(u8, input, "a\\u002f").?;
+    const plain_offset = std.mem.indexOf(u8, input, "plain").?;
+    const borrowed = try tree.fixed.parse([]const Row, a, input);
+    const in_place = try tree.fixed.parseInPlace([]const Row, a, bytes);
+    try std.testing.expect(borrowed[1].name.ptr == input[plain_offset..].ptr);
+    try std.testing.expect(in_place[0].name.ptr == bytes[escaped_offset..].ptr);
+    for ([_][]const Row{ borrowed, in_place }) |rows| {
+        try std.testing.expectEqualStrings("a/b", rows[0].name);
+        try std.testing.expectEqualSlices(?u16, &.{ 3, null }, rows[0].samples);
+        try std.testing.expect(rows[0].enabled and !rows[1].enabled);
+    }
+}
+
 test "owned projections survive source teardown and preserve JSON kinds" {
     var target = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer target.deinit();

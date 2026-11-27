@@ -32,6 +32,8 @@ const ReplayProfile = struct {
     reloads: usize = 0,
     reload_bytes: u64 = 0,
     reload_ns: i96 = 0,
+    pooled_bytes: u64 = 0,
+    pooled_members: usize = 0,
     pipeline_chunks: usize = 0,
 
     fn elapsed(start: std.Io.Timestamp, io: std.Io) i96 {
@@ -40,8 +42,8 @@ const ReplayProfile = struct {
 
     fn report(self: ReplayProfile) void {
         std.debug.print(
-            "journal replay: members={d} frames={d} bytes={d} total_ns={d} decode_ns={d} parse_ns={d} prepare_ns={d} reloads={d} reload_bytes={d} reload_ns={d} pipeline_chunks={d}\n",
-            .{ self.members, self.frames, self.bytes, elapsed(self.start, self.io), self.decode_ns, self.parse_ns, self.prepare_ns, self.reloads, self.reload_bytes, self.reload_ns, self.pipeline_chunks },
+            "journal replay: members={d} frames={d} bytes={d} total_ns={d} decode_ns={d} parse_ns={d} prepare_ns={d} reloads={d} reload_bytes={d} reload_ns={d} pipeline_chunks={d} pooled_bytes={d} pooled_members={d}\n",
+            .{ self.members, self.frames, self.bytes, elapsed(self.start, self.io), self.decode_ns, self.parse_ns, self.prepare_ns, self.reloads, self.reload_bytes, self.reload_ns, self.pipeline_chunks, self.pooled_bytes, self.pooled_members },
         );
         std.debug.print("journal prepare: extensions_ns={d} projection_ns={d} render_ns={d} hash_ns={d}\n", .{ self.phases.extensions, self.phases.projection, self.phases.render, self.phases.hash });
     }
@@ -57,6 +59,7 @@ const Stored = struct {
     last: u64,
     offset: u64,
     length: u64,
+    has_extensions: bool,
     resident: ?Transaction = null,
 };
 
@@ -335,6 +338,8 @@ pub fn source(self: *const Journal) State.Source {
         .context = self,
         .frame = readFrame,
         .transaction = readTransaction,
+        .transaction_end = transactionEnd,
+        .next_extension = nextExtension,
         .borrow_message = if (self.history_cache != null) getCachedMessage else null,
         .borrow_frame = if (self.history_cache != null) getCachedFrame else null,
         .projection_cache = self.replay_projections,
@@ -378,7 +383,30 @@ fn storedIndex(self: *const Journal, ref: u64) !usize {
     }
     return error.InvalidReference;
 }
+/// Check a cut against the bounds established when the transaction was decoded.
+fn transactionEnd(raw: *const anyopaque, ref: u64) !u64 {
+    const self: *const Journal = @ptrCast(@alignCast(raw));
+    if (self.pending) |t| {
+        if (ref >= t.frames[0].frame.seq and ref <= t.lastSequence()) return t.lastSequence();
+    }
+    return self.transactions.items[try self.storedIndex(ref)].last;
+}
+
+fn nextExtension(raw: *const anyopaque, first: u64, last: u64) !?u64 {
+    const self: *const Journal = @ptrCast(@alignCast(raw));
+    const index = try self.storedIndex(first);
+    for (self.transactions.items[index..]) |stored| {
+        if (stored.last > last) break;
+        if (stored.has_extensions) return stored.first;
+    }
+    return null;
+}
+
 fn load(self: *const Journal, allocator: Allocator, index: usize) !Transaction {
+    return self.loadMember(allocator, index, false);
+}
+
+fn loadMember(self: *const Journal, allocator: Allocator, index: usize, comptime defer_payloads: bool) !Transaction {
     const stored = &self.transactions.items[index];
     if (stored.resident) |*t| return t.clone(allocator);
     const start = if (self.replay_profile != null) std.Io.Timestamp.now(self.io, .awake) else null;
@@ -399,13 +427,21 @@ fn load(self: *const Journal, allocator: Allocator, index: usize) !Transaction {
         profile.reloads += 1;
         profile.reload_bytes += member.bytes.len;
     }
-    return Transaction.parseOwnedObserved(allocator, self.state.extensions.session_id, stored.first, member.bytes, self.options.limits, null);
+    const session = self.state.extensions.session_id;
+    return if (defer_payloads)
+        Transaction.parseReplay(allocator, allocator, session, stored.first, member.bytes, self.options.limits, null)
+    else
+        Transaction.parseOwnedObserved(allocator, session, stored.first, member.bytes, self.options.limits, null);
 }
 fn readFrame(raw: *const anyopaque, ref: u64) !*const F.Frame {
     const self: *Journal = @constCast(@as(*const Journal, @ptrCast(@alignCast(raw))));
     if (self.pending) |t| {
         const first = t.frames[0].frame.seq;
-        if (ref >= first and ref <= t.lastSequence()) return &t.frames[@intCast(ref - first)].frame;
+        if (ref >= first and ref <= t.lastSequence()) {
+            const decoded = &t.frames[@intCast(ref - first)];
+            try decoded.materialize(t.arena.allocator(), self.options.size_warnings);
+            return &decoded.frame;
+        }
     }
     if (self.history_cache) |cache| if (cache.getFrame(ref)) |saved| return saved;
     const index = try self.storedIndex(ref);
@@ -415,10 +451,13 @@ fn readFrame(raw: *const anyopaque, ref: u64) !*const F.Frame {
         if (self.cache) |*old| old.deinit();
         self.cache = null;
         self.cache_index = null;
-        self.cache = try self.load(self.gpa, index);
+        self.cache = try self.loadMember(self.gpa, index, true);
         self.cache_index = index;
     }
-    return &self.cache.?.frames[@intCast(ref - stored.first)].frame;
+    const cached = &self.cache.?;
+    const decoded = &cached.frames[@intCast(ref - stored.first)];
+    try decoded.materialize(cached.arena.allocator(), null);
+    return &decoded.frame;
 }
 fn readTransaction(raw: *const anyopaque, allocator: Allocator, ref: u64) !Transaction {
     const self: *const Journal = @ptrCast(@alignCast(raw));
@@ -470,17 +509,17 @@ fn appendDecoded(self: *Journal, transaction: *Transaction, encoded: ?[]const u8
         var previous = try self.load(self.gpa, index);
         defer previous.deinit();
         if (previous.frames.len != transaction.frames.len) return error.TransactionConflict;
+        try previous.materializePayloads(null);
+        try transaction.materializePayloads(null);
         for (previous.frames, transaction.frames) |old, new| {
-            var temporary = std.heap.ArenaAllocator.init(self.gpa);
-            defer temporary.deinit();
-            const scratch = temporary.allocator();
-            if (!try protocol.json.equal(self.gpa, try old.documentValue(scratch), try new.documentValue(scratch))) return error.TransactionConflict;
+            if (!try F.equal(self.gpa, F.Frame, old.frame, new.frame)) return error.TransactionConflict;
         }
         const end = previous.lastSequence();
         transaction.deinit();
         return end;
     }
     if (transaction.frames[0].frame.seq != self.sequence + 1) return error.InvalidSequence;
+    try transaction.materializePayloads(null);
     if (self.deferred_publication) |deferred| {
         if (std.Io.Dir.cwd().statFile(self.io, deferred.path, .{})) |_| {
             return error.PathAlreadyExists;
@@ -600,17 +639,33 @@ fn materialize(self: *Journal, a: Allocator, path: []const u8, transaction: *con
 }
 
 fn adopt(self: *Journal, transaction: *Transaction, candidate: State, owned_id: []const u8, length: u64) void {
+    // This commit is already durable. Caching is optional on live appends.
+    self.cacheMessages(transaction) catch {};
     self.remember(transaction, owned_id, length);
     self.state.deinit();
     self.state = candidate;
     self.sequence = candidate.sequence;
 }
 
+fn cacheMessages(self: *Journal, transaction: *const Transaction) !void {
+    if (self.history_cache) |cache| for (transaction.frames) |owned| try cache.remember(owned.frame);
+}
+
 fn remember(self: *Journal, transaction: *Transaction, owned_id: []const u8, length: u64) void {
-    if (self.history_cache) |cache| for (transaction.frames) |owned| cache.remember(owned.frame);
     const first = transaction.frames[0].frame.seq;
+    const has_extensions = for (transaction.frames) |decoded| {
+        if (decoded.frame.action == .@"control.extension") break true;
+    } else false;
     self.transaction_ids.putAssumeCapacity(owned_id, self.transactions.items.len);
-    self.transactions.appendAssumeCapacity(.{ .id = owned_id, .first = first, .last = transaction.lastSequence(), .offset = self.offset, .length = length, .resident = if (self.file == null) transaction.* else null });
+    self.transactions.appendAssumeCapacity(.{
+        .id = owned_id,
+        .first = first,
+        .last = transaction.lastSequence(),
+        .offset = self.offset,
+        .length = length,
+        .has_extensions = has_extensions,
+        .resident = if (self.file == null) transaction.* else null,
+    });
     if (self.file != null) transaction.deinit() else transaction.* = undefined;
 }
 
@@ -640,9 +695,8 @@ fn compress(self: *Journal, transaction: *const Transaction, encoded: ?[]const u
 }
 
 fn writeFrame(self: *Journal, writer: *std.Io.Writer, owned: F.Decoded) !void {
-    var temporary = std.heap.ArenaAllocator.init(self.gpa);
-    defer temporary.deinit();
-    protocol.json.write(self.gpa, writer, try owned.documentValue(temporary.allocator())) catch |err| return if (err == error.WriteFailed) error.OutOfMemory else err;
+    std.debug.assert(owned.deferred_payload == null);
+    F.writeFrame(self.gpa, writer, owned.frame, &owned.order) catch |err| return if (err == error.WriteFailed) error.OutOfMemory else err;
 }
 
 /// Read a Zstandard journal's declared identity from its first complete frame.
@@ -668,9 +722,12 @@ pub fn zstdSessionId(gpa: Allocator, io: std.Io, path: []const u8) !?[]const u8 
     };
     defer gpa.free(first.bytes);
     const newline = std.mem.findScalar(u8, first.bytes, '\n') orelse return error.InvalidJournal;
-    var owned = try F.Owned.decodeObserved(gpa, first.bytes[0..newline], null);
-    defer owned.deinit();
-    return try gpa.dupe(u8, owned.frame.session_id);
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    var scratch_bytes: [4096]u8 = undefined;
+    var scratch = std.heap.BufferFirstAllocator.init(&scratch_bytes, gpa);
+    const decoded = try F.Decoded.decodeInPlace(arena.allocator(), scratch.allocator(), first.bytes[0..newline], null);
+    return try gpa.dupe(u8, decoded.frame.session_id);
 }
 
 fn memberReader(self: *const Journal, size: u64) members.Reader {
@@ -717,7 +774,10 @@ fn recoverPipelined(self: *Journal, size: u64, scratch: *std.heap.ArenaAllocator
         profile.frames = result.parse.frames;
         profile.decode_ns = result.decode.ns;
         profile.parse_ns = result.parse.ns;
+        std.debug.print("journal deferred payloads: count={d} bytes={d}\n", .{ result.parse.deferred_payloads, result.parse.deferred_bytes });
         profile.pipeline_chunks = result.decode.chunks;
+        profile.pooled_bytes = result.decode.pooled_bytes;
+        profile.pooled_members = result.decode.pooled_members;
     }
     return true;
 }
@@ -738,16 +798,15 @@ fn recover(self: *Journal, size: u64, mode: ReplayMode) !void {
     if (self.format == .zstandard and self.zstd_decoder == null) self.zstd_decoder = try zstd.Decoder.init();
     var scratch: std.heap.ArenaAllocator = .init(self.gpa);
     defer scratch.deinit();
-    var projections: State.ProjectionCache = .{ .gpa = self.gpa };
+    var projections = State.ProjectionCache.init(self.gpa);
     var strings = protocol.Extensions.ReplayStorage.init(self.gpa);
     if (mode == .unpublished) {
         strings.start();
         if (self.replay_profile != null) strings.timing = .{ .io = self.io };
         if (self.history_cache == null) {
-            if (self.gpa.create(MessageCache)) |cache| {
-                cache.* = MessageCache.init(self.gpa);
-                self.history_cache = cache;
-            } else |_| {}
+            const cache = try self.gpa.create(MessageCache);
+            cache.* = MessageCache.init(self.gpa);
+            self.history_cache = cache;
         }
         self.replay_projections = &projections;
         self.extension_replay = &strings;
@@ -785,7 +844,7 @@ fn recover(self: *Journal, size: u64, mode: ReplayMode) !void {
         }
         const parse_start = if (decode_start != null) std.Io.Timestamp.now(self.io, .awake) else null;
         const options = self.parseOptions();
-        var t = try Pipeline.parseMember(self.gpa, options, options.first_sequence, member.bytes);
+        var t = try Pipeline.parseMember(self.gpa, options, options.first_sequence, member.bytes, mode == .unpublished);
         var adopted = false;
         defer if (!adopted) t.deinit();
         if (parse_start) |at| {
@@ -832,6 +891,7 @@ fn recoverTransaction(self: *Journal, t: *Transaction, length: u64, mode: Replay
 fn replayMember(self: *Journal, t: *Transaction, id: []const u8, length: u64, mode: ReplayMode, scratch: *std.heap.ArenaAllocator) !void {
     if (mode == .unpublished) {
         try self.state.replayUnpublished(self.source(), t, self.options.contracts, self.options.renderers, scratch);
+        try self.cacheMessages(t);
         try self.state.extensions.compactReplay(self.extension_replay.?, self.options.contracts);
         self.remember(t, id, length);
         self.sequence = self.state.sequence;

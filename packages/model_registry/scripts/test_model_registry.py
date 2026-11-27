@@ -65,54 +65,17 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(accepted["providers"][0]["base_url"], "")
         self.assertEqual(accepted["providers"][0]["api_key_env"], "")
         with tempfile.TemporaryDirectory() as directory:
-            target = Path(directory) / "models.lua"
+            target = Path(directory) / "models.json"
             registry.write_atomic(target, normalized)
             self.assertEqual(registry.load(target), normalized)
             before = target.read_bytes()
             registry.write_atomic(target, raw)
             self.assertEqual(target.read_bytes(), before)
-            emitted = target.read_text(encoding="utf-8")
-            self.assertIn('\\010', emitted)
-            self.assertIn('\\000', emitted)
-            self.assertNotIn('\\u', emitted)
-
-    def test_load_evaluates_computed_lua_and_normalizes_nil(self):
-        source = '''
-local function offer(id, rate)
-  return { id = id, name = "Computed", context_window = 2 ^ 13,
-           max_output_tokens = 1024 * 3, api = nil,
-           pricing = { input = rate / 4, output = 0 } }
-end
-local seller = { id = "computed", name = "Computed seller", api = "unknown",
-                 base_url = "", api_key_env = "", models = {} }
-seller.models[1] = offer("first", 3)
-seller.models[2] = offer("second", 5)
-return { version = 1, providers = { seller } }
-'''
-        with tempfile.TemporaryDirectory() as directory:
-            target = Path(directory) / "models.lua"
-            target.write_text(source, encoding="utf-8")
-            loaded = registry.load(target)
-            first = registry.find_model(loaded, "computed", "first")
-            second = registry.find_model(loaded, "computed", "second")
-            self.assertEqual((first["context_window"], first["max_output_tokens"]), (8192, 3072))
-            self.assertEqual(first["pricing"], {"input": 0.75, "output": 0, "cache_read": None, "cache_write": None})
-            self.assertEqual(second["pricing"]["input"], 1.25)
-            self.assertEqual(first["transports"], [])
-            self.assertIsNone(loaded["providers"][0]["retrieved_at"])
-            target.write_text(json.dumps(catalog()), encoding="utf-8")
-            with self.assertRaises(registry.CatalogError):
-                registry.load(target)
-
-    def test_bad_explicit_evaluator_never_falls_back(self):
-        for override in ("", "/no/such/cpi-model-registry"):
-            with self.subTest(override=override), patch.dict(registry.os.environ, {"CPI_MODEL_REGISTRY_EVALUATOR": override}):
-                with self.assertRaisesRegex(registry.CatalogError, "CPI_MODEL_REGISTRY_EVALUATOR"):
-                    registry.load()
+            self.assertEqual(json.loads(before), json.loads(registry.dumps(normalized)))
 
     def test_writer_rejects_inexact_context_before_replacing_target(self):
         with tempfile.TemporaryDirectory() as directory:
-            target = Path(directory) / "models.lua"
+            target = Path(directory) / "models.json"
             target.write_bytes(b"existing catalog")
             value = catalog()
             for integer in (2**53, 2**53 + 1):
@@ -120,26 +83,6 @@ return { version = 1, providers = { seller } }
                 with self.subTest(integer=integer), self.assertRaises(registry.CatalogError):
                     registry.write_atomic(target, value)
                 self.assertEqual(target.read_bytes(), b"existing catalog")
-
-    def test_evaluator_subprocess_deadline_and_diagnostics(self):
-        # The trusted Python fixture exercises subprocess transport, not Lua evaluation.
-        cases = (
-            ('print(\'{"version":1,"providers":[]}\')', None),
-            ('import sys; print("rejected config", file=sys.stderr); sys.exit(7)', "rejected config"),
-            ('import time; time.sleep(60)', "timeout"),
-        )
-        with tempfile.TemporaryDirectory() as directory:
-            fixture = Path(directory) / "evaluator_fixture.py"
-            with patch.dict(registry.os.environ, {"CPI_MODEL_REGISTRY_EVALUATOR": sys.executable}), \
-                    patch.object(registry, "EVALUATOR_TIMEOUT", 1):
-                for program, failure in cases:
-                    with self.subTest(failure=failure):
-                        fixture.write_text(program, encoding="utf-8")
-                        if failure is None:
-                            self.assertEqual(registry.load(fixture), {"version": 2, "providers": []})
-                        else:
-                            with self.assertRaisesRegex(registry.CatalogError, failure):
-                                registry.load(fixture)
 
     def test_strict_schema_rejects_unknown_fields_and_malformed_values(self):
         cases = []
@@ -257,7 +200,7 @@ return { version = 1, providers = { seller } }
     def test_cli_offline_fetch_query_and_exact_scoped_show(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "snapshot.json"
-            target = Path(directory) / "models.lua"
+            target = Path(directory) / "models.json"
             source.write_text(json.dumps(models_dev()), encoding="utf-8")
             def run(*args):
                 return subprocess.run([sys.executable, str(Path(registry.__file__)), *args], capture_output=True, text=True)
@@ -282,7 +225,7 @@ return { version = 1, providers = { seller } }
     def test_failed_fetch_preserves_existing_target_for_read_parse_and_conversion_errors(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "snapshot.json"
-            target = Path(directory) / "models.lua"
+            target = Path(directory) / "models.json"
             target.write_bytes(b"previous configuration\n")
             for contents in (None, b"{", b'{"data":[{"id":"x","name":"X","pricing":{"prompt":"oops"}}]}'):
                 if contents is not None:
@@ -291,11 +234,11 @@ return { version = 1, providers = { seller } }
                     status = registry.main(["fetch", "openrouter", "--input", str(source), "--output", str(target)])
                 self.assertEqual(status, 1)
                 self.assertEqual(target.read_bytes(), b"previous configuration\n")
-            self.assertEqual(sorted(path.name for path in Path(directory).iterdir()), ["models.lua", "snapshot.json"])
+            self.assertEqual(sorted(path.name for path in Path(directory).iterdir()), ["models.json", "snapshot.json"])
 
     def test_atomic_replace_failure_cleans_temporary_and_preserves_target(self):
         with tempfile.TemporaryDirectory() as directory:
-            target = Path(directory) / "models.lua"
+            target = Path(directory) / "models.json"
             target.write_bytes(b"original")
             with patch.object(registry.os, "replace", side_effect=OSError("simulated filesystem refusal")):
                 with self.assertRaises(OSError):
@@ -310,7 +253,7 @@ return { version = 1, providers = { seller } }
 
     def test_network_failure_preserves_target(self):
         with tempfile.TemporaryDirectory() as directory:
-            target = Path(directory) / "models.lua"
+            target = Path(directory) / "models.json"
             target.write_bytes(b"original")
             for error in (TimeoutError("socket timed out"), OSError("connection refused")):
                 with patch.object(registry.urllib.request.OpenerDirector, "open", side_effect=error), redirect_stderr(io.StringIO()):
@@ -364,7 +307,7 @@ return { version = 1, providers = { seller } }
             directory = Path(directory)
             for filename, contents in (("direct.json", direct), ("router.json", routed), ("overlay.json", overlay)):
                 (directory / filename).write_text(json.dumps(contents), encoding="utf-8")
-            target = directory / "models.lua"
+            target = directory / "models.json"
             command = [sys.executable, str(Path(registry.__file__)), "refresh",
                        "--models-dev-input", str(directory / "direct.json"),
                        "--openrouter-input", str(directory / "router.json"),
@@ -427,7 +370,7 @@ return { version = 1, providers = { seller } }
     def test_refresh_failure_in_either_source_or_overlay_preserves_existing_snapshot(self):
         with tempfile.TemporaryDirectory() as directory:
             directory = Path(directory)
-            target = directory / "models.lua"
+            target = directory / "models.json"
             overlay = directory / "overlay.json"
             overlay.write_text("[]", encoding="utf-8")
             source = directory / "source.json"
@@ -453,7 +396,7 @@ return { version = 1, providers = { seller } }
             with redirect_stderr(io.StringIO()):
                 self.assertEqual(registry.main(["refresh", "--models-dev-input", str(source), "--output", str(target)]), 1)
             self.assertEqual(target.read_bytes(), b"existing catalog")
-            self.assertEqual({p.name for p in directory.iterdir()}, {"models.lua", "overlay.json", "source.json"})
+            self.assertEqual({p.name for p in directory.iterdir()}, {"models.json", "overlay.json", "source.json"})
 
     def assert_first_party_projection(self, catalog):
         import first_party
@@ -465,12 +408,12 @@ return { version = 1, providers = { seller } }
     def test_first_party_projection_rejects_the_real_historical_aggregator_catalog(self):
         import gzip
         import hashlib
-        fixture = Path(__file__).resolve().parent / "fixtures" / "aggregator-models.lua.gz"
+        fixture = Path(__file__).resolve().parent / "fixtures" / "aggregator-models.json.gz"
         historical = gzip.decompress(fixture.read_bytes())
         self.assertEqual(hashlib.sha256(historical).hexdigest(),
-                         "ab728360ec14f4e4d659fb304b87eb62111c1edd1c14807a2d2c337811029a20")
+                         "1756910c32a56a85d30fcb4f90c1a5e4e00a240d2218f276229b4a37ca2516ba")
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "historical.lua"
+            path = Path(directory) / "historical.json"
             path.write_bytes(historical)
             old = registry.load(path)
         with self.assertRaises(AssertionError):

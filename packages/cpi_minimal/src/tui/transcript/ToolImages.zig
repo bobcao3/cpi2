@@ -25,7 +25,7 @@ entries: std.StringArrayHashMapUnmanaged(Entry) = .empty,
 pending: ?*Job = null,
 protocol: ?Protocol = null,
 
-pub fn get(self: *Cache, a: Allocator, controller: *Controller, wake: UiWake.Notification, event: Controller.Event, protocol: Protocol) ![]const ?Preview {
+pub fn get(self: *Cache, a: Allocator, controller: *Controller, wake: UiWake.Notification, event: Controller.Event, protocol: Protocol, final: bool) ![]const ?Preview {
     if (event.entry_id.len == 0 or event.images.len == 0) return &.{};
     if (self.protocol != protocol) {
         self.clear(a);
@@ -34,11 +34,11 @@ pub fn get(self: *Cache, a: Allocator, controller: *Controller, wake: UiWake.Not
     const cached = self.entries.getPtr(event.entry_id);
     if (cached) |entry| {
         entry.used = true;
-        if (!entry.needs_conversion or self.pending != null) return entry.images;
+        if (!entry.needs_conversion or (!final and self.pending != null)) return entry.images;
     }
 
     const convert = protocol == .kitty and controller.settings.image_processing and needsConversion(event.images);
-    if (convert and self.pending != null and !hasPng(event.images)) return &.{};
+    if (!final and convert and self.pending != null and !hasPng(event.images)) return &.{};
     var record = (controller.toolImageEntry(a, event.entry_id) catch |err| switch (err) {
         error.OutOfMemory, error.Canceled => |failure| return failure,
         else => null,
@@ -48,7 +48,17 @@ pub fn get(self: *Cache, a: Allocator, controller: *Controller, wake: UiWake.Not
     const source = j.items(j.get(record.value, "images"));
     if (source.len != event.images.len) return if (cached) |entry| entry.images else &.{};
     const images = if (cached) |entry| entry.images else try self.add(a, controller.io, event.entry_id, source, protocol, convert);
-    if (convert and self.pending == null) {
+    if (convert and final) {
+        // Committed rows cannot repaint when an asynchronous conversion ends.
+        const converted = try prepare(a, controller.io, .converted, source);
+        defer freeImages(a, converted);
+        for (images, converted) |*current, *ready| {
+            if (current.* != null) continue;
+            current.* = ready.*;
+            ready.* = null;
+        }
+        (self.entries.getPtr(event.entry_id) orelse unreachable).needs_conversion = false;
+    } else if (convert and self.pending == null) {
         self.pending = Job.start(a, controller.io, wake, event.entry_id, record) catch |err| switch (err) {
             error.ConcurrencyUnavailable => return images,
             else => return err,

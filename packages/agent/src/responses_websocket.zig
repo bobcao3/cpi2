@@ -11,13 +11,26 @@ const agent = @import("config.zig");
 const Phase = enum { prepare, connecting, waiting_for_event, received_data, decoding, provider_rejection };
 
 pub fn call(a: std.mem.Allocator, io: std.Io, request: transport.Request) !agent.AdapterResponse {
-    return run(a, io, request, false);
+    return callEncoded(a, io, request, false);
 }
 
 pub fn callCodexWithSseFallback(a: std.mem.Allocator, io: std.Io, request: transport.Request) !agent.AdapterResponse {
-    if (request.dialect != .codex) return error.InvalidRequest;
-    try io.checkCancel();
-    return run(a, io, request, true);
+    return callEncoded(a, io, request, true);
+}
+
+fn callEncoded(a: std.mem.Allocator, io: std.Io, request: transport.Request, allow_fallback: bool) !agent.AdapterResponse {
+    var scratch = std.heap.ArenaAllocator.init(a);
+    defer scratch.deinit();
+    const reply = try callNative(a, scratch.allocator(), io, request, allow_fallback);
+    return reply.encode(a);
+}
+
+pub fn callNative(a: std.mem.Allocator, destination: std.mem.Allocator, io: std.Io, request: transport.Request, allow_fallback: bool) !transport.Reply {
+    if (allow_fallback) {
+        if (request.dialect != .codex) return error.InvalidRequest;
+        try io.checkCancel();
+    }
+    return run(a, destination, io, request, allow_fallback);
 }
 
 fn connectionInterrupted(err: anyerror, phase: Phase) bool {
@@ -31,23 +44,23 @@ fn connectionInterrupted(err: anyerror, phase: Phase) bool {
     };
 }
 
-fn run(a: std.mem.Allocator, io: std.Io, request: transport.Request, allow_fallback: bool) !agent.AdapterResponse {
+fn run(a: std.mem.Allocator, destination: std.mem.Allocator, io: std.Io, request: transport.Request, allow_fallback: bool) !transport.Reply {
     const session = if (allow_fallback) request.codex_session else null;
     var lease: CodexSessions.Lease = .{};
     if (session) |owner| switch (try owner.acquire(request.url, request.headers)) {
         .sse => {
             try io.checkCancel();
-            return @import("responses_http.zig").call(a, io, request);
+            return @import("responses_http.zig").callNative(a, destination, io, request);
         },
         .websocket => |acquired| lease = acquired,
     };
     var phase: Phase = .prepare;
-    return exchange(a, io, request, session, &lease, &phase, allow_fallback) catch |err| {
-        return failed(a, io, request, session, phase, allow_fallback, err);
+    return exchange(a, destination, io, request, session, &lease, &phase, allow_fallback) catch |err| {
+        return failed(a, destination, io, request, session, phase, allow_fallback, err);
     };
 }
 
-fn failed(a: std.mem.Allocator, io: std.Io, request: transport.Request, session: ?CodexSessions.Session, phase: Phase, allow_fallback: bool, err: anyerror) !agent.AdapterResponse {
+fn failed(a: std.mem.Allocator, destination: std.mem.Allocator, io: std.Io, request: transport.Request, session: ?CodexSessions.Session, phase: Phase, allow_fallback: bool, err: anyerror) !transport.Reply {
     if (err == error.Canceled or err == error.OutOfMemory) return err;
     try io.checkCancel();
     if (allow_fallback and connectionInterrupted(err, phase)) {
@@ -55,21 +68,21 @@ fn failed(a: std.mem.Allocator, io: std.Io, request: transport.Request, session:
         if (phase != .received_data) {
             try io.checkCancel();
             std.log.debug("Codex SSE fallback after a pre-stream WebSocket failure ({s})", .{@errorName(err)});
-            return @import("responses_http.zig").call(a, io, request);
+            return @import("responses_http.zig").callNative(a, destination, io, request);
         }
     }
     const retryable = transport.transientError(err) and !(allow_fallback and (phase == .received_data or phase == .decoding));
-    return transport.errorResponse(a, if (retryable) "websocket_disconnected" else "websocket_exchange_failed", @errorName(err));
+    return transport.errorResponse(if (retryable) "websocket_disconnected" else "websocket_exchange_failed", @errorName(err));
 }
 
-fn exchange(a: std.mem.Allocator, io: std.Io, request: transport.Request, session: ?CodexSessions.Session, lease: *CodexSessions.Lease, phase: *Phase, defer_start: bool) !agent.AdapterResponse {
+fn exchange(a: std.mem.Allocator, destination: std.mem.Allocator, io: std.Io, request: transport.Request, session: ?CodexSessions.Session, lease: *CodexSessions.Lease, phase: *Phase, defer_start: bool) !transport.Reply {
     defer lease.release(false);
     var arena_state = std.heap.ArenaAllocator.init(a);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const payload = try responses.createEventValue(arena, request.body, request.dialect);
     const full = try request.preparePayload(arena, io, .websocket, payload);
-    switch (try attempt(a, arena, io, request, session, lease, phase, defer_start, full, true)) {
+    switch (try attempt(a, destination, arena, io, request, session, lease, phase, defer_start, full, true)) {
         .response => |response| return response,
         .stale_continuation => {},
     }
@@ -80,12 +93,12 @@ fn exchange(a: std.mem.Allocator, io: std.Io, request: transport.Request, sessio
     var recovery = request;
     recovery.prepared_codex_payload = full.object;
     switch (try scope.acquire(request.url, request.headers)) {
-        .sse => return @import("responses_http.zig").call(a, io, recovery),
+        .sse => return @import("responses_http.zig").callNative(a, destination, io, recovery),
         .websocket => |fresh| lease.* = fresh,
     }
     phase.* = .prepare;
-    const result = attempt(a, arena, io, request, session, lease, phase, defer_start, full, false) catch |err| {
-        return failed(a, io, recovery, session, phase.*, true, err);
+    const result = attempt(a, destination, arena, io, request, session, lease, phase, defer_start, full, false) catch |err| {
+        return failed(a, destination, io, recovery, session, phase.*, true, err);
     };
     return switch (result) {
         .response => |response| response,
@@ -93,9 +106,9 @@ fn exchange(a: std.mem.Allocator, io: std.Io, request: transport.Request, sessio
     };
 }
 
-const Attempt = union(enum) { response: agent.AdapterResponse, stale_continuation };
+const Attempt = union(enum) { response: transport.Reply, stale_continuation };
 
-fn attempt(a: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, request: transport.Request, session: ?CodexSessions.Session, lease: *CodexSessions.Lease, phase: *Phase, defer_start: bool, full: std.json.Value, allow_delta: bool) !Attempt {
+fn attempt(a: std.mem.Allocator, destination: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, request: transport.Request, session: ?CodexSessions.Session, lease: *CodexSessions.Lease, phase: *Phase, defer_start: bool, full: std.json.Value, allow_delta: bool) !Attempt {
     var keep = false;
     defer lease.release(keep);
     const cache = request.codex_cached_context and lease.reservation != null;
@@ -121,13 +134,12 @@ fn attempt(a: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, request: 
             watchdog.await(io);
         }
         if (!reused) {
-            if (try link.upgrade(a, arena, io, request, &deadline, phase)) |rejection| return .{ .response = rejection };
+            if (try link.upgrade(destination, arena, io, request, &deadline, phase)) |rejection| return .{ .response = rejection };
         }
         phase.* = .waiting_for_event;
-        break :operation try link.request(a, arena, io, request, body, &deadline, phase, defer_start, if (cache) full else null, cached != null);
+        break :operation try link.request(a, destination, arena, io, request, body, &deadline, phase, defer_start, if (cache) full else null, cached != null);
     };
     if (result == .stale_continuation) return .stale_continuation;
-    errdefer a.free(result.reply.response.json);
     if (deadline.expired.load(.acquire)) return error.Timeout;
     try io.checkCancel();
     keep = result.reply.keep;
@@ -180,7 +192,7 @@ pub const Link = struct {
         a.destroy(self);
     }
 
-    fn upgrade(self: *Link, a: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, admitted: transport.Request, deadline: *const transport.Deadline, phase: *Phase) !?agent.AdapterResponse {
+    fn upgrade(self: *Link, a: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, admitted: transport.Request, deadline: *const transport.Deadline, phase: *Phase) !?transport.Reply {
         const uri = try std.Uri.parse(admitted.url);
         const connection = self.connection;
         var nonce: [16]u8 = undefined;
@@ -231,7 +243,7 @@ pub const Link = struct {
                 try io.checkCancel();
                 return try transport.remoteResponse(a, "websocket upgrade", status, .null, retry_after_ms);
             };
-            const detail = json_text.parseFromSliceLeaky(std.json.Value, arena, bytes, .{}) catch |err| blk: {
+            const detail = json_text.parseFromSliceLeaky(std.json.Value, a, bytes, .{ .allocate = .alloc_always }) catch |err| blk: {
                 if (err == error.OutOfMemory) return err;
                 break :blk std.json.Value.null;
             };
@@ -262,11 +274,11 @@ pub const Link = struct {
     }
 
     const Result = union(enum) {
-        reply: struct { response: agent.AdapterResponse, keep: bool },
+        reply: struct { response: transport.Reply, keep: bool },
         stale_continuation,
     };
 
-    fn request(self: *Link, a: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, admitted: transport.Request, body: []const u8, deadline: *const transport.Deadline, phase: *Phase, defer_start: bool, cache_full: ?std.json.Value, sent_delta: bool) !Result {
+    fn request(self: *Link, a: std.mem.Allocator, destination: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, admitted: transport.Request, body: []const u8, deadline: *const transport.Deadline, phase: *Phase, defer_start: bool, cache_full: ?std.json.Value, sent_delta: bool) !Result {
         const connection = self.connection;
         try send(connection.writer(), io, 1, body);
         try connection.flush();
@@ -288,16 +300,16 @@ pub const Link = struct {
             return err;
         };
         if (sent_delta and decoder.start_on_event and decoder.previous_response_missing) return .stale_continuation;
-        const parsed = try json_text.parseFromSlice(std.json.Value, arena, response_body, .{});
-        const status = if (parsed.value == .object) parsed.value.object.get("status") else null;
+        const response = try json_text.parseFromSliceLeaky(std.json.Value, destination, response_body, .{ .allocate = .alloc_always });
+        const status = if (response == .object) response.object.get("status") else null;
         const keep = if (status) |value| value == .string and
             (std.mem.eql(u8, value.string, "completed") or std.mem.eql(u8, value.string, "incomplete")) else false;
         if (self.continuation) |state| state.destroy();
         self.continuation = null;
         if (keep) {
-            if (cache_full) |full| self.continuation = try CodexContinuation.capture(self.client.allocator, arena, full, parsed.value);
+            if (cache_full) |full| self.continuation = try CodexContinuation.capture(self.client.allocator, arena, full, response);
         }
-        return .{ .reply = .{ .response = try transport.remoteResponse(a, "websocket event", 200, parsed.value, 0), .keep = keep } };
+        return .{ .reply = .{ .response = try transport.remoteResponse(destination, "websocket event", 200, response, 0), .keep = keep } };
     }
 };
 

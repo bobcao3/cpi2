@@ -1,8 +1,8 @@
-//! The registry scopes model metadata by provider and owns returned slices until deinit.
 const std = @import("std");
 pub const MemoryBudget = @import("agent").MemoryBudget;
 pub const default_memory_bytes = @import("agent").default_memory_bytes;
-const Runtime = @import("runtime.zig").Runtime;
+const tracing = @import("kit").tracing;
+const fixed = @import("json_tree").fixed;
 const GenericRuntime = @import("runtime/Generic.zig").GenericRuntime;
 const types = @import("model.zig");
 pub const selection = @import("selection.zig");
@@ -27,10 +27,7 @@ pub const expected_config_bytes = 32 * 1024 * 1024;
 /// Compatibility name for the advisory threshold.
 pub const max_config_bytes = expected_config_bytes;
 
-/// Evaluate a Lua configuration file returning an arbitrary acyclic value.
-/// The caller owns the returned JSON document. This is intentionally separate
-/// from `Registry`, whose schema is fixed. Values cross the VM boundary
-/// structurally; JSON text is only produced by the CLI/wire consumers.
+/// The caller owns the returned document.
 pub fn parseLuaValue(a: std.mem.Allocator, bytes: []const u8) !std.json.Parsed(std.json.Value) {
     return parseLuaValueObserved(a, bytes, .{});
 }
@@ -54,23 +51,17 @@ pub fn loadLuaValueObserved(a: std.mem.Allocator, io: std.Io, path: []const u8, 
     return parseLuaValueObserved(a, bytes, size_warnings);
 }
 
+/// Lookup results borrow this registry until deinit.
 pub const Registry = struct {
-    parsed: @import("runtime.zig").Owned,
+    parsed: std.json.Parsed(Config),
 
-    /// Evaluation owns a fresh, effect-free VM. The arena outlives the source and VM.
+    /// The parsed catalog owns its strings independently of the input buffer.
     pub fn parse(a: std.mem.Allocator, bytes: []const u8) !Registry {
         return parseObserved(a, bytes, .{});
     }
 
     pub fn parseObserved(a: std.mem.Allocator, bytes: []const u8, size_warnings: SizeSink) !Registry {
-        size_warnings.report("model registry bytes", bytes.len, expected_config_bytes);
-        var runtime = Runtime.init(a);
-        defer runtime.deinit();
-        _ = try runtime.evaluate(bytes);
-        var result = runtime.takeConfig();
-        errdefer result.deinit();
-        try validate(a, result.value, size_warnings);
-        return .{ .parsed = result };
+        return fromInput(a, .{ .caller = bytes }, size_warnings);
     }
 
     pub fn load(a: std.mem.Allocator, io: std.Io, path: []const u8) !Registry {
@@ -78,13 +69,50 @@ pub const Registry = struct {
     }
 
     pub fn loadObserved(a: std.mem.Allocator, io: std.Io, path: []const u8, size_warnings: SizeSink) !Registry {
-        const bytes = try std.Io.Dir.cwd().readFileAlloc(io, path, a, .unlimited);
-        defer a.free(bytes);
-        return parseObserved(a, bytes, size_warnings);
+        return fromInput(a, .{ .file = .{ .io = io, .path = path } }, size_warnings);
     }
 
     pub fn bundled(a: std.mem.Allocator) !Registry {
-        return parse(a, @embedFile("data/models.lua"));
+        return fromInput(a, .embedded, .{});
+    }
+
+    const Input = union(enum) {
+        embedded,
+        caller: []const u8,
+        file: struct { io: std.Io, path: []const u8 },
+    };
+
+    fn fromInput(a: std.mem.Allocator, input: Input, size_warnings: SizeSink) !Registry {
+        const arena = try a.create(std.heap.ArenaAllocator);
+        errdefer a.destroy(arena);
+        arena.* = .init(a);
+        errdefer arena.deinit();
+        const owned = arena.allocator();
+        const config = switch (input) {
+            .embedded => try decode(owned, @as([]const u8, @embedFile("data/models.json")), size_warnings),
+            .caller => |source| try decode(owned, try owned.dupe(u8, source), size_warnings),
+            .file => |file| blk: {
+                const bytes = read: {
+                    const span = tracing.beginEvent("cpi.registry.read_file");
+                    defer tracing.endEvent(span);
+                    break :read try std.Io.Dir.cwd().readFileAlloc(file.io, file.path, owned, .unlimited);
+                };
+                break :blk try decode(owned, bytes, size_warnings);
+            },
+        };
+        {
+            const span = tracing.beginEvent("cpi.registry.validate");
+            defer tracing.endEvent(span);
+            try validate(a, config, size_warnings);
+        }
+        return .{ .parsed = .{ .arena = arena, .value = config } };
+    }
+
+    fn decode(owned: std.mem.Allocator, bytes: anytype, warnings: SizeSink) !Config {
+        warnings.report("model registry bytes", bytes.len, expected_config_bytes);
+        const span = tracing.beginEvent("cpi.registry.decode");
+        defer tracing.endEvent(span);
+        return if (@TypeOf(bytes) == []const u8) fixed.parse(Config, owned, bytes) else fixed.parseInPlace(Config, owned, bytes);
     }
 
     pub fn deinit(self: *Registry) void {
@@ -92,8 +120,8 @@ pub const Registry = struct {
         self.* = undefined;
     }
 
-    /// Replace or inject an entire offer list. Copies caller memory into the
-    /// registry arena; a discovery job or harness override may be freed at once.
+    /// Copies the provider into registry storage. Look up its ID again after replacement;
+    /// earlier views still refer to the previous records.
     pub fn putProvider(self: *Registry, provider: Provider) !void {
         return self.putProviderObserved(provider, .{});
     }
@@ -112,52 +140,6 @@ pub const Registry = struct {
         @memcpy(next[0..old.len], old);
         next[replacement orelse old.len] = owned;
         self.parsed.value.providers = next;
-    }
-
-    /// Merge first-party live metadata without losing documentation-only fields.
-    /// The account list is not treated as a replacement for the public catalog.
-    pub fn mergeDiscovery(self: *Registry, base_url: []const u8, discovered: []const Model) !void {
-        return self.mergeDiscoveryObserved(base_url, discovered, .{});
-    }
-
-    pub fn mergeDiscoveryObserved(self: *Registry, base_url: []const u8, discovered: []const Model, size_warnings: SizeSink) !void {
-        const a = self.parsed.arena.allocator();
-        const reference = self.endpoint(base_url);
-        var models: std.ArrayList(Model) = .empty;
-        if (reference) |provider| try models.appendSlice(a, provider.models);
-        for (discovered) |incoming| {
-            var index: ?usize = null;
-            for (models.items, 0..) |prior, i| if (std.mem.eql(u8, prior.id, incoming.id)) {
-                index = i;
-                break;
-            };
-            var merged = incoming;
-            if (index) |i| {
-                const prior = models.items[i];
-                merged.context_window = incoming.context_window orelse prior.context_window;
-                merged.max_output_tokens = incoming.max_output_tokens orelse prior.max_output_tokens;
-                merged.image_resize = incoming.image_resize orelse prior.image_resize;
-                if (incoming.image_resize != null and prior.image_resize != null) {
-                    inline for (@typeInfo(ImageResize).@"struct".field_names) |field| {
-                        @field(merged.image_resize.?, field) = @field(incoming.image_resize.?, field) orelse @field(prior.image_resize.?, field);
-                    }
-                }
-                if (incoming.transports.len == 0) merged.transports = prior.transports;
-                if (incoming.reasoning_efforts.len == 0) merged.reasoning_efforts = prior.reasoning_efforts;
-                merged.pricing = prior.pricing;
-                merged.source_url = incoming.source_url orelse prior.source_url;
-                models.items[i] = merged;
-            } else try models.append(a, merged);
-        }
-        var provider: Provider = if (reference) |entry| entry.* else .{
-            .id = try std.fmt.allocPrint(a, "custom-{x}", .{std.hash.Wyhash.hash(0, base_url)}),
-            .name = "Custom provider",
-            .base_url = base_url,
-            .api_key_env = "",
-            .models = &.{},
-        };
-        provider.models = models.items;
-        try self.putProviderObserved(provider, size_warnings);
     }
 
     pub fn providers(self: *const Registry) []const Provider {

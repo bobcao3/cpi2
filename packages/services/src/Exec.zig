@@ -31,7 +31,7 @@ const Receipt = struct {
     output_bytes: ?u64 = null,
     output: ?root.output.Result = null,
 };
-pub const operation = root.Operation.defineJson("process.exec", Args, Result, .{ .arguments = 1024 * 1024, .result = 512 * 1024 }, .receipt, dispatch);
+pub const operation = root.Operation.defineWithInput("process.exec", Self, Args, Result, .{ .arguments = 1024 * 1024, .result = 512 * 1024 }, .receipt, dispatch);
 extern "c" fn waitpid(c_int, *c_int, c_int) c_int;
 extern "c" fn prctl(c_int, c_ulong, c_ulong, c_ulong, c_ulong) c_int;
 
@@ -145,7 +145,7 @@ pub fn captureInteractive(self: *Self, c: root.Context, args: Args) !Interactive
     try args.validate();
     const a = c.allocator;
     const encoded = try j.value(a, args);
-    const value = self.dispatchCapture(c, encoded, .tail) catch |err| {
+    const result = self.dispatchCapture(c, args, encoded, .tail) catch |err| {
         if (err != error.Canceled) return err;
         const protection = c.io.swapCancelProtection(.blocked);
         defer _ = c.io.swapCancelProtection(protection);
@@ -159,7 +159,6 @@ pub fn captureInteractive(self: *Self, c: root.Context, args: Args) !Interactive
         const output = try root.output.readTail(a, c.io, file, (try file.stat(c.io)).size);
         return .{ .output = output.content, .output_bytes = output.totalBytes, .cancelled = true, .truncated = output.truncated, .full_output_path = path };
     };
-    const result = try std.json.parseFromValueLeaky(Result, a, value, .{});
     return .{
         .output = result.output.content,
         .output_bytes = result.output.totalBytes,
@@ -171,47 +170,34 @@ pub fn captureInteractive(self: *Self, c: root.Context, args: Args) !Interactive
 
 const Capture = enum { full, tail };
 
-fn dispatch(pointer: *anyopaque, c: root.Context, _: []const u8, args: j.Value) !j.Value {
-    const self: *Self = @ptrCast(@alignCast(pointer));
-    return self.dispatchCapture(c, args, .full);
+fn dispatch(self: *Self, c: root.Context, args: Args, original: j.Value) !Result {
+    return self.dispatchCapture(c, args, original, .full);
 }
 
-fn dispatchCapture(self: *Self, c: root.Context, args: j.Value, capture: Capture) !j.Value {
+fn dispatchCapture(self: *Self, c: root.Context, args: Args, original: j.Value, capture: Capture) !Result {
     if (c.idempotency_key.len == 0 or !std.fs.path.isAbsolute(self.directory)) return error.InvalidArguments;
     c.warnSize("process.exec", "idempotency key bytes", c.idempotency_key.len, 1024);
     const a = c.allocator;
     const io = c.io;
-    const argv_value = j.get(args, "argv");
-    if (argv_value != .array or argv_value.array.items.len == 0) return error.InvalidArguments;
-    c.warnSize("process.exec", "argument count", argv_value.array.items.len, 1024);
-    const argv = try a.alloc([]const u8, argv_value.array.items.len);
+    const argv = args.argv;
+    c.warnSize("process.exec", "argument count", argv.len, 1024);
     var longest: usize = 0;
-    for (argv_value.array.items, argv) |value, *arg| {
-        arg.* = try j.text(value);
-        longest = @max(longest, arg.len);
-    }
+    for (argv) |arg| longest = @max(longest, arg.len);
     c.warnSize("process.exec", "longest argument bytes", longest, 65536);
-    const cwd = try j.string(args, "cwd", ".");
+    const cwd = args.cwd;
     c.warnSize("process.exec", "working-directory bytes", cwd.len, 4096);
-    const timeout = j.get(args, "timeout_ms");
-    if (timeout != .null and (timeout != .integer or timeout.integer <= 0)) return error.InvalidArguments;
     var env = std.process.Environ.Map.init(a);
     defer env.deinit();
     var it = self.environment.iterator();
     while (it.next()) |entry| try env.put(entry.key_ptr.*, entry.value_ptr.*);
-    const overrides = j.get(args, "environment");
-    if (overrides != .null) {
-        if (overrides != .object) return error.InvalidArguments;
+    if (args.environment) |overrides| {
         c.warnSize("process.exec", "environment overrides", overrides.object.count(), 1024);
         var entries = overrides.object.iterator();
-        while (entries.next()) |entry| {
-            if (std.mem.indexOfScalar(u8, entry.key_ptr.*, 0) != null or std.mem.indexOfScalar(u8, entry.key_ptr.*, '=') != null) return error.InvalidArguments;
-            try env.put(entry.key_ptr.*, try j.text(entry.value_ptr.*));
-        }
+        while (entries.next()) |entry| try env.put(entry.key_ptr.*, entry.value_ptr.string);
     }
     try std.Io.Dir.cwd().createDirPath(io, self.directory);
     const key = j.hash(c.idempotency_key);
-    const encoded = try j.encode(a, args);
+    const encoded = try j.encode(a, original);
     const fingerprint = j.hash(encoded);
     const intent_path = try std.fmt.allocPrint(a, "{s}/{s}.intent", .{ self.directory, key });
     const result_path = try std.fmt.allocPrint(a, "{s}/{s}.result", .{ self.directory, key });
@@ -223,7 +209,7 @@ fn dispatchCapture(self: *Self, c: root.Context, args: j.Value, capture: Capture
         if (!std.mem.eql(u8, old, &fingerprint)) return error.RequestConflict;
         const completed = std.Io.Dir.cwd().readFileAlloc(io, result_path, a, .unlimited) catch return error.IndeterminateExecution;
         c.warnSize("process.exec", "receipt bytes", completed.len, 1024 * 1024);
-        const receipt = try std.json.parseFromValueLeaky(Receipt, a, try j.parse(a, completed), .{});
+        const receipt = try j.decode(Receipt, a, completed);
         return receiptResult(c, receipt, null, capture);
     };
     defer intent.close(io);
@@ -259,12 +245,12 @@ fn dispatchCapture(self: *Self, c: root.Context, args: j.Value, capture: Capture
             if (std.posix.errno(waited) == .INTR) continue;
             return error.ChildWaitFailed;
         }
-        if (timeout == .integer and std.Io.Clock.awake.now(io).toMilliseconds() - started >= timeout.integer) {
+        if (args.timeout_ms) |timeout| if (std.Io.Clock.awake.now(io).toMilliseconds() - started >= @as(i128, timeout)) {
             timed_out = true;
             status = cleanup(io, &child, pid) orelse return error.ChildWaitFailed;
             finished = true;
             break;
-        }
+        };
         try std.Io.sleep(io, .fromMilliseconds(10), .awake);
     }
     const code: u32 = if (status & 0x7f == 0) @intCast((status >> 8) & 0xff) else 128 + @as(u32, @intCast(status & 0x7f));
@@ -289,7 +275,7 @@ fn dispatchCapture(self: *Self, c: root.Context, args: j.Value, capture: Capture
     return receiptResult(c, saved, output, capture);
 }
 
-fn receiptResult(c: root.Context, saved: Receipt, open_file: ?std.Io.File, capture: Capture) !j.Value {
+fn receiptResult(c: root.Context, saved: Receipt, open_file: ?std.Io.File, capture: Capture) !Result {
     const captured = saved.output orelse blk: {
         const file = open_file orelse try std.Io.Dir.cwd().openFile(c.io, saved.output_path, .{});
         defer if (open_file == null) file.close(c.io);
@@ -303,12 +289,12 @@ fn receiptResult(c: root.Context, saved: Receipt, open_file: ?std.Io.File, captu
         c.warnSize("process.exec", "output bytes", captured.totalBytes, root.output.expected_bytes);
         c.warnSize("process.exec", "output lines", captured.totalLines, root.output.expected_lines);
     }
-    return j.value(c.allocator, Result{
+    return .{
         .output_path = saved.output_path,
         .exit_code = saved.exit_code,
         .timed_out = saved.timed_out,
         .output = captured,
-    });
+    };
 }
 
 fn descendantsPending(pid: std.posix.pid_t) !bool {

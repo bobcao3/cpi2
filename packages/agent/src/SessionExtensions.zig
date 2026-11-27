@@ -15,6 +15,8 @@ pub const Contract = struct {
     /// Check an action against the extensions at the transaction's start.
     /// The frame's namespace value includes any earlier actions in this transaction.
     validate_state: ?*const fn (Allocator, *const Store, Value, Frame.Frame) anyerror!void = null,
+    /// Check references to namespaces already reduced in this transaction.
+    validate_working_state: ?*const fn (*const Store, Frame.Frame) anyerror!void = null,
     reduce_transaction: ?*const fn (Allocator, Value, Frame.Frame, *const Transaction) anyerror!Value = null,
     /// Reduce a map of encoded JSON strings into a fresh, immutable map header.
     /// Keys and values must come from the replay pool or the previous map.
@@ -80,7 +82,6 @@ const Owned = struct {
 /// The pool lives through private replay. Final state is compacted once before
 /// publication so obsolete journal values and validation entries can be freed.
 pub const ReplayStorage = struct {
-    const capacity = 12 * 1024 * 1024;
     const EncodedMap = std.HashMapUnmanaged([]const u8, void, EncodedKey, std.hash_map.default_max_load_percentage);
     const EncodedKey = struct {
         pub fn hash(_: @This(), bytes: []const u8) u64 {
@@ -93,12 +94,13 @@ pub const ReplayStorage = struct {
     };
 
     gpa: Allocator,
-    buffer: ?std.heap.FixedBufferAllocator = null,
+    // Arena growth adds slabs without moving interned bytes or typed rows.
+    strings: std.heap.ArenaAllocator,
     keys: std.StringHashMapUnmanaged(void) = .empty,
     values: EncodedMap = .empty,
-    typed: [2]?std.heap.FixedBufferAllocator = @splat(null),
+    typed: [2]std.heap.ArenaAllocator,
     typed_index: u1 = 0,
-    compact_failed: bool = false,
+    compact_at: usize = 8 * 1024 * 1024,
     value_slots: [8]*Owned = undefined,
     free_values: std.ArrayList(*Owned) = .empty,
     store_slots: [2]*std.heap.ArenaAllocator = undefined,
@@ -130,12 +132,14 @@ pub const ReplayStorage = struct {
             store.deinit();
             self.gpa.destroy(store);
         }
-        if (self.buffer) |buffer| self.gpa.free(buffer.buffer);
-        for (self.typed) |maybe| if (maybe) |buffer| self.gpa.free(buffer.buffer);
+        self.keys.deinit(self.gpa);
+        self.values.deinit(self.gpa);
+        self.strings.deinit();
+        for (&self.typed) |*arena| arena.deinit();
     }
 
     pub fn init(gpa: Allocator) ReplayStorage {
-        return .{ .gpa = gpa };
+        return .{ .gpa = gpa, .strings = .init(gpa), .typed = .{ .init(gpa), .init(gpa) } };
     }
 
     // Initialize the list headers only after the storage has a stable address.
@@ -144,22 +148,11 @@ pub const ReplayStorage = struct {
         self.free_stores = .initBuffer(&self.store_slots);
     }
 
-    fn typedAllocator(self: *ReplayStorage) !Allocator {
-        if (self.typed[self.typed_index] == null) {
-            self.typed[self.typed_index] = .init(try self.gpa.alloc(u8, typed_capacity));
-        }
-        return self.typed[self.typed_index].?.allocator();
-    }
-
-    const typed_capacity = 8 * 1024 * 1024;
-
-    fn allocator(self: *ReplayStorage) !Allocator {
-        if (self.buffer == null) self.buffer = .init(self.gpa.alloc(u8, capacity) catch return error.ReplayStringPoolFull);
-        return self.buffer.?.allocator();
+    fn typedAllocator(self: *ReplayStorage) Allocator {
+        return self.typed[self.typed_index].allocator();
     }
 
     pub fn put(self: *ReplayStorage, output: *Value, retained: Allocator, scratch: Allocator, key: []const u8, json: []const u8) !void {
-        const a = try self.allocator();
         const stats = if (self.timing) |*timing| timing else null;
         const started = if (stats) |timing| std.Io.Timestamp.now(timing.io, .awake) else null;
         const known = self.values.getKey(json);
@@ -172,20 +165,20 @@ pub const ReplayStorage = struct {
                 timing.validate_json_ns += validation.?.durationTo(.now(timing.io, .awake)).nanoseconds;
                 timing.unique_values += 1;
             }
-            break :blk try intern(a, &self.values, json);
+            break :blk try self.intern(&self.values, json);
         };
         if (output.object.getPtr(key)) |stored| {
             stored.* = .{ .string = encoded };
         } else {
-            const name = self.keys.getKey(key) orelse try intern(a, &self.keys, key);
+            const name = self.keys.getKey(key) orelse try self.intern(&self.keys, key);
             try output.object.put(retained, name, .{ .string = encoded });
         }
     }
 
-    fn intern(a: Allocator, map: anytype, string: []const u8) ![]const u8 {
-        const owned = a.dupe(u8, string) catch return error.ReplayStringPoolFull;
-        errdefer a.free(owned);
-        map.putNoClobber(a, owned, {}) catch return error.ReplayStringPoolFull;
+    fn intern(self: *ReplayStorage, map: anytype, string: []const u8) ![]const u8 {
+        try map.ensureUnusedCapacity(self.gpa, 1);
+        const owned = try self.strings.allocator().dupe(u8, string);
+        map.putAssumeCapacityNoClobber(owned, {});
         return owned;
     }
 };
@@ -249,10 +242,14 @@ pub fn prepareWithScratch(self: *const Store, transaction: *const Transaction, c
     return self.prepareWithReplay(transaction, contracts, scratch, null);
 }
 
-pub fn prepareWithReplay(self: *const Store, transaction: *const Transaction, contracts: []const Contract, scratch: *std.heap.ArenaAllocator, strings: ?*ReplayStorage) !Store {
+pub fn checkTransaction(self: *const Store, transaction: *const Transaction) !void {
     const first = transaction.frames[0].frame;
     if (!std.mem.eql(u8, first.session_id, self.session_id)) return error.WrongSession;
     if (first.seq != self.sequence + 1) return error.InvalidSequence;
+}
+
+pub fn prepareWithReplay(self: *const Store, transaction: *const Transaction, contracts: []const Contract, scratch: *std.heap.ArenaAllocator, strings: ?*ReplayStorage) !Store {
+    try self.checkTransaction(transaction);
     var next = try self.clone(strings);
     errdefer next.deinit();
     const a = next.arena.allocator();
@@ -265,9 +262,11 @@ pub fn prepareWithReplay(self: *const Store, transaction: *const Transaction, co
         const contract = try lookup(contracts, action.input.contract);
         defer _ = scratch.reset(.{ .retain_with_limit = 1024 * 1024 });
         const temporary = scratch.allocator();
+        if (contract.validate_transaction != null or contract.reduce_transaction != null) try transaction.materializePayloads(null);
         if (contract.validate_transaction) |validate| try validate(temporary, frame, transaction);
         const old = next.get(action.namespace);
         const previous = if (old) |entry| entry.value else try contract.initial_state(temporary);
+        if (contract.validate_working_state) |validate| try validate(&next, frame);
         const timing = if (strings) |pool| if (pool.timing) |*stats| stats else null else null;
         const started = if (timing) |stats| std.Io.Timestamp.now(stats.io, .awake) else null;
         const result = try self.reduceAction(strings, old, previous, action, contract, temporary, frame, transaction);
@@ -304,9 +303,7 @@ fn reduceAction(self: *const Store, strings: ?*ReplayStorage, old: ?Entry, previ
         {
             try contract.validate(previous, action.action, action.input.value);
             if (contract.validate_state) |validate| try validate(temporary, self, previous, frame);
-            if (self.reduceTyped(pool, typed, if (old) |entry| entry.owner.typed_builder else null, previous, action, temporary)) |result| {
-                return result;
-            } else |err| if (err != error.OutOfMemory) return err;
+            return self.reduceTyped(pool, typed, if (old) |entry| entry.owner.typed_builder else null, previous, action, temporary);
         }
     };
     if (strings) |pool| if (contract.replay_strings) |reduce| {
@@ -315,9 +312,7 @@ fn reduceAction(self: *const Store, strings: ?*ReplayStorage, old: ?Entry, previ
         {
             try contract.validate(previous, action.action, action.input.value);
             if (contract.validate_state) |validate| try validate(temporary, self, previous, frame);
-            if (self.reduceStrings(pool, reduce, previous, action, temporary)) |result| {
-                return result;
-            } else |err| if (err != error.ReplayStringPoolFull) return err;
+            return self.reduceStrings(pool, reduce, previous, action, temporary);
         }
     };
 
@@ -333,7 +328,7 @@ fn reduceAction(self: *const Store, strings: ?*ReplayStorage, old: ?Entry, previ
 }
 
 fn reduceTyped(self: *const Store, pool: *ReplayStorage, typed: TypedReplay, builder: ?*anyopaque, previous: Value, action: @FieldType(Frame.Action, "control.extension"), temporary: Allocator) !*Owned {
-    const storage = try pool.typedAllocator();
+    const storage = pool.typedAllocator();
     const result = try Owned.create(self.gpa, pool);
     errdefer result.release();
     const retained = result.arena.allocator();
@@ -371,24 +366,14 @@ pub fn detachReplay(self: *Store) void {
 /// The just-applied transaction is the last reader of the old immutable
 /// views. Compact the live roots before the next action uses the builder.
 pub fn compactReplay(self: *Store, pool: *ReplayStorage, contracts: []const Contract) !void {
-    if (pool.compact_failed) return;
-    const current = pool.typed[pool.typed_index] orelse return;
-    if (current.end_index < ReplayStorage.typed_capacity * 3 / 4) return;
-    self.compactTyped(pool, contracts) catch |err| switch (err) {
-        error.OutOfMemory => pool.compact_failed = true,
-        else => return err,
-    };
+    if (pool.typed[pool.typed_index].queryCapacity() < pool.compact_at) return;
+    try self.compactTyped(pool, contracts);
 }
 
 fn compactTyped(self: *Store, pool: *ReplayStorage, contracts: []const Contract) !void {
     const slot = ~pool.typed_index;
-    const bytes = try pool.gpa.alloc(u8, ReplayStorage.typed_capacity);
-    pool.typed[slot] = .init(bytes);
-    errdefer {
-        pool.gpa.free(bytes);
-        pool.typed[slot] = null;
-    }
-    const storage = pool.typed[slot].?.allocator();
+    const storage = pool.typed[slot].allocator();
+    errdefer _ = pool.typed[slot].reset(.free_all);
     var next = try self.clone(pool);
     errdefer next.deinit();
     for (next.entries.values()) |*entry| {
@@ -404,9 +389,11 @@ fn compactTyped(self: *Store, pool: *ReplayStorage, contracts: []const Contract)
     }
     self.deinit();
     self.* = next;
-    pool.gpa.free(pool.typed[pool.typed_index].?.buffer);
-    pool.typed[pool.typed_index] = null;
+    _ = pool.typed[pool.typed_index].reset(.free_all);
     pool.typed_index = slot;
+    // Copy live roots only after enough new storage has accumulated. A large
+    // live graph raises the next watermark rather than disabling typed replay.
+    pool.compact_at = @max(8 * 1024 * 1024, pool.typed[slot].queryCapacity() *| 2);
 }
 
 fn sameVersion(left: Frame.Version, right: Frame.Version) bool {

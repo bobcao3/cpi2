@@ -59,7 +59,7 @@ pub const Paths = struct {
     }
 
     pub fn modelsPath(self: Paths) ![]const u8 {
-        return self.configFile("models.lua");
+        return self.configFile("models.json");
     }
 
     pub fn mcpPath(self: Paths) ![]const u8 {

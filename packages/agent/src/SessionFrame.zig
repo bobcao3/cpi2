@@ -1,5 +1,8 @@
 const std = @import("std");
-const json_text = @import("json_tree").text;
+const tree = @import("json_tree");
+const json_text = tree.text;
+const fixed = tree.fixed;
+const tracing = @import("kit").tracing;
 const Allocator = std.mem.Allocator;
 pub const Value = std.json.Value;
 pub const SizeSink = struct {
@@ -116,6 +119,7 @@ pub const Transaction = struct { id: []const u8, index: u64, count: u64 };
 pub const Actor = struct { kind: enum { host, user, agent, service }, id: []const u8 };
 const Envelope = struct { v: u8, session_id: []const u8, seq: u64, tx: Transaction, class: Class, op: []const u8, actor: Actor, cause: ?u64, data: Value };
 const EnvelopeField = std.meta.FieldEnum(Envelope);
+pub const envelope_order = std.enums.values(EnvelopeField);
 const Cursor = json_text.Cursor;
 pub const Frame = struct {
     session_id: []const u8,
@@ -129,65 +133,228 @@ pub const Frame = struct {
 /// The transaction owns its arena and any input referenced by this frame.
 pub const Decoded = struct {
     frame: Frame,
-    data: Value,
     order: [@typeInfo(EnvelopeField).@"enum".field_names.len]EnvelopeField,
+    deferred_payload: ?[]const u8 = null,
 
     pub fn decode(a: Allocator, scratch: Allocator, bytes: []const u8, sink: ?SizeSink) !Decoded {
-        return decodeEnvelope(false, a, scratch, bytes, sink);
+        return decodeBytes(a, scratch, bytes, sink, false, false);
     }
 
     /// Strings can reference the line, with escapes decoded into consumed bytes.
     pub fn decodeInPlace(a: Allocator, scratch: Allocator, bytes: []u8, sink: ?SizeSink) !Decoded {
-        return decodeEnvelope(true, a, scratch, bytes, sink);
+        return decodeBytes(a, scratch, bytes, sink, false, false);
     }
 
-    fn decodeEnvelope(comptime in_place: bool, a: Allocator, scratch: Allocator, bytes: if (in_place) []u8 else []const u8, sink: ?SizeSink) !Decoded {
-        var window: Cursor.Window = undefined;
-        var cursor = Cursor.init(bytes, &window, scratch);
-        defer cursor.deinit();
+    pub fn decodeForReplay(a: Allocator, scratch: Allocator, bytes: []u8, sink: ?SizeSink) !Decoded {
+        // The writer puts this flag last in data. This is a cheap hint, not
+        // authority: the parsed action must also say the message is display-only.
+        const candidate = std.mem.endsWith(u8, bytes, ",\"display_only\":true}}");
+        return decodeBytes(a, scratch, bytes, sink, true, candidate);
+    }
+
+    fn decodeBytes(a: Allocator, scratch: Allocator, bytes: anytype, sink: ?SizeSink, replay: bool, defer_display: bool) !Decoded {
+        var deferred: ?[]const u8 = null;
+        var action: ?Action = null;
+        var late: ?[]const u8 = null;
+        var window: fixed.Tokenizer.Window = undefined;
+        var src = fixed.Tokenizer.init(bytes, &window);
         var order: @FieldType(Decoded, "order") = undefined;
-        const wire = try readRecord(Envelope, in_place, a, scratch, &cursor, bytes, &order);
-        try cursor.finish();
-        return .{ .frame = try decodeFrame(a, wire, sink), .data = wire.data, .order = order };
-    }
-
-    fn readRecord(comptime T: type, comptime in_place: bool, a: Allocator, scratch: Allocator, cursor: *Cursor, bytes: if (in_place) []u8 else []const u8, order: ?[]std.meta.FieldEnum(T)) anyerror!T {
-        const Field = std.meta.FieldEnum(T);
-        cursor.beginObject() catch |err| return if (err == error.UnexpectedToken) error.InvalidPayload else err;
-        var wire: T = undefined;
-        var seen: std.EnumSet(Field) = .empty;
-        var count: usize = 0;
-        while (try cursor.nextField()) |key| {
-            const field = std.meta.stringToEnum(Field, key) orelse return error.UnknownField;
-            if (seen.contains(field)) return error.DuplicateField;
-            seen.insert(field);
-            if (order) |fields| fields[count] = field;
-            count += 1;
-            switch (field) {
-                inline else => |f| {
-                    const name = @tagName(f);
-                    const Child = @FieldType(T, name);
-                    @field(wire, name) = if (Child == Transaction or Child == Actor) blk: {
-                        break :blk try readRecord(Child, in_place, a, scratch, cursor, bytes, null);
-                    } else blk: {
-                        const value = if (in_place)
-                            try parseValueInPlace(a, scratch, cursor, bytes)
-                        else
-                            try cursor.read(Value, a, .{ .allocate = .alloc_always, .duplicate_field_behavior = .@"error" });
-                        if (!in_place) try validateValue(scratch, value);
-                        try shape(Child, value);
-                        break :blk try borrowed(Child, a, value);
-                    };
-                },
+        const wire = blk: {
+            const span = tracing.beginEvent("cpi.json.journal.frame_decode");
+            defer tracing.endEvent(span);
+            var record = fixed.Record(Envelope).begin(&src) catch |err| return if (err == error.UnexpectedToken) error.InvalidPayload else err;
+            var envelope: Envelope = undefined;
+            var count: usize = 0;
+            while (try record.next(a, bytes, &src)) |field| {
+                order[count] = field;
+                count += 1;
+                switch (field) {
+                    .data => {
+                        envelope.data = .null;
+                        if (record.fields.seen.contains(.op)) {
+                            action = try readAction(a, scratch, bytes, &src, envelope.op, if (replay) &deferred else null, defer_display);
+                        } else {
+                            var cursor = Cursor.initAtValue(src, scratch);
+                            defer cursor.deinit();
+                            late = (try cursor.capture()).bytes;
+                            src = cursor.afterValue();
+                        }
+                    },
+                    inline else => |f| @field(envelope, @tagName(f)) = try readActionField(@FieldType(Envelope, @tagName(f)), a, scratch, bytes, &src, null),
+                }
             }
-        }
-        if (count != @typeInfo(Field).@"enum".field_names.len) return error.MissingField;
-        return wire;
+            if (count != order.len) return error.MissingField;
+            if (!try src.isEnd()) return error.SyntaxError;
+            if (late) |raw| {
+                // Field order is not a schema rule. Only this uncommon order
+                // needs a second token pass, over data alone.
+                const offset = @intFromPtr(raw.ptr) - @intFromPtr(bytes.ptr);
+                const payload = bytes[offset..][0..raw.len];
+                var pending = fixed.Tokenizer.init(payload, &window);
+                action = try readAction(a, scratch, payload, &pending, envelope.op, if (replay) &deferred else null, defer_display);
+                if (!try pending.isEnd()) return error.SyntaxError;
+            }
+            break :blk envelope;
+        };
+        var result: Decoded = .{ .frame = try decodeFrame(wire, sink, action.?), .order = order, .deferred_payload = deferred };
+        if (deferred != null and result.frame.action == .@"document.message.append" and !(result.frame.action.@"document.message.append".display_only orelse false))
+            try result.materialize(a, sink);
+        return result;
     }
 
-    /// The accepted envelope has a fixed schema. Rebuild its JSON wrapper only
-    /// for callers that need a complete document; the original payload remains
-    /// intact (including explicit defaults and numeric kinds).
+    pub fn materialize(self: *Decoded, a: Allocator, sink: ?SizeSink) !void {
+        const raw = self.deferred_payload orelse return;
+        const value = try parseDeferred(a, self.frame.action, raw, sink);
+        switch (self.frame.action) {
+            .@"document.message.append" => |*append| append.message.content = value.array.items,
+            .@"control.effect.intent" => |*intent| intent.arguments = value,
+            .@"control.effect.result" => |*result| result.result = value,
+            else => unreachable,
+        }
+        self.deferred_payload = null;
+    }
+
+    fn deferredSlot(data: *Value, action: Action) *Value {
+        return switch (action) {
+            .@"document.message.append" => data.object.getPtr("message").?.object.getPtr("content").?,
+            .@"control.effect.intent" => data.object.getPtr("arguments").?,
+            .@"control.effect.result" => data.object.getPtr("result").?,
+            else => unreachable,
+        };
+    }
+
+    fn parseDeferred(a: Allocator, action: Action, raw: []const u8, sink: ?SizeSink) !Value {
+        const value = try json_text.parseFromSliceLeaky(Value, a, raw, .{ .duplicate_field_behavior = .@"error" });
+        try validateValue(a, value);
+        if (action == .@"document.message.append") for (value.array.items) |part| try content(sink, part);
+        return value;
+    }
+
+    fn readAction(a: Allocator, scratch: Allocator, bytes: anytype, src: *fixed.Tokenizer, op: []const u8, deferred: ?*?[]const u8, defer_display: bool) !Action {
+        const tag = std.meta.stringToEnum(std.meta.Tag(Action), op) orelse return error.UnknownAction;
+        switch (tag) {
+            inline else => |kind| {
+                const name = @tagName(kind);
+                const field: ?[]const u8 = switch (kind) {
+                    .@"control.effect.intent" => "arguments",
+                    .@"control.effect.result" => "result",
+                    .@"document.message.append" => if (defer_display) "content" else null,
+                    else => null,
+                };
+                const skip: ?SkipField = if (deferred) |span| if (field) |key| .{ .name = key, .span = span } else null else null;
+                return @unionInit(Action, name, try readActionRecord(@FieldType(Action, name), a, scratch, bytes, src, skip));
+            },
+        }
+    }
+
+    const SkipField = struct { name: []const u8, span: *?[]const u8 };
+
+    fn readActionRecord(comptime T: type, a: Allocator, scratch: Allocator, bytes: anytype, src: *fixed.Tokenizer, skip: ?SkipField) anyerror!T {
+        const info = @typeInfo(T).@"struct";
+        var record = try fixed.Record(T).begin(src);
+        var result: T = undefined;
+        while (try record.next(a, bytes, src)) |field| switch (field) {
+            inline else => |tag| {
+                const name = @tagName(tag);
+                const Field = @FieldType(T, name);
+                if (info.field_attrs[@backingInt(tag)].default_value_ptr != null and src.peekByte() == 'n') return error.InvalidPayload;
+                if (comptime Field == Value or (T == Message and std.mem.eql(u8, name, "content"))) {
+                    if (skip) |lazy| if (std.mem.eql(u8, name, lazy.name)) {
+                        var cursor = Cursor.initAtValue(src.*, scratch);
+                        defer cursor.deinit();
+                        const raw = try cursor.capture();
+                        src.* = cursor.afterValue();
+                        if (Field == Value) {
+                            @field(result, name) = .null;
+                        } else {
+                            if (raw.kind != .array_begin) return error.InvalidPayload;
+                            @field(result, name) = &.{};
+                        }
+                        lazy.span.* = raw.bytes;
+                        continue;
+                    };
+                }
+                @field(result, name) = try readActionField(Field, a, scratch, bytes, src, if (T == MessageAppend and Field == Message) skip else null);
+            },
+        };
+        inline for (info.field_names, info.field_types, info.field_attrs) |name, Field, attrs| {
+            if (!record.fields.seen.contains(@field(fixed.Fields(T).Field, name))) @field(result, name) = attrs.defaultValue(Field) orelse return error.MissingField;
+        }
+        return result;
+    }
+
+    fn readString(a: Allocator, bytes: anytype, src: *fixed.Tokenizer) ![]const u8 {
+        if (@TypeOf(bytes) == []u8) return fixed.readString(a, bytes, src);
+        const token = try src.expectString();
+        const raw = token.text(bytes);
+        if (token.tag == .string) return a.dupe(u8, raw);
+        return fixed.Tokenizer.unescape(raw, try a.alloc(u8, raw.len));
+    }
+
+    fn readActionField(comptime T: type, a: Allocator, scratch: Allocator, bytes: anytype, src: *fixed.Tokenizer, skip: ?SkipField) anyerror!T {
+        if (T == Value) {
+            var cursor = Cursor.initAtValue(src.*, scratch);
+            defer cursor.deinit();
+            const value = if (@TypeOf(bytes) == []u8)
+                try parseValueInPlace(a, scratch, &cursor, bytes)
+            else blk: {
+                const value = try cursor.read(Value, a, .{ .allocate = .alloc_always, .duplicate_field_behavior = .@"error" });
+                try validateValue(scratch, value);
+                break :blk value;
+            };
+            src.* = cursor.afterValue();
+            return value;
+        }
+        if (T == Edit) {
+            const Wire = struct { op: enum { drop, insert }, ids: []const []const u8, after: ?[]const u8 };
+            var record = try fixed.Record(Wire).begin(src);
+            var wire: Wire = undefined;
+            while (try record.next(a, bytes, src)) |field| switch (field) {
+                inline else => |f| @field(wire, @tagName(f)) = try readActionField(@FieldType(Wire, @tagName(f)), a, scratch, bytes, src, null),
+            };
+            if (!record.fields.seen.contains(.op) or !record.fields.seen.contains(.ids)) return error.MissingField;
+            const after = record.fields.seen.contains(.after);
+            if (wire.op == .drop and after) return error.UnknownField;
+            if (wire.op == .insert and !after) return error.MissingField;
+            return if (wire.op == .drop) .{ .drop = wire.ids } else .{ .insert = .{ .after = wire.after, .ids = wire.ids } };
+        }
+        return switch (@typeInfo(T)) {
+            .@"struct" => try readActionRecord(T, a, scratch, bytes, src, skip),
+            .optional => |info| blk: {
+                if (src.peekByte() != 'n') break :blk try readActionField(info.child, a, scratch, bytes, src, skip);
+                if ((try src.next() orelse return error.UnexpectedEndOfInput).tag != .null) return error.InvalidPayload;
+                break :blk null;
+            },
+            .pointer => |info| blk: {
+                if (T == []const u8) break :blk try readString(a, bytes, src);
+                if (!src.skipIf('[')) return src.unexpected();
+                if (src.skipIf(']')) break :blk &.{};
+                var list: std.ArrayList(info.child) = .empty;
+                while (true) {
+                    try list.append(a, try readActionField(info.child, a, scratch, bytes, src, null));
+                    if (!src.skipIf(',')) break;
+                }
+                if (!src.skipIf(']')) return src.unexpected();
+                break :blk list.items;
+            },
+            .int => blk: {
+                const token = (try src.next()) orelse return error.UnexpectedEndOfInput;
+                if (token.tag != .number) return error.InvalidPayload;
+                const value = try parseNumber(token.text(bytes));
+                if (value != .integer or value.integer < 0) return error.InvalidPayload;
+                break :blk std.math.cast(T, value.integer) orelse return error.InvalidNumber;
+            },
+            .bool => switch ((try src.next() orelse return error.UnexpectedEndOfInput).tag) {
+                .true => true,
+                .false => false,
+                else => error.InvalidPayload,
+            },
+            .@"enum" => std.meta.stringToEnum(T, try fixed.readString(a, bytes, src)) orelse error.InvalidPayload,
+            else => @compileError("unsupported journal action field: " ++ @typeName(T)),
+        };
+    }
+
+    /// Construct a JSON document only for callers that explicitly request one.
     pub fn documentValue(self: Decoded, a: Allocator) !Value {
         const frame = self.frame;
         const wire: Envelope = .{
@@ -199,19 +366,74 @@ pub const Decoded = struct {
             .op = @tagName(frame.action),
             .actor = frame.actor,
             .cause = frame.cause,
-            .data = self.data,
+            .data = blk: {
+                var data = switch (frame.action) {
+                    inline else => |payload| try @import("SessionEncoding.zig").borrowedValue(a, payload),
+                };
+                if (self.deferred_payload) |raw| deferredSlot(&data, frame.action).* = try parseDeferred(a, frame.action, raw, null);
+                break :blk data;
+            },
         };
         var fields: std.json.ObjectMap = .empty;
         try fields.ensureTotalCapacity(a, self.order.len);
         for (self.order) |field| switch (field) {
             inline else => |f| {
                 const name = @tagName(f);
-                fields.putAssumeCapacityNoClobber(name, try @import("json_tree").fromAny(a, @field(wire, name)));
+                fields.putAssumeCapacityNoClobber(name, try tree.fromAny(a, @field(wire, name)));
             },
         };
         return .{ .object = fields };
     }
 };
+
+pub fn writeFrame(a: Allocator, writer: *std.Io.Writer, frame: Frame, order: []const EnvelopeField) !void {
+    const encode = @import("SessionEncoding.zig");
+    const wire: Envelope = .{ .v = 1, .session_id = frame.session_id, .seq = frame.seq, .tx = frame.tx, .class = frame.action.class(), .op = @tagName(frame.action), .actor = frame.actor, .cause = frame.cause, .data = .null };
+    try writer.writeByte('{');
+    for (order, 0..) |field, index| {
+        if (index != 0) try writer.writeByte(',');
+        switch (field) {
+            .data => {
+                try writer.writeAll("\"data\":");
+                switch (frame.action) {
+                    inline else => |payload| try encode.write(a, writer, payload),
+                }
+            },
+            inline else => |tag| {
+                const name = @tagName(tag);
+                try writer.writeAll("\"" ++ name ++ "\":");
+                try encode.write(a, writer, @field(wire, name));
+            },
+        }
+    }
+    try writer.writeByte('}');
+}
+
+/// Decoded records have unique keys and reject explicit null for fields with
+/// omission defaults, so typed equality is structural JSON equality. Dynamic
+/// leaves still compare their original JSON kinds and keys.
+pub fn equal(a: Allocator, comptime T: type, left: T, right: T) Allocator.Error!bool {
+    if (T == Value) return tree.equal(a, left, right);
+    return switch (@typeInfo(T)) {
+        .optional => |info| if (left) |item| if (right) |other| try equal(a, info.child, item, other) else false else right == null,
+        .pointer => |info| blk: {
+            if (T == []const u8) break :blk tree.equalBytes(left, right);
+            if (left.len != right.len) break :blk false;
+            for (left, right) |item, other| if (!try equal(a, info.child, item, other)) break :blk false;
+            break :blk true;
+        },
+        .@"struct" => |info| blk: {
+            inline for (info.field_names, info.field_types) |name, Field| {
+                if (!try equal(a, Field, @field(left, name), @field(right, name))) break :blk false;
+            }
+            break :blk true;
+        },
+        .@"union" => switch (left) {
+            inline else => |payload, tag| if (right == tag) try equal(a, @TypeOf(payload), payload, @field(right, @tagName(tag))) else false,
+        },
+        else => left == right,
+    };
+}
 
 pub const Owned = struct {
     document: std.json.Parsed(Value),
@@ -243,7 +465,7 @@ pub const Owned = struct {
     }
 };
 
-fn decodeFrame(a: Allocator, wire: Envelope, sink: ?SizeSink) !Frame {
+fn decodeFrame(wire: Envelope, sink: ?SizeSink, action: Action) !Frame {
     if (wire.v != 1) return error.UnsupportedFrameVersion;
     try id(sink, wire.session_id);
     try id(sink, wire.tx.id);
@@ -251,7 +473,6 @@ fn decodeFrame(a: Allocator, wire: Envelope, sink: ?SizeSink) !Frame {
     try reference(wire.seq);
     if (wire.tx.count == 0 or wire.tx.index >= wire.tx.count) return error.InvalidTransaction;
     if (wire.cause) |cause| if (cause == 0 or cause >= wire.seq) return error.InvalidReference;
-    const action = try decodeAction(a, wire.op, wire.data);
     if (action.class() != wire.class) return error.InvalidFrameClass;
     try validate(sink, action);
     return .{
@@ -341,45 +562,6 @@ pub fn copy(comptime T: type, a: Allocator, value: T) Allocator.Error!T {
             unreachable;
         },
         else => value,
-    };
-}
-
-fn decodeAction(a: Allocator, name: []const u8, value: Value) !Action {
-    const info = @typeInfo(Action).@"union";
-    inline for (info.field_names, info.field_types) |field_name, Field| {
-        if (std.mem.eql(u8, name, field_name)) {
-            try shape(Field, value);
-            const payload = try borrowed(Field, a, value);
-            return @unionInit(Action, field_name, payload);
-        }
-    }
-    return error.UnknownAction;
-}
-
-fn borrowed(comptime T: type, a: Allocator, value: Value) anyerror!T {
-    if (T == Value) return value;
-    if (T == Edit) {
-        if (std.mem.eql(u8, value.object.get("op").?.string, "drop")) return .{ .drop = try borrowed([]const []const u8, a, value.object.get("ids").?) };
-        return .{ .insert = .{ .after = try borrowed(?[]const u8, a, value.object.get("after").?), .ids = try borrowed([]const []const u8, a, value.object.get("ids").?) } };
-    }
-    return switch (@typeInfo(T)) {
-        .optional => |info| if (value == .null) null else try borrowed(info.child, a, value),
-        .bool => value.bool,
-        .int => std.math.cast(T, value.integer) orelse return error.InvalidNumber,
-        .@"enum" => std.meta.stringToEnum(T, value.string) orelse return error.InvalidPayload,
-        .pointer => |info| if (info.child == u8) value.string else blk: {
-            const result = try a.alloc(info.child, value.array.items.len);
-            for (value.array.items, result) |item, *slot| slot.* = try borrowed(info.child, a, item);
-            break :blk result;
-        },
-        .@"struct" => |info| blk: {
-            var result: T = undefined;
-            inline for (info.field_names, info.field_types, info.field_attrs) |name, Field, attrs| {
-                if (value.object.get(name)) |item| @field(result, name) = try borrowed(Field, a, item) else if (attrs.default_value_ptr) |pointer| @field(result, name) = @as(*const Field, @ptrCast(@alignCast(pointer))).* else return error.MissingField;
-            }
-            break :blk result;
-        },
-        else => @compileError("unsupported frame field"),
     };
 }
 

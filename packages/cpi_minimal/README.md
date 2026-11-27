@@ -35,7 +35,7 @@ Batch input does not run local slash commands. See `--help` for options and
 
 ### User configuration
 
-Put `config.conf`, `models.lua`, `mcp.lua`, and user skills under
+Put `config.conf`, `models.json`, `mcp.lua`, and user skills under
 `$HOME/.cpi-minimal`. Use `key = value` in `config.conf`. Repeated `skill` or
 `env_file` keys add paths. See [config keys](src/config/Config.zig). CLI flags
 win. Use `--config PATH` to select a file or `--no-config` to skip it.
@@ -171,13 +171,13 @@ environment keys. Use `/thinking` to pick a supported effort. See
 ### Shared model registry
 
 The [model registry](../model_registry/README.md) owns catalog shape and source
-metadata. The root build installs `zig-out/share/cpi/models.lua`. Minimal loads
+metadata. The root build installs `zig-out/share/cpi/models.json`. Minimal loads
 one file, in this order:
 
 1. `--model-registry PATH`.
 2. `CPI_MODEL_REGISTRY`.
-3. `$HOME/.cpi-minimal/models.lua`.
-4. `../share/cpi/models.lua` next to the installed `bin` folder.
+3. `$HOME/.cpi-minimal/models.json`.
+4. `../share/cpi/models.json` next to the installed `bin` folder.
 
 Only a missing optional user file allows fallback. Bad files fail startup.
 `--list-models` queries configured providers without opening a session. A
@@ -188,7 +188,7 @@ the query:
 
 ```sh
 zig-out/bin/cpi-minimal --no-env --list-models
-zig-out/bin/cpi-minimal --model-registry ./models.lua --list-models --provider openai
+zig-out/bin/cpi-minimal --model-registry ./models.json --list-models --provider openai
 ```
 
 For a named provider, use a supported Responses or Codex offer. `--base-url` can
@@ -199,8 +199,7 @@ its own route and keys; see
 prices are not a bill.
 
 An embedder can pass one provider's model list in `Settings.registry_provider`
-without loading a whole registry. Keep the provider and its models alive for the
-controller's lifetime. Set `registry_context = true` to use the selected model's
+without loading a whole registry. Set `registry_context = true` to use the selected model's
 `context_window` for compaction; otherwise `Settings.context_window` wins. The
 same model's `reasoning_efforts` supplies the thinking profile unless
 `thinking_levels` overrides it.

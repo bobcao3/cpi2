@@ -7,22 +7,22 @@ route, keys, and user interface. Do not guess support from a model name. See
 
 ## Version 2
 
-A sandboxed Lua 5.1+ chunk returns this shape:
+The on-disk catalog is a version 2 JSON document:
 
-```lua
-return {
-  version = 2,
-  providers = {{
-    id = "example", name = "Example",
-    base_url = "https://example.test/v1", api_key_env = "EXAMPLE_API_KEY",
-    models = {{
-      id = "example-model", name = "Example model",
-      transports = {"openai-responses", "openai-chat"},
-      context_window = 128 * 1024, max_output_tokens = 8192,
-      reasoning_efforts = {"none", "low", "high"},
-      pricing = {input = 0.5, output = 0},
-    }},
-  }},
+```json
+{
+  "version": 2,
+  "providers": [{
+    "id": "example", "name": "Example",
+    "base_url": "https://example.test/v1", "api_key_env": "EXAMPLE_API_KEY",
+    "models": [{
+      "id": "example-model", "name": "Example model",
+      "transports": ["openai-responses", "openai-chat"],
+      "context_window": 131072, "max_output_tokens": 8192,
+      "reasoning_efforts": ["none", "low", "high"],
+      "pricing": {"input": 0.5, "output": 0}
+    }]
+  }]
 }
 ```
 
@@ -30,7 +30,7 @@ return {
 | ------------ | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | Root         | `version = 2`, `providers` array                        | —                                                                                                                                |
 | Provider     | `id`, `name`, `base_url`, `api_key_env`, `models` array | `source_url`, `retrieved_at`                                                                                                     |
-| Model        | `id`, `name`                                            | `transports = {}`, `reasoning_efforts = {}`, `context_window`, `max_output_tokens`, `source_url`, `pricing = {}`, `image_resize` |
+| Model        | `id`, `name`                                            | `transports = []`, `reasoning_efforts = []`, `context_window`, `max_output_tokens`, `source_url`, `pricing = {}`, `image_resize` |
 | Pricing      | —                                                       | `input`, `output`, `cache_read`, `cache_write`                                                                                   |
 | Image resize | —                                                       | `max_width`, `max_height`, `max_bytes`, `jpeg_quality`                                                                           |
 
@@ -47,14 +47,10 @@ Efforts come from the source. `none` is sent on the wire; `off` means leave the
 reasoning field out. Prices use USD per million tokens. Missing means unknown;
 zero means free. Tiered rates do not fit these fields.
 
-The [loader](runtime/ConfigBuilder.zig) owns schema checks and warnings. Large
-inputs may warn without failing. Bad shapes and cycles still fail.
-
-### Legacy input
-
-Version 1 may set a provider API, with a model override. The loader copies the
-effective API to each model. `unknown` becomes an empty list. Version 2 reads no
-legacy API fields. All writes use version 2.
+**Migration:** custom Lua catalogs must be converted, not just renamed. With the
+previous installation, run `cpi-model-registry /path/to/models.lua > models.json`
+and point `--model-registry` at the result (or install it as the user `models.json`).
+Other configuration files such as `mcp.lua` are unaffected.
 
 ## First-party ground truth
 
@@ -141,38 +137,13 @@ if (model.supports("openai-responses")) {
 }
 ```
 
-Use `Registry` for the fixed catalog schema. `parseLuaValue` and `loadLuaValue`
-are for open-ended configuration. The [runtime](runtime.zig) implements both
-paths.
+Match on endpoint and model ID, not name alone. See [selection](selection.zig)
+for limit overrides and provider defaults.
 
-You can load the built-in catalog or a file. Match on endpoint and model ID, not
-name alone. An ambiguous match returns null. Explicit limits win. See
-[selection](selection.zig) for defaults and DeepSeek routing.
-
-Insert and merge calls copy input data. After a replacement, look up the
-provider again by ID; the old slice is not a live view. Keep live account
-listings separate from the reference catalog.
-
-- Use `registry.discovery.discover(arena, io, route, reference, warnings)` for
-  one listing through the framework's OpenAI-compatible or Codex HTTP adapter.
-  `discovery.list(..., get)` allows a caller-supplied transport for those wire
-  formats. Bind each route to an already-authorized endpoint and credential.
-- Use `registry.Refresh` for a long-lived interface. Reconcile its immutable
-  route targets, call `advance` on events and at the returned monotonic
-  deadline, and read `offer(index)` in the reconciled target order. The host
-  chooses the refresh policy and wake mechanism and may supply a loader for
-  additional provider protocols. Join the cache before releasing callback
-  contexts or reference providers.
-- In both APIs, a successful response supplies membership, including an empty
-  list. The reference fills missing metadata and supplies the fallback list on
-  failure. `fallback_reason` distinguishes a fallback from a live result.
-
-The framework does not locate user or workspace configs, discover credentials,
-perform login, choose an active account, or write credentials or live results to
-disk. An OpenCode-style harness can resolve its own project/user configuration
-layers and keychain or secret service, bind multiple accounts for one provider,
-and supply its own discovery adapter and UI. Those policies do not require
-Minimal's config files, environment, or picker.
+[Discovery](discovery.zig) lists models for an authorized route; [Refresh](Refresh.zig)
+keeps a listing current. A successful list determines membership, even when empty.
+Reference metadata fills gaps. On failure, `fallback_reason` distinguishes the
+reference list from a live result. The host chooses credentials and refresh policy.
 
 ## cpi-minimal integration
 
@@ -189,19 +160,12 @@ python3 -B packages/model_registry/scripts/model_registry.py show openai gpt-5.6
 anyzig 0.17.1 build --fork "$HOME/Kit.zig" test-model-registry
 ```
 
-Python loading uses the native `cpi-model-registry` evaluator, discovered via
-`CPI_MODEL_REGISTRY_EVALUATOR`, installed repository binary, or PATH. It never
-runs untrusted input with system Lua. Lua evaluation has no filesystem, process,
-network, module-loading, or host-I/O capabilities. The
-[native evaluator](runtime.zig) and [Lua bridge](runtime/bridge.c) define the
-size advisories and execution budget. Native compiler allocations are outside
-the VM heap budget. The [Python wrapper](scripts/model_registry.py) enforces a
-subprocess deadline and reports stdout and stderr size advisories.
+ strict UTF-8 JSON directly and validates the catalog before writing.
 
 The tests verify the complete first-party projection, source transport tables,
 novel IDs, direct DeepSeek defaults, live discovery limits/efforts, injection
 ownership across teardown and growth. The same projection check rejects the
-[SHA-pinned catalog fixture](scripts/fixtures/aggregator-models.lua.gz) from
+[SHA-pinned catalog fixture](scripts/fixtures/aggregator-models.json.gz) from
 historical commit `a381e0c`, which left GPT-5.6 transport-unclassified and used
 aggregator metadata for direct providers. Root `test` and `test-model-registry`
 run the package checks.

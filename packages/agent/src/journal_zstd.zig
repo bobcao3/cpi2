@@ -44,6 +44,27 @@ pub const Encoder = struct {
     }
 };
 
+/// Decoder-private input scratch, never borrowed by parsed transactions.
+pub const Workspace = struct {
+    bytes: []u8 = &.{},
+    allocator: Allocator,
+
+    pub fn deinit(self: *Workspace) void {
+        self.allocator.free(self.bytes);
+    }
+
+    fn get(self: *Workspace, size: usize) Allocator.Error![]u8 {
+        if (size > self.bytes.len) {
+            const capacity = @max(1024 * 1024, std.math.ceilPowerOfTwoAssert(usize, size));
+            const buf = try self.allocator.alloc(u8, capacity);
+            self.allocator.free(self.bytes);
+            self.bytes = buf;
+        }
+        return self.bytes[0..size];
+    }
+};
+const max_retained_compressed = 8 * 1024 * 1024;
+
 pub const Decoder = struct {
     context: *zstd.ZSTD_DCtx,
 
@@ -55,7 +76,7 @@ pub const Decoder = struct {
         _ = zstd.ZSTD_freeDCtx(self.context);
     }
 
-    pub fn read(self: Decoder, a: Allocator, io: std.Io, input: *std.Io.Reader, remaining: u64) !struct { bytes: []u8, length: u64 } {
+    pub fn read(self: Decoder, a: Allocator, io: std.Io, input: *std.Io.Reader, remaining: u64, workspace: ?*Workspace) !struct { bytes: []u8, length: u64 } {
         const header = input.takeArray(header_size) catch |err| switch (err) {
             error.EndOfStream => {
                 const prefix = input.buffered();
@@ -71,8 +92,19 @@ pub const Decoder = struct {
         if (size < 9) return error.InvalidJournal;
         const length = @as(u64, size) + header_size;
         if (length > remaining) return error.IncompleteJournal;
-        const compressed = try a.alloc(u8, size);
-        defer a.free(compressed);
+        if (size <= input.buffer.len) {
+            // The decompressor consumes the borrowed bytes before the next
+            // reader operation. Small members need no compressed scratch copy.
+            const compressed = input.take(size) catch |err| switch (err) {
+                error.EndOfStream => return error.InvalidJournal,
+                else => return err,
+            };
+            return .{ .bytes = try self.decompress(a, io, compressed), .length = length };
+        }
+        const input_allocator = if (workspace) |w| w.allocator else a;
+        const borrowed = workspace != null and size <= max_retained_compressed;
+        const compressed = if (borrowed) try workspace.?.get(size) else try input_allocator.alloc(u8, size);
+        defer if (!borrowed) input_allocator.free(compressed);
         input.readSliceAll(compressed) catch |err| switch (err) {
             error.EndOfStream => return error.InvalidJournal,
             else => return err,

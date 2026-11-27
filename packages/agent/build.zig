@@ -12,7 +12,10 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/session_protocol.zig"),
         .target = target,
         .optimize = optimize,
-        .imports = &.{.{ .name = "json_tree", .module = json_tree.module("json_tree") }},
+        .imports = &.{
+            .{ .name = "json_tree", .module = json_tree.module("json_tree") },
+            .{ .name = "kit", .module = kit.module("kit") },
+        },
     });
     const memory_budget = b.addModule("memory_budget", .{
         .root_source_file = b.path("src/MemoryBudget.zig"),

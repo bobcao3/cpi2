@@ -1,5 +1,3 @@
-//! Account-scoped refresh cache. The caller owns scheduling and publication;
-//! workers own request memory and only signal completion. The catalog is read-only.
 const std = @import("std");
 const registry = @import("root.zig");
 const discovery = registry.discovery;
@@ -122,6 +120,7 @@ const Job = struct {
     }
 };
 
+/// Joins workers; callback contexts must remain valid until this returns.
 pub fn deinit(self: *Self) void {
     for (self.entries) |entry| entry.deinit(self.a, self.io);
     self.a.free(self.entries);
@@ -153,7 +152,6 @@ pub fn reconcile(self: *Self, targets: []const discovery.Target) !void {
 
 pub const Update = struct { changed: bool = false, deadline: ?Io.Timestamp = null };
 
-/// Harvest notification-driven results, then fill free slots from due routes.
 /// A healthy empty list gets the same lifetime as any other successful result.
 pub fn advance(self: *Self, warnings: registry.SizeSink) Update {
     const now = Io.Timestamp.now(self.io, .awake);

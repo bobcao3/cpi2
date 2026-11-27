@@ -71,7 +71,16 @@ extern fn cpi_luavm_metadata(vm: *Engine) Span;
 extern fn cpi_luavm_retain_tool(vm: *Engine, root: *c_int) c_int;
 extern fn cpi_luavm_release_tool(heap: *Heap, root: c_int) void;
 
-const bootstrap = "local originalMatch = string.match; local null = table.freeze({}); local shapes = setmetatable({}, {__mode='k'}); return function(...)\n" ++ @embedFile("vm/json.luau") ++ @embedFile("vm/schema.luau") ++ @embedFile("vm/stdlib.luau") ++ @embedFile("vm/application.luau") ++ @embedFile("vm/bootstrap.luau") ++ "\nend";
+// Keep the native string utilities for code-mode globals before seal replaces
+// the shared string methods used by ordinary invocations and tool modules.
+const bootstrap =
+    \\local scriptString = table.freeze(table.clone(string))
+    \\local originalMatch = scriptString.match
+    \\local null = table.freeze({})
+    \\local shapes = setmetatable({}, {__mode='k'})
+    \\return function(...)
+    \\
+++ @embedFile("vm/json.luau") ++ @embedFile("vm/schema.luau") ++ @embedFile("vm/stdlib.luau") ++ @embedFile("vm/application.luau") ++ @embedFile("vm/bootstrap.luau") ++ "\nend";
 comptime {
     if (@sizeOf(c.lua_Number) != @sizeOf(f64)) @compileError("unsupported Luau number ABI");
 }

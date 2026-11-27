@@ -70,11 +70,11 @@ pub fn appendCall(allocator: Allocator, calls: *std.ArrayList(Call), item: Value
     const name = stringField(item, "name") orelse return error.InvalidFunctionCall;
     const arguments = stringField(item, "arguments") orelse return error.InvalidFunctionCall;
     if (call_id.len == 0 or name.len == 0) return error.InvalidFunctionCall;
-    const args = json_text.parseFromSlice(Value, allocator, arguments, .{ .allocate = .alloc_if_needed }) catch |err| {
+    const trimmed = std.mem.trimStart(u8, arguments, " \t\r\n");
+    if (trimmed.len == 0 or trimmed[0] != '{') return error.InvalidFunctionArguments;
+    json_text.validate(allocator, arguments) catch |err| {
         return if (err == error.OutOfMemory) error.OutOfMemory else error.InvalidFunctionArguments;
     };
-    defer args.deinit();
-    if (args.value != .object) return error.InvalidFunctionArguments;
     const owned_id = try allocator.dupe(u8, call_id);
     errdefer allocator.free(owned_id);
     const owned_name = try allocator.dupe(u8, name);

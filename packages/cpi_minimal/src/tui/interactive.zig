@@ -305,6 +305,9 @@ const App = struct {
     session_selector: ?SessionSelector = null,
     missing_workspace: ?MissingWorkspace = null,
     transcript: std.ArrayList(Event) = .empty,
+    fullscreen_history: bool = false,
+    printed_chat: bool = false,
+    printed_header: bool = false,
     tool_images: ToolImages = .{},
     syntax: Syntax.Engine,
     presentation: UiPresentation,
@@ -386,6 +389,8 @@ const App = struct {
     quit: bool = false,
     edit_external: bool = false,
     interrupt: ?Io.Timestamp = null,
+
+    const recent_history_size = 48;
 
     fn resetViewport(self: *App) void {
         self.clearPointer();
@@ -503,7 +508,8 @@ const App = struct {
         std.debug.assert(self.job == null);
         var next = std.heap.ArenaAllocator.init(self.a);
         errdefer next.deinit();
-        const page = try self.controller.historyPage(next.allocator(), null, std.math.maxInt(usize));
+        const records: usize = if (self.fullscreen_history) std.math.maxInt(usize) else recent_history_size;
+        const page = try self.controller.historyPage(next.allocator(), null, records);
         const title = try self.controller.sessionName(self.a);
         errdefer if (title) |label| self.a.free(label);
         self.clearCompletion();
@@ -531,6 +537,8 @@ const App = struct {
         self.session_name = title;
         self.view.deinit();
         self.view = next;
+        self.printed_chat = false;
+        self.printed_header = false;
         self.tool_images.clear(self.a);
         self.preview_index = null;
         self.preview.deinit(self.a);
@@ -540,7 +548,10 @@ const App = struct {
         self.notice = "";
     }
     fn ownEvent(self: *App, event: Event) !Event {
-        const a = self.view.allocator();
+        return copyEvent(self.view.allocator(), event);
+    }
+
+    fn copyEvent(a: std.mem.Allocator, event: Event) !Event {
         var owned = event;
         owned.text = try a.dupe(u8, event.text);
         owned.name = try a.dupe(u8, event.name);
@@ -2689,63 +2700,35 @@ const App = struct {
         return .{ .shell = .{ .output = if (progress) |process| process.output else "", .elapsed_ms = elapsed } };
     }
 
-    fn draw(self: *App, screen: *tui.Tui, exiting: bool) !void {
-        try self.tool_images.settle(self.a, self.io);
+    const CardDisplay = struct {
+        columns: u16,
+        output_padding: u16,
+        shell: ShellInput.Display,
+        images: ?ToolImages.Protocol,
+    };
+
+    fn appendCards(self: *App, screen: *const tui.Tui, display: CardDisplay, document: *std.ArrayList(tui.Node), events: []const Event, follows_chat: bool, interactive: bool) !bool {
         const a = screen.arena;
-        const columns = screen.size.col;
-        const output_padding = self.preferences.outputPadding();
-        const expand_key = self.presentation.shortcuts.expand_tools.label;
+        const columns = display.columns;
+        const output_padding = display.output_padding;
+        const shell_display = display.shell;
+        const image_protocol = display.images;
         const palette = &self.theme.palette;
-        const pickers = &self.presentation.pickers;
-        const shell_display: ShellInput.Display = .{
-            .columns = columns,
-            .padding = output_padding,
-            .expanded = self.expanded,
-            .palette = palette,
-            .expand_key = expand_key,
-            .collapsed_rows = self.presentation.shell.collapsed_rows,
-        };
-        const hardware = !exiting and self.thinking_picker == null and (self.preferences.show_hardware_cursor orelse false);
-        screen.show_hardware_cursor = hardware;
-        const image_protocol: ?ToolImages.Protocol = switch (screen.options.media) {
-            .pixels => .kitty,
-            .iterm2 => .iterm2,
-            .cells, .none => null,
-        };
-        self.supports_images = image_protocol != null;
-        const inline_images = self.supports_images and (!exiting or image_protocol == .iterm2) and (self.preferences.show_images orelse true);
-        var copied: tui.Selection.Copy = .{ .allocator = self.a };
-        defer if (copied.text) |text| self.a.free(text);
-        defer self.tool_images.endFrame(self.a);
-        var document: std.ArrayList(tui.Node) = .empty;
-        var children: std.ArrayList(tui.Node) = .empty;
-        if (self.theme.initialized) {
-            const rows = switch (self.quiet_startup) {
-                .hidden => &.{},
-                .header => if (self.expanded) self.presentation.startup.expanded else self.presentation.startup.header,
-                .full => if (self.expanded) self.presentation.startup.expanded else self.presentation.startup.compact,
-            };
-            try StartupView.appendHeader(a, &document, rows, self.theme.truecolor, self.startup_logo, palette);
-            try StartupView.appendSkills(a, &document, &self.controller.skills, self.home, palette, self.quiet_startup == .full, self.expanded);
-        }
-        const events = if (exiting)
-            if (self.controller.historyPage(a, null, std.math.maxInt(usize))) |page| page.events else |_| self.transcript.items
-        else
-            self.transcript.items;
-        var has_chat = false;
+        const expand_key = self.presentation.shortcuts.expand_tools.label;
+        var has_chat = follows_chat;
         // Opening and removing streams preserves transcript slot order.
-        var streams: []Arguments = if (exiting) &.{} else self.arguments.items;
+        var streams: []Arguments = if (interactive) self.arguments.items else &.{};
         for (events, 0..) |event, slot| {
             const active = if (streams.len != 0 and streams[0].slot == slot) &streams[0] else null;
             if (active != null) streams = streams[1..];
             const card = switch (event.kind) {
                 .user_shell => try self.shellCard(a, event, shell_display),
-                .assistant => try self.replyCard(a, event.reply, slot, columns, output_padding, exiting, screen.mode == .fullscreen) orelse continue,
+                .assistant => try self.replyCard(a, event.reply, slot, columns, output_padding, !interactive, screen.mode == .fullscreen) orelse continue,
                 .compacted, .branch_summary => blk: {
                     const kind: md.Summary = if (event.kind == .compacted) .{ .compacted = event.compaction_tokens_before } else .branch;
                     const expanded = self.expanded != self.tool_expansions.contains(event.entry_id);
                     const summary = try md.summary(a, &self.syntax, palette, kind, event.text, columns, output_padding, expanded, expand_key);
-                    break :blk if (exiting) summary else try md.mouseRegion(a, slot + 1, summary);
+                    break :blk if (!interactive) summary else try md.mouseRegion(a, slot + 1, summary);
                 },
                 .tool_start, .tool_end, .tool_arguments_start, .tool_arguments_delta, .tool_arguments_end => tool_card: {
                     const tool = std.meta.stringToEnum(UiPresentation.Tool, event.name) orelse .other;
@@ -2755,13 +2738,13 @@ const App = struct {
                         .columns = columns,
                         .output_padding = output_padding,
                         .expanded = self.expanded != local,
-                        .mouse_key = if (exiting) null else slot + 1,
+                        .mouse_key = if (!interactive) null else slot + 1,
                         .theme = palette,
                         .location = .{ .cwd = self.controller.settings.workspace, .home = self.home, .hyperlinks = self.hyperlinks },
                         .syntax = &self.syntax,
                         .presentation = &self.presentation,
-                        .images = if (inline_images and event.images.len != 0) .{
-                            .previews = try self.tool_images.get(self.a, self.controller, self.mailbox.wake.notification(), event, image_protocol.?),
+                        .images = if (image_protocol != null and event.images.len != 0) .{
+                            .previews = try self.tool_images.get(self.a, self.controller, self.mailbox.wake.notification(), event, image_protocol.?, screen.mode != .fullscreen and !interactive),
                             .protocol = image_protocol.?,
                             .cell_width = screen.options.cell_width,
                             .cell_height = screen.options.cell_height,
@@ -2801,6 +2784,95 @@ const App = struct {
             } });
             has_chat = true;
         }
+        return has_chat;
+    }
+
+    fn stablePrefix(self: *const App) usize {
+        var end = self.preview_index orelse self.transcript.items.len;
+        if (self.arguments.items.len != 0) end = @min(end, self.arguments.items[0].slot);
+        for (self.transcript.items[0..end], 0..) |event, i| switch (event.kind) {
+            .compacting, .tool_start, .tool_arguments_start, .tool_arguments_delta, .tool_arguments_end => return i,
+            .user_shell => if (event.call_id.len != 0) return i,
+            else => {},
+        };
+        return end;
+    }
+
+    fn discardPrefix(self: *App, count: usize) void {
+        if (count == 0) return;
+        self.transcript.replaceRangeAssumeCapacity(0, count, &.{});
+        if (self.preview_index) |*slot| slot.* -= count;
+        for (self.arguments.items) |*stream| stream.slot -= count;
+        // Regular scrollback doesn't retain interactive hit targets for rows
+        // printed to the terminal.
+        self.thinking_overrides.clearRetainingCapacity();
+        self.clearPointer();
+        if (self.transcript.items.len == 0) _ = self.view.reset(.free_all);
+    }
+
+    fn printCompleted(self: *App, screen: *tui.Tui, display: CardDisplay, exiting: bool) !void {
+        const count = if (exiting) self.transcript.items.len else self.stablePrefix();
+        var nodes: std.ArrayList(tui.Node) = .empty;
+        const header = self.theme.initialized and !self.printed_header;
+        if (header) try self.appendStartup(screen.arena, &nodes);
+        const printed = try self.appendCards(screen, display, &nodes, self.transcript.items[0..count], self.printed_chat, false);
+        if (nodes.items.len != 0) try screen.append(.{ .stack = .{ .children = nodes.items } });
+        self.printed_header = self.printed_header or header;
+        self.printed_chat = printed;
+        self.discardPrefix(count);
+    }
+
+    fn appendStartup(self: *App, a: std.mem.Allocator, nodes: *std.ArrayList(tui.Node)) !void {
+        const rows = switch (self.quiet_startup) {
+            .hidden => &.{},
+            .header => if (self.expanded) self.presentation.startup.expanded else self.presentation.startup.header,
+            .full => if (self.expanded) self.presentation.startup.expanded else self.presentation.startup.compact,
+        };
+        const palette = &self.theme.palette;
+        try StartupView.appendHeader(a, nodes, rows, self.theme.truecolor, self.startup_logo, palette);
+        try StartupView.appendSkills(a, nodes, &self.controller.skills, self.home, palette, self.quiet_startup == .full, self.expanded);
+    }
+
+    fn draw(self: *App, screen: *tui.Tui, exiting: bool) !void {
+        try self.tool_images.settle(self.a, self.io);
+        const a = screen.arena;
+        const columns = screen.size.col;
+        const output_padding = self.preferences.outputPadding();
+        const expand_key = self.presentation.shortcuts.expand_tools.label;
+        const palette = &self.theme.palette;
+        const pickers = &self.presentation.pickers;
+        const shell_display: ShellInput.Display = .{
+            .columns = columns,
+            .padding = output_padding,
+            .expanded = self.expanded,
+            .palette = palette,
+            .expand_key = expand_key,
+            .collapsed_rows = self.presentation.shell.collapsed_rows,
+        };
+        const hardware = !exiting and screen.mode == .fullscreen and self.thinking_picker == null and (self.preferences.show_hardware_cursor orelse false);
+        screen.show_hardware_cursor = hardware;
+        const image_protocol: ?ToolImages.Protocol = switch (screen.options.media) {
+            .pixels => .kitty,
+            .iterm2 => .iterm2,
+            .cells, .none => null,
+        };
+        self.supports_images = image_protocol != null;
+        const inline_images = self.supports_images and (!exiting or image_protocol == .iterm2) and (self.preferences.show_images orelse true);
+        var copied: tui.Selection.Copy = .{ .allocator = self.a };
+        defer if (copied.text) |text| self.a.free(text);
+        defer self.tool_images.endFrame(self.a);
+        const display: CardDisplay = .{
+            .columns = columns,
+            .output_padding = output_padding,
+            .shell = shell_display,
+            .images = if (inline_images) image_protocol else null,
+        };
+        const fullscreen = screen.mode == .fullscreen;
+        if (!fullscreen) try self.printCompleted(screen, display, exiting);
+        var document: std.ArrayList(tui.Node) = .empty;
+        var children: std.ArrayList(tui.Node) = .empty;
+        if (fullscreen and self.theme.initialized) try self.appendStartup(a, &document);
+        _ = try self.appendCards(screen, display, &document, self.transcript.items, !fullscreen and self.printed_chat, true);
         for (self.completed_shells.items) |job| {
             if (job.deferred) try children.append(a, try self.shellJobCard(a, job, shell_display, false));
         }
@@ -2895,7 +2967,7 @@ const App = struct {
             }
         }
         try self.appendFooter(a, &children, columns);
-        if (screen.mode == .fullscreen) {
+        if (fullscreen) {
             const transcript = try a.create(tui.Node);
             transcript.* = .{ .stack = .{ .children = document.items } };
             const selection_render: ?tui.Selection.Render = if (self.selection.range()) |range| .{
@@ -3876,7 +3948,7 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
         .none;
     var screen_options: tui.Tui.Options = .{
         .pool = null,
-        .mode = Settings.TuiMode.screenMode(preferences.tui_mode orelse .fullscreen),
+        .mode = Settings.TuiMode.screenMode(preferences.tui_mode orelse .regular),
         .output = .stdout(),
         .input_file = .stdin(),
         .input = false,
@@ -3890,6 +3962,7 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
     var terminal_screen = try TerminalScreen.start(a, io, screen_options);
     defer terminal_screen.stop();
     const screen = &terminal_screen.view;
+    app.fullscreen_history = screen.mode == .fullscreen;
     try app.theme.loadCatalog(a, io, app.theme_resources, .replace);
     _ = app.theme.select(preferences.theme orelse Theme.system_name);
     _ = try app.theme.apply(a, screen.interactive and screen.input != null);
@@ -3976,6 +4049,7 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
             defer kit.tracing.endEvent(scope);
             const before = if (timings != null) Stamp.now() else null;
             try app.draw(screen, false);
+            if (first_draw) if (timings) |stats| stats.firstPaint(io);
             app.resolveScrolledWord(screen);
             if (app.clipboard_text != null and app.clipboard_job == null) wake.notify();
             if (timings) |stats| {
@@ -4051,6 +4125,13 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
             .key => |key| {
                 if (timings != null and pending_key == null) pending_key = Stamp.now();
                 app.key(key, screen.mode) catch |err| app.reportError(err);
+                // A nonblocking batch keeps input order and gives repaint and
+                // background work a turn even during sustained typing.
+                for (0..31) |_| {
+                    if (app.quit or app.edit_external or app.pending_mode != null) break;
+                    const next = input.bufferedTextKey() orelse break;
+                    app.key(next, screen.mode) catch |err| app.reportError(err);
+                }
                 if (app.edit_external) {
                     app.edit_external = false;
                     var scratch = std.heap.ArenaAllocator.init(a);
@@ -4105,15 +4186,29 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
                 app.notice = "TUI mode requires a terminal.";
                 continue;
             }
-            const previous = screen.mode;
             const mode = updated.tui_mode.?;
-            try screen.switchMode(mode.screenMode());
+            if (mode == .fullscreen and (app.job != null or app.user_shell != null)) {
+                app.notice = "Switch to fullscreen after the current turn or shell command finishes.";
+                continue;
+            }
             if (try app.applyPreference(updated, .tui_mode)) {
-                screen_options.mode = screen.mode;
-                try screen.requestImageCellSize();
-                app.resetViewport();
+                terminal_screen.stop();
+                screen_options.mode = mode.screenMode();
+                terminal_screen = try TerminalScreen.start(a, io, screen_options);
+                app.fullscreen_history = screen.mode == .fullscreen;
+                if (app.fullscreen_history) {
+                    // Regular mode already handed completed rows to the terminal.
+                    // Reload the selected branch; this does not touch the editor.
+                    try app.history();
+                } else {
+                    const start = app.transcript.items.len -| App.recent_history_size;
+                    app.discardPrefix(@min(start, app.stablePrefix()));
+                    app.resetViewport();
+                }
+                app.terminal_title_dirty = true;
+                try requestTheme(&app, screen);
                 try app.showStatus(try std.fmt.allocPrint(app.arena, "TUI mode: {s}", .{@tagName(mode)}));
-            } else try screen.switchMode(previous);
+            }
         }
     }
     app.stop();
@@ -4121,9 +4216,12 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
     app.flushUserShells() catch |err| app.reportError(err);
     try app.drain();
     if (screen.mode == .fullscreen and app.preferences.fullscreen_exit_output != .@"resume-hint") {
+        // Leave only recent output on the main screen, not the entire transcript.
         try screen.switchMode(.main_screen_rerender);
         app.resetViewport();
+        const start = app.transcript.items.len -| App.recent_history_size;
+        app.discardPrefix(start);
     }
-    if (screen.mode == .main_screen_rerender) try app.draw(screen, true);
+    if (screen.mode != .fullscreen) try app.draw(screen, true);
     try screen.finish();
 }

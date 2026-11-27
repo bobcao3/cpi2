@@ -63,6 +63,16 @@ pub fn next(self: *Input, io: Io, timeout: ?Io.Duration) !?keys.Event {
     }
 }
 
+/// Drain a run of plain text already read from the PTY without waiting or
+/// consuming a control sequence, release report, or bracketed paste.
+pub fn bufferedTextKey(self: *Input) ?keys.Key {
+    if (self.paste != .none or self.head == self.buffer.items.len) return null;
+    const byte = self.buffer.items[self.head];
+    if (byte < ' ' or byte >= 0x7f) return null;
+    const event = self.decodeBuffered(false) orelse return null;
+    return event.key;
+}
+
 fn compact(self: *Input) void {
     if (self.head == self.buffer.items.len) {
         if (self.paste == .none and self.buffer.capacity > 65536) self.buffer.clearAndFree(self.allocator) else self.buffer.clearRetainingCapacity();

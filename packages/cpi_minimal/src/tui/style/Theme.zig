@@ -406,17 +406,20 @@ pub const Session = struct {
         var scratch: std.heap.ArenaAllocator = .init(a);
         defer scratch.deinit();
         const temp = scratch.allocator();
-        const doc = try j.parse(temp, if (std.mem.startsWith(u8, bytes, "\xef\xbb\xbf")) bytes[3..] else bytes);
-        const name = j.text(j.get(doc, "name"));
+        const tree = @import("json_tree");
+        const doc = try tree.text.selectValidated(enum { name, appearance, colors, vars }, temp, if (std.mem.startsWith(u8, bytes, "\xef\xbb\xbf")) bytes[3..] else bytes);
+        const name = (try (doc.get(.name) orelse return error.InvalidTheme).string(temp)) orelse return error.InvalidTheme;
         if (name.len == 0 or !std.unicode.utf8ValidateSlice(name) or std.mem.indexOfScalar(u8, name, '/') != null or
             !std.mem.eql(u8, name, std.mem.trim(u8, name, " \t\r\n"))) return error.InvalidTheme;
         for (name) |byte| if (std.ascii.isControl(byte)) return error.InvalidTheme;
-        const declared = j.get(doc, "appearance");
-        const appearance = if (declared == .null) null else std.meta.stringToEnum(terminal.Scheme, j.text(declared)) orelse return error.InvalidTheme;
-        const colors = j.get(doc, "colors");
-        if (colors != .object) return error.InvalidTheme;
-        const input = try j.value(temp, .{
-            .definition = .{ .colors = colors, .vars = j.get(doc, "vars"), .appearance = declared },
+        const declared = if (doc.get(.appearance)) |raw| if (raw.kind == .null) null else (try raw.string(temp)) orelse return error.InvalidTheme else null;
+        const appearance = if (declared) |name_| std.meta.stringToEnum(terminal.Scheme, name_) orelse return error.InvalidTheme else null;
+        const raw_colors = doc.get(.colors) orelse return error.InvalidTheme;
+        if (raw_colors.kind != .object_begin) return error.InvalidTheme;
+        const colors = try raw_colors.parse(j.Value, temp, .{});
+        const vars = if (doc.get(.vars)) |raw| try raw.parse(j.Value, temp, .{}) else .null;
+        const input = try tree.fromAny(temp, .{
+            .definition = .{ .colors = colors, .vars = vars, .appearance = declared },
             .tokens = role_names,
             .appearance = self.env,
             .truecolor = self.truecolor,

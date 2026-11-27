@@ -1,8 +1,3 @@
-//! Generic Lua-to-value evaluation for open-ended configuration sources.
-//!
-//! The fixed registry schema does not use this module: `runtime.zig` builds
-//! typed model-catalog structures directly. This path exists for callers such as
-//! harness configuration files whose accepted shape is intentionally dynamic.
 const std = @import("std");
 const c = @import("registry_bridge");
 const typed = @import("../runtime.zig");
@@ -16,8 +11,7 @@ pub const GenericRuntime = struct {
     pub fn init(a: std.mem.Allocator) GenericRuntime {
         return .{ .allocator = a, .raw = .{
             .alloc = typed.allocate,
-            .budget = typed.Runtime.safepoint_limit,
-            .generic = 1,
+            .budget = typed.safepoint_limit,
         } };
     }
 
@@ -29,14 +23,13 @@ pub const GenericRuntime = struct {
         const Builder = @import("ValueBuilder.zig");
         var builder: Builder = .{ .a = arena.allocator() };
         self.raw.allocator = &self.allocator;
-        self.raw.generic = 1;
         self.raw.sink = Builder.emit;
         self.raw.sink_context = &builder;
         defer self.raw.sink_context = null;
         const status = c.cpi_registry_eval(&self.raw, source.ptr, source.len);
         self.depth = builder.depth;
         if (builder.failure) |err| return err;
-        try typed.Runtime.check(status);
+        try typed.check(status);
         std.debug.assert(builder.frames.items.len == 0);
         self.output.?.value = builder.result;
         return builder.result;

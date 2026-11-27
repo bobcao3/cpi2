@@ -41,10 +41,11 @@ menu inserts a value. A subsequent Enter submits the command.
 | /skill:NAME [args]                      | Skill input follows prompt readiness/queue rules; expansion failure preserves input.                                                                                                                                                                                                                                                                                                                    |
 
 TUI mode switches between fullscreen and the terminal's regular scrollback while
-the settings picker stays open. `--tui-mode regular` and `--tui-mode fullscreen`
-choose a mode for the current launch. Show hardware cursor replaces the
-composer's drawn caret. Clear on shrink applies to regular mode. Terminal
-progress reports active turns to terminals that support OSC 9;4.
+the settings picker stays open. Enter fullscreen after any active turn or shell
+command finishes. `--tui-mode regular` and `--tui-mode fullscreen` choose a mode
+for the current launch. Regular scrollback is the default.
+Fullscreen can use the hardware cursor instead of the drawn composer caret.
+Terminal progress reports active turns to terminals that support OSC 9;4.
 
 Theme previews each highlighted palette. Select a theme to save it, or choose
 automatic and apply separate light and dark themes. Escape discards the preview.

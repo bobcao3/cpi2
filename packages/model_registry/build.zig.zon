@@ -3,6 +3,9 @@
     .version = "0.0.1",
     .fingerprint = 0x7724ce9f3de5a75,
     .minimum_zig_version = "0.17.1",
-    .dependencies = .{ .agent = .{ .path = "../agent" }, .luau = .{ .path = "../../vendor/luau" }, .services = .{ .path = "../services" } },
+    .dependencies = .{ .kit = .{
+        .url = "git+https://forge.bc3.moe/bob/Kit.zig#24f6742702cf7a5906d8c5f8a4dd4aaf28aac341",
+        .hash = "kit-0.0.0-1RjPzrdxTAB84D1BAsFQ-3htf5ZALOlm7O1Ls1kPj5xa",
+    }, .json_tree = .{ .path = "../json_tree" }, .agent = .{ .path = "../agent" }, .luau = .{ .path = "../../vendor/luau" }, .services = .{ .path = "../services" } },
     .paths = .{""},
 }

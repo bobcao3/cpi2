@@ -1,5 +1,6 @@
 //! Structural JSON operations and the tokenizer for wire and persistence boundaries.
 const std = @import("std");
+pub const fixed = @import("fixed.zig");
 pub const text = @import("text.zig");
 test {
     _ = @import("tests.zig");
@@ -189,7 +190,77 @@ pub fn write(a: Allocator, writer: *std.Io.Writer, value: Value) !void {
     }
 }
 
-/// Projection for an immediate encode. Strings and existing trees are borrowed.
+/// Write the same structural representation as `write(fromAny(input))`,
+/// without projecting fixed records or lists to intermediate JSON containers.
+pub fn writeAny(a: Allocator, writer: *std.Io.Writer, input: anytype) anyerror!void {
+    const T = @TypeOf(input);
+    if (T == Value) return write(a, writer, input);
+    switch (@typeInfo(T)) {
+        .null => try writer.writeAll("null"),
+        .bool => try std.json.Stringify.value(input, .{}, writer),
+        .int, .comptime_int => try writer.print("{d}", .{input}),
+        .float, .comptime_float => {
+            const number: f64 = @floatCast(input);
+            if (!std.math.isFinite(number)) return error.InvalidJsonValue;
+            try std.json.Stringify.value(number, .{}, writer);
+        },
+        .enum_literal, .@"enum" => try writeString(writer, @tagName(input)),
+        .error_set => try writeString(writer, @errorName(input)),
+        .optional => if (input) |item| try writeAny(a, writer, item) else try writer.writeAll("null"),
+        .array => try writeSlice(a, writer, @as([]const std.meta.Elem(T), &input)),
+        .vector => |info| {
+            const items: [info.len]info.child = input;
+            try writeAny(a, writer, items);
+        },
+        .pointer => |info| switch (info.size) {
+            .one => if (@typeInfo(info.child) == .array) try writeSlice(a, writer, @as([]const std.meta.Elem(info.child), input)) else try writeAny(a, writer, input.*),
+            .slice => try writeSlice(a, writer, input),
+            .many => try writeSlice(a, writer, std.mem.span(input)),
+            else => @compileError("unsupported JSON pointer " ++ @typeName(T)),
+        },
+        .@"struct" => |info| {
+            if (@hasDecl(T, "jsonStringify")) @compileError("provide a structural projection instead of jsonStringify for " ++ @typeName(T));
+            try writer.writeByte(if (info.is_tuple) '[' else '{');
+            var first = true;
+            inline for (info.field_names, info.field_types) |name, Field| {
+                if (Field == void) continue;
+                if (!first) try writer.writeByte(',');
+                first = false;
+                if (!info.is_tuple) {
+                    try writeString(writer, name);
+                    try writer.writeByte(':');
+                }
+                try writeAny(a, writer, @field(input, name));
+            }
+            try writer.writeByte(if (info.is_tuple) ']' else '}');
+        },
+        .@"union" => switch (input) {
+            inline else => |item, tag| {
+                try writer.writeByte('{');
+                try writeString(writer, @tagName(tag));
+                try writer.writeByte(':');
+                if (@TypeOf(item) == void) try writer.writeAll("{}") else try writeAny(a, writer, item);
+                try writer.writeByte('}');
+            },
+        },
+        else => @compileError("unsupported JSON type " ++ @typeName(T)),
+    }
+}
+
+fn writeSlice(a: Allocator, writer: *std.Io.Writer, items: anytype) !void {
+    if (std.meta.Elem(@TypeOf(items)) == u8) {
+        if (!std.unicode.utf8ValidateSlice(items)) return error.InvalidJsonValue;
+        return writeString(writer, items);
+    }
+    try writer.writeByte('[');
+    for (items, 0..) |item, i| {
+        if (i != 0) try writer.writeByte(',');
+        try writeAny(a, writer, item);
+    }
+    try writer.writeByte(']');
+}
+
+/// Projection for immediate use. Strings and existing trees are borrowed.
 pub fn fromAny(a: Allocator, input: anytype) anyerror!Value {
     return project(a, input, false);
 }

@@ -12,75 +12,56 @@ const Decode = fn (Allocator, Frame.Message) anyerror!?Entry;
 const Render = fn (Allocator, Frame.Message, ?Entry) anyerror![]const Value;
 const Item = struct { decoded: ?Entry, rendered: ?[]const Value = null };
 const Prefix = struct { identity: usize, sha256: Sha256 };
-const capacity = 12 * 1024 * 1024;
-
-gpa: Allocator,
-backing: ?std.heap.FixedBufferAllocator = null,
+arena: std.heap.ArenaAllocator,
 items: std.StringHashMapUnmanaged(Item) = .empty,
+// Only rendered, immutable objects may reuse a canonical digest prefix.
+identities: std.AutoHashMapUnmanaged(usize, void) = .empty,
 prefix: std.ArrayList(Prefix) = .empty,
-full: bool = false,
+
+pub fn init(gpa: Allocator) Cache {
+    return .{ .arena = .init(gpa) };
+}
 
 pub fn deinit(self: *Cache) void {
-    if (self.backing) |b| self.gpa.free(b.buffer);
+    const gpa = self.arena.child_allocator;
+    self.items.deinit(gpa);
+    self.identities.deinit(gpa);
+    self.prefix.deinit(gpa);
+    self.arena.deinit();
 }
 
-fn allocator(self: *Cache) error{OutOfMemory}!Allocator {
-    if (self.full) return error.OutOfMemory;
-    if (self.backing == null) self.backing = .init(try self.gpa.alloc(u8, capacity));
-    return self.backing.?.allocator();
-}
-
-fn add(self: *Cache, message: Frame.Message, comptime decode: Decode) !?Entry {
-    const a = try self.allocator();
+pub fn decoded(self: *Cache, _: Allocator, message: Frame.Message, comptime decode: Decode) !?Entry {
+    if (self.items.get(message.id)) |item| return item.decoded;
+    const a = self.arena.allocator();
     var parsed = try decode(a, message);
     if (parsed) |*entry| entry.stream = try a.dupe(u8, entry.stream);
-    try self.items.putNoClobber(a, try a.dupe(u8, message.id), .{ .decoded = parsed });
+    try self.items.putNoClobber(self.arena.child_allocator, try a.dupe(u8, message.id), .{ .decoded = parsed });
     return parsed;
-}
-
-pub fn decoded(self: *Cache, a: Allocator, message: Frame.Message, comptime decode: Decode) !?Entry {
-    if (self.items.get(message.id)) |item| return item.decoded;
-    if (!self.full) return self.add(message, decode) catch |err| switch (err) {
-        error.OutOfMemory => {
-            self.full = true;
-            return decode(a, message);
-        },
-        else => return err,
-    };
-    return decode(a, message);
 }
 
 pub fn rendered(self: *Cache, a: Allocator, message: Frame.Message, entry: ?Entry, comptime render: Render) ![]const Value {
     const cached = self.items.getPtr(message.id) orelse return render(a, message, entry);
     if (cached.rendered) |items| return items;
-    if (!self.full) {
-        // The renderer can borrow the cached entry, and owns any projections
-        // it produces from the transient wire message.
-        const stored = render(self.backing.?.allocator(), message, cached.decoded) catch |err| switch (err) {
-            error.OutOfMemory => {
-                self.full = true;
-                return render(a, message, entry);
-            },
-            else => return err,
-        };
-        cached.rendered = stored;
-        return stored;
-    }
-    return render(a, message, entry);
+    const stored = try render(self.arena.allocator(), message, cached.decoded);
+    for (stored) |item| if (objectIdentity(item)) |id| {
+        try self.identities.put(self.arena.child_allocator, id, {});
+    };
+    cached.rendered = stored;
+    return stored;
 }
 
-/// The backing of a nonempty object inside this cache is immutable and
-/// never recycled during replay. Scratch values cannot share its identity.
-fn identity(self: *const Cache, item: Value) ?usize {
-    const backing = self.backing orelse return null;
+fn objectIdentity(item: Value) ?usize {
     if (item != .object or item.object.count() == 0) return null;
-    const ptr = @intFromPtr(item.object.keys().ptr);
-    const start = @intFromPtr(backing.buffer.ptr);
-    return if (ptr >= start and ptr - start < backing.end_index) ptr else null;
+    return @intFromPtr(item.object.keys().ptr);
+}
+
+fn identity(self: *const Cache, item: Value) ?usize {
+    const id = objectIdentity(item) orelse return null;
+    return if (self.identities.contains(id)) id else null;
 }
 
 pub fn hashMessages(self: *Cache, a: Allocator, input: Value) ![64]u8 {
-    if (input != .array or self.backing == null) return Canonical.hash(a, input);
+    if (input != .array or self.identities.count() == 0) return Canonical.hash(a, input);
     const items = input.array.items;
     var common: usize = 0;
     const limit = @min(items.len, self.prefix.items.len);
@@ -97,17 +78,14 @@ pub fn hashMessages(self: *Cache, a: Allocator, input: Value) ![64]u8 {
         output.hasher = self.prefix.items[common - 1].sha256;
     }
     self.prefix.shrinkRetainingCapacity(common);
-    var keep_prefix = !self.full;
+    var keep_prefix = true;
     for (items[common..], common..) |item, index| {
         if (index != 0) try output.writer.writeByte(',');
         try Canonical.write(a, &output.writer, item);
         if (keep_prefix) {
             if (self.identity(item)) |id| {
                 try output.writer.flush();
-                self.prefix.append(self.backing.?.allocator(), .{ .identity = id, .sha256 = output.hasher }) catch {
-                    self.full = true;
-                    keep_prefix = false;
-                };
+                try self.prefix.append(self.arena.child_allocator, .{ .identity = id, .sha256 = output.hasher });
             } else keep_prefix = false;
         }
     }

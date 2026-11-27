@@ -21,7 +21,7 @@ pub const TuiMode = enum {
 
     pub fn screenMode(mode: TuiMode) kit.tui.Tui.Mode {
         return switch (mode) {
-            .regular => .main_screen_rerender,
+            .regular => .main_screen_flicker_free,
             .fullscreen => .fullscreen,
         };
     }
@@ -107,7 +107,7 @@ fn effective(self: Settings, comptime item: Item, skill_commands: bool, quiet_st
         .hide_thinking => self.hide_thinking orelse false,
         .quiet_startup => self.quiet_startup orelse quietValue(quiet_startup),
         .double_escape => self.double_escape orelse .tree,
-        .tui_mode => self.tui_mode orelse .fullscreen,
+        .tui_mode => self.tui_mode orelse .regular,
         .fullscreen_exit_output => self.fullscreen_exit_output orelse .transcript,
         .fullscreen_scrollbar => self.fullscreen_scrollbar orelse .auto,
         .fullscreen_copy_on_select => self.fullscreen_copy_on_select orelse true,
@@ -223,18 +223,46 @@ pub fn load(a: std.mem.Allocator, io: Io, path: []const u8) !Loaded {
     defer temporary.deinit();
     const scratch = temporary.allocator();
     const bytes = try read(scratch, io, path) orelse return .{};
-    const document = try std.json.parseFromSliceLeaky(std.json.Value, scratch, bytes, .{});
-    if (document != .object) return error.InvalidSettings;
-    const parsed = try std.json.parseFromValueLeaky(Settings, scratch, document, .{ .ignore_unknown_fields = true });
-    var defaults: ?[]const []const u8 = null;
-    if (document.object.get("defaultTools")) |value| {
-        var names: std.ArrayList([]const u8) = .empty;
-        if (value == .array) for (value.array.items) |item| {
-            if (item == .string) try names.append(a, try a.dupe(u8, item.string));
-        };
-        defaults = try names.toOwnedSlice(a);
+    const span = kit.tracing.beginEvent("cpi.json.settings");
+    defer kit.tracing.endEvent(span);
+    const Cursor = @import("json_tree").text.Cursor;
+    var window: Cursor.Window = undefined;
+    var cursor = Cursor.init(bytes, &window, scratch);
+    defer cursor.deinit();
+    cursor.beginObject() catch |err| return if (err == error.UnexpectedToken) error.InvalidSettings else err;
+    var parsed: Settings = .{};
+    var seen: std.EnumSet(Item) = .empty;
+    var defaults: ?std.ArrayList([]const u8) = null;
+    while (try cursor.nextField()) |key| {
+        if (std.meta.stringToEnum(Item, key)) |field| {
+            if (seen.contains(field)) return error.DuplicateField;
+            seen.insert(field);
+            switch (field) {
+                inline else => |f| @field(parsed, @tagName(f)) = try cursor.read(@FieldType(Settings, @tagName(f)), scratch, .{}),
+            }
+        } else if (std.mem.eql(u8, key, "defaultTools")) {
+            if (defaults != null) return error.DuplicateField;
+            defaults = .empty;
+            cursor.beginArray() catch |err| switch (err) {
+                error.UnexpectedToken => {
+                    try cursor.skip();
+                    continue;
+                },
+                else => return err,
+            };
+            while (try cursor.nextElement()) {
+                const raw = try cursor.capture();
+                if (try raw.string(scratch)) |name| try defaults.?.append(scratch, name);
+            }
+        } else try cursor.skip();
     }
-    return .{ .preferences = try parsed.ownTheme(a), .default_tools = defaults };
+    try cursor.finish();
+    const tools = if (defaults) |names| blk: {
+        const owned = try a.alloc([]const u8, names.items.len);
+        for (names.items, owned) |name, *slot| slot.* = try a.dupe(u8, name);
+        break :blk owned;
+    } else null;
+    return .{ .preferences = try parsed.ownTheme(a), .default_tools = tools };
 }
 
 pub fn ownTheme(self: Settings, a: std.mem.Allocator) !Settings {

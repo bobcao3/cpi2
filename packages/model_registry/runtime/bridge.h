@@ -22,11 +22,8 @@ typedef struct cpi_registry_runtime {
     const char *bytecode;
     size_t bytecode_length;
     int error;
-    const void **ancestors;
-    size_t ancestor_capacity;
     struct cpi_registry_table_frame *tables;
     size_t table_count, table_capacity;
-    int generic;
 } cpi_registry_runtime;
 
 /* The caller closes the runtime even when evaluation fails. */

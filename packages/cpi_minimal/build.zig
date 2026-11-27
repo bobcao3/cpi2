@@ -63,10 +63,10 @@ pub fn build(b: *std.Build) void {
         .install_dir = .prefix,
         .install_subdir = "share/cpi/licenses",
     }).step);
-    b.getInstallStep().dependOn(&b.addInstallFile(registry.path("data/models.lua"), "share/cpi/models.lua").step);
+    b.getInstallStep().dependOn(&b.addInstallFile(registry.path("data/models.json"), "share/cpi/models.json").step);
     const runtime = b.addNamedWriteFiles("runtime");
     const runtime_cli = runtime.addCopyFile(cli.getEmittedBin(), "bin/cpi-minimal");
-    _ = runtime.addCopyFile(registry.path("data/models.lua"), "share/cpi/models.lua");
+    _ = runtime.addCopyFile(registry.path("data/models.json"), "share/cpi/models.json");
     b.addNamedLazyPath("runtime_cli", runtime_cli);
     const run = std.Build.Step.Run.create(b, "run cpi-minimal");
     run.addFileArg(runtime_cli);

@@ -124,6 +124,7 @@ local function captureLuaScript(source, discovery, parentId)
             if count > 100000 or bytes > 16777216 then error('Script output exceeds the output limit.', 0) end
             output.image({mime_type=part.mimeType or part.mime_type, data_base64=data})
         end,
+        print=log,
         console=table.freeze({log=log, info=log, warn=log, error=log, debug=log}),
         exit=function() error(stopped, 0) end,
         store=store, load=load,
@@ -143,7 +144,7 @@ local function captureLuaScript(source, discovery, parentId)
         -- Host calls can suspend, so materialize before evaluation rather than
         -- trying to discover tools inside a Luau __index metamethod.
         if string.find(source, 'ALL_TOOLS') then globals.ALL_TOOLS = discovery.all() end
-        local ok, value = pcall(agent.evaluate, source, globals)
+        local ok, value = pcall(agent.evaluateScript, source, globals)
         if not ok and not rawequal(value, stopped) then error(value, 0) end
         if ok and value ~= nil then append(textItems, valueText(value)) end
         if next(pending) ~= nil or next(deleted) ~= nil then

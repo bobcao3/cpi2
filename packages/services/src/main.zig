@@ -84,10 +84,17 @@ fn execute(init: std.process.Init, registry: *services.Registry, warnings: *Warn
         .size_warnings = .{ .context = warnings, .notify = Warnings.notify },
     };
     context.warnSize("cpi-services", "request bytes", input.items.len, 1024 * 1024);
-    const request = try j.parse(a, input.items);
-    context.warnSize("cpi-services", "request JSON nesting depth", try j.depth(a, request), j.expected_depth);
-    const endpoint = try j.text(j.get(request, "endpoint"));
-    context.idempotency_key = try j.string(request, "idempotency_key", "");
-    const result = try registry.dispatch(context, endpoint, j.get(request, "arguments"));
+    var window: j.Cursor.Window = undefined;
+    var cursor = j.Cursor.init(input.items, &window, a);
+    defer cursor.deinit();
+    const fields = try cursor.select(enum { endpoint, idempotency_key, arguments });
+    context.warnSize("cpi-services", "request JSON nesting depth", cursor.depth(), j.expected_depth);
+    const endpoint = (try (fields.get(.endpoint) orelse return error.InvalidArguments).string(a)) orelse return error.InvalidArguments;
+    if (std.mem.indexOfScalar(u8, endpoint, 0) != null) return error.InvalidArguments;
+    if (fields.get(.idempotency_key)) |key| if (key.kind != .null) {
+        context.idempotency_key = (try key.string(a)) orelse return error.InvalidArguments;
+        if (std.mem.indexOfScalar(u8, context.idempotency_key, 0) != null) return error.InvalidArguments;
+    };
+    const result = try registry.dispatchText(context, endpoint, if (fields.get(.arguments)) |raw| raw.bytes else "null");
     return j.value(a, .{ .result = result });
 }

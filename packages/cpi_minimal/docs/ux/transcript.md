@@ -101,8 +101,11 @@ column widths plus gaps exceed the space inside the card, each row becomes a
 text or receiving a terminal resize report recalculates the fit. On terminals
 without resize reports, the next input or update redraws at the new size.
 
-The fullscreen renderer supplies the accumulated message on each frame. History
-renders the same source. Batch replies keep their Markdown.
+Regular mode resumes with the latest 48 history records and prints completed
+cards once. Use the terminal's own scrollback to revisit printed output.
+Fullscreen includes the whole selected transcript, even across a resume; use
+normal scrolling or Ctrl+Home to reach the start. Neither mode changes the
+saved conversation or model input. Batch replies keep their Markdown.
 
 ## Code highlighting
 

@@ -1,5 +1,6 @@
-local function applicationApi(environment, native, takeImages, setEnvironment, guard, definition, captures, registered)
+local function applicationApi(environment, safe, native, takeImages, setEnvironment, guard, definition, captures, registered)
     local api = { encode = encode, decode = decode, encodeToolResult = encodeToolResult }
+    local scriptMeta
     function api.toolRecovery(name)
         local tool = registered[name]
         if tool ~= nil and environment.tools[name] == tool.invoke then return tool.recovery end
@@ -62,13 +63,29 @@ local function applicationApi(environment, native, takeImages, setEnvironment, g
         setEnvironment(closure, environment)
         return closure
     end
+    local function evaluate(source, scope)
+        local closure = native.compile(source)
+        setEnvironment(closure, scope)
+        return closure()
+    end
     function api.evaluate(source, globals)
         if globals == nil then return api.compile(source)() end
         local scope = table.clone(globals)
         setmetatable(scope, {__metatable='locked', __index=environment})
-        local closure = native.compile(source)
-        setEnvironment(closure, scope)
-        return closure()
+        return evaluate(source, scope)
+    end
+    function api.evaluateScript(source, globals)
+        -- Agent-facing code gets utilities, not the application's globals.
+        if scriptMeta == nil then
+            local libraries = table.clone(safe)
+            libraries.string = scriptString
+            libraries.buffer, libraries.vector, libraries.integer = buffer, vector, integer
+            local tables = table.clone(safe.table)
+            tables.foreach, tables.foreachi = table.foreach, table.foreachi
+            libraries.table = table.freeze(tables)
+            scriptMeta = table.freeze({__metatable='locked', __index=table.freeze(libraries)})
+        end
+        return evaluate(source, setmetatable(table.clone(globals), scriptMeta))
     end
     function api.prepareTools(candidate)
         if not native.mutable or type(candidate) ~= 'table' then error('application tools are fixed', 0) end

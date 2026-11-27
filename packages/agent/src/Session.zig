@@ -306,7 +306,7 @@ pub fn admitRegistered(self: *Worker, id: []const u8, kind: u32, payload: []cons
                 application_model.model.model.len == 0 or application_model.model.max_output_tokens == 0) return error.InvalidArgument;
             _ = try @import("responses.zig").url(document.allocator(), .{ .base_url = application_model.model.base_url });
         }
-        _ = try j.parse(document.allocator(), j.text(j.get(document.value, "input_json")));
+        try j.validateText(document.allocator(), j.text(j.get(document.value, "input_json")));
     }
     if (kind == 2) {
         const policy = j.get(document.value, "policy");
@@ -852,7 +852,8 @@ fn planHostAdmission(self: *Worker, a: std.mem.Allocator, id: []const u8, batch:
             .budget => reply = null,
             .failed => return error.ApplicationAdmissionFailed,
             .done => |done| {
-                if (!j.flag(j.get(try j.parse(a, done.result_json), "admission_commit"))) {
+                const fields = try j.select(enum { admission_commit }, a, done.result_json);
+                if (fields.get(.admission_commit) == null or fields.get(.admission_commit).?.kind != .true) {
                     batch.shrinkRetainingCapacity(original);
                     progress.array.clearRetainingCapacity();
                     return null;

@@ -129,6 +129,7 @@ pub const codec: @FieldType(agent.Config, "context_journal") = .{
     .scoped_application = true,
     .model_cancel_task = provider_cancel_task,
     .defer_model_poll = true,
+    .intern_runtime_snapshots = true,
     .request_input_projection = true,
     .legacy_model_route = legacyModelRoute,
 };
@@ -233,6 +234,7 @@ pub const Settings = struct {
     keep_recent_tokens: u64 = 20000,
     background_compaction_tokens: u64 = 32768,
     max_output_tokens: u32 = 16384,
+    /// Borrows the provider and its models for the controller lifetime.
     registry_provider: ?*const registry.Provider = null,
     registry: ?*const registry.Registry = null,
     // Live metadata applies only to this explicit selection, never to the catalog.
@@ -4099,6 +4101,7 @@ pub fn prepareResume(gpa: std.mem.Allocator, io: std.Io, path: []const u8, conte
 
 fn sessionCodec(self: *const Self) @FieldType(agent.Config, "context_journal") {
     var context_codec = codec;
+    context_codec.compact_model_receipts = !generationHookOptions(self.settings.generation_hooks).response;
     if (self.scoped_routes.environment == null or self.scoped_routes.auth_path == null) context_codec.legacy_model_route = null;
     return context_codec;
 }

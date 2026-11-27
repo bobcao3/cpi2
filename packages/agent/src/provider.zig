@@ -1,5 +1,5 @@
 const std = @import("std");
-const json_text = @import("json_tree").text;
+const ProviderTransport = @import("responses_transport.zig");
 const agent = @import("config.zig");
 const provider = @import("provider_settings.zig");
 pub const Provider = provider.Provider;
@@ -223,14 +223,12 @@ pub const Service = struct {
                 return requestDeferred(c, args, route, adapter, saved.progress, &.{});
             }
             if (!native_resume or !same_route) return harnessFailure(c.allocator, "model_resume_unavailable", true);
-            const packet = try services.json.encode(c.allocator, args);
-            if (c.defer_model_poll and saved.progress.reattach == .stream) return resumeStream(c, route, id, packet, saved.progress, &scoped);
-            return poll(c, route, id, packet, saved.progress);
+            if (c.defer_model_poll and saved.progress.reattach == .stream) return resumeStream(c, route, id, args, saved.progress, &scoped);
+            return poll(c, route, id, args, saved.progress);
         }
         const payload_hooks = if (args.before_send == true) self.payload_hooks else &.{};
         if (!c.immediate_model) if (route.deferred) |adapter| return requestDeferred(c, args, route, adapter, null, payload_hooks);
         const preference = if (self.codex_transport_preference) |value| value.load(.monotonic).override(route.transport.mode) else null;
-        const packet = try services.json.encode(c.allocator, args);
         var recovery: Decoder = .{
             .allocator = c.allocator,
             .preview = if (self.preview == null) null else .{ .context = &scoped, .notify = ScopedPreview.notify },
@@ -265,7 +263,9 @@ pub const Service = struct {
             transport.preview = if (self.preview == null) null else .{ .context = &scoped, .notify = ScopedPreview.notify };
             transport.resume_state = if (native_resume) &recovery else null;
             scoped.failed = false;
-            const response = transportCall(&transport, c.allocator, c.io, .{ .request_id = id, .json = packet }) catch |err| {
+            var attempt_memory = std.heap.ArenaAllocator.init(c.allocator);
+            defer attempt_memory.deinit();
+            const response = transportCall(&transport, c.allocator, attempt_memory.allocator(), c.io, id, args) catch |err| {
                 try c.io.checkCancel();
                 if (recovery.progress_failure != null) return err;
                 if (c.defer_model_poll and !scoped.failed and transientError(err) and recovery.canResume()) {
@@ -282,43 +282,31 @@ pub const Service = struct {
                 try backoff(c, &scoped, id, route.retry, attempt + 1, 0, &recovery);
                 continue;
             };
-            defer c.allocator.free(response.json);
             try c.io.checkCancel();
             const refresh_allowed = if (route.prepare) |prepare| (if (prepare.can_refresh) |allowed| allowed(prepare.context) else true) else false;
-            const renew = refresh_allowed and !refreshed_rejection and try authenticationRejected(c.allocator, response.json);
-            const retryable = !scoped.failed and !recovery.completed() and
-                (renew or (if (response.failed) try retryableFailure(c.allocator, response.json) else try retryableEnvelope(c.allocator, response.json)));
+            const renew = refresh_allowed and !refreshed_rejection and response.status() == 401;
+            const retryable = !scoped.failed and !recovery.completed() and (renew or response.retryable());
             if (c.defer_model_poll and retryable and recovery.canResume()) {
-                return scheduleStream(c, route.retry, attempt + 1, try retryHint(c.allocator, response.json), &recovery);
+                return scheduleStream(c, route.retry, attempt + 1, response.hint(), &recovery);
             }
             if (retryable and attempt + 1 < attempts and (!harness_retries or renew or recovery.canResume())) {
                 if (renew) {
                     force_refresh = true;
                     refreshed_rejection = true;
                 }
-                const hint = try retryHint(c.allocator, response.json);
-                try backoff(c, &scoped, id, route.retry, attempt + 1, hint, &recovery);
+                try backoff(c, &scoped, id, route.retry, attempt + 1, response.hint(), &recovery);
                 continue;
             }
-            if (harness_retries) {
-                const hint = try retryHint(c.allocator, response.json);
-                if (response.failed) {
-                    const failure = try json_text.parseFromSliceLeaky(Value, c.allocator, response.json, .{ .allocate = .alloc_always });
-                    return .{
-                        .status = 502,
-                        .body = try services.json.value(c.allocator, .{ .@"error" = failure }),
-                        .retryable = try retryableFailure(c.allocator, response.json),
-                        .retry_after_ms = hint,
-                    };
-                }
-                var result = try json_text.parseFromSliceLeaky(Result, c.allocator, response.json, .{ .allocate = .alloc_always, .ignore_unknown_fields = true });
-                result.retryable = (try retryableEnvelope(c.allocator, response.json)) or
-                    (resuming and (result.status == 404 or result.status == 410));
-                result.retry_after_ms = hint;
-                return result;
+            if (response == .failure) {
+                if (!harness_retries) return error.ProviderTransport;
+                return .{ .status = 502, .body = try services.json.value(c.allocator, .{ .@"error" = response.failure }), .retryable = response.retryable() };
             }
-            if (response.failed) return error.ProviderTransport;
-            return json_text.parseFromSliceLeaky(Result, c.allocator, response.json, .{ .allocate = .alloc_always, .ignore_unknown_fields = true });
+            var result = try ownRemote(c.allocator, response);
+            if (harness_retries) {
+                result.retryable = response.retryable() or (resuming and (result.status == 404 or result.status == 410));
+                result.retry_after_ms = response.hint();
+            }
+            return result;
         }
         return error.ProviderTransport;
     }
@@ -411,7 +399,7 @@ fn scheduleStream(c: services.Context, retry: Retry, attempt: u8, hint: u32, rec
     return pendingPoll(wake);
 }
 
-fn resumeStream(c: services.Context, route: Route, id: []const u8, packet: []const u8, saved: services.ModelProgress, preview: *ScopedPreview) !Service.Result {
+fn resumeStream(c: services.Context, route: Route, id: []const u8, args: Service.Args, saved: services.ModelProgress, preview: *ScopedPreview) !Service.Result {
     try c.io.checkCancel();
     if (saved.next_poll_ms) |wake| if (wake > realMilliseconds(c.io)) return pendingPoll(wake);
     const cursor = std.math.cast(i64, saved.cursor) orelse return error.InvalidResumeCursor;
@@ -429,20 +417,19 @@ fn resumeStream(c: services.Context, route: Route, id: []const u8, packet: []con
     transport.size_context = c;
     transport.resume_state = &decoder;
     transport.preview = decoder.preview;
-    const outcome = pollAttempt(c.io, c.allocator, route, &transport, id, packet, false);
+    var attempt_memory = std.heap.ArenaAllocator.init(c.allocator);
+    defer attempt_memory.deinit();
+    const outcome = pollAttempt(c.io, c.allocator, attempt_memory.allocator(), route, &transport, id, args, false);
     var hint: u32 = 0;
     if (outcome) |response| {
-        defer c.allocator.free(response.json);
         try c.io.checkCancel();
         if (preview.failed) return error.NotificationDeliveryFailed;
-        if (!response.failed) {
-            var terminal = try json_text.parseFromSliceLeaky(Service.Result, c.allocator, response.json, .{ .allocate = .alloc_always, .ignore_unknown_fields = true });
-            if (decoder.completed() or responses.rejection(terminal.status, terminal.body) != null) {
-                terminal.retryable = responses.retryableResponse(terminal.status, terminal.body);
-                return terminal;
-            }
+        if (response == .remote and (decoder.completed() or responses.rejection(response.remote.status, response.remote.body) != null)) {
+            var terminal = try ownRemote(c.allocator, response);
+            terminal.retryable = response.retryable();
+            return terminal;
         }
-        hint = try retryHint(c.allocator, response.json);
+        hint = response.hint();
     } else |err| {
         try c.io.checkCancel();
         if (preview.failed or decoder.progress_failure != null or !transientError(err)) return err;
@@ -456,7 +443,7 @@ fn resumeStream(c: services.Context, route: Route, id: []const u8, packet: []con
     return pendingPoll(wake);
 }
 
-fn poll(c: services.Context, route: Route, id: []const u8, packet: []const u8, saved: services.ModelProgress) !Service.Result {
+fn poll(c: services.Context, route: Route, id: []const u8, args: Service.Args, saved: services.ModelProgress) !Service.Result {
     var transport = route.transport;
     transport.size_context = c;
     transport.poll_response_id = saved.response_id;
@@ -476,44 +463,41 @@ fn poll(c: services.Context, route: Route, id: []const u8, packet: []const u8, s
         var iteration = std.heap.ArenaAllocator.init(c.allocator);
         defer iteration.deinit();
         const a = iteration.allocator();
-        const outcome = pollAttempt(c.io, a, route, &transport, id, packet, force_refresh);
+        const outcome = pollAttempt(c.io, a, a, route, &transport, id, args, force_refresh);
         force_refresh = false;
         var hint: u32 = 0;
         if (outcome) |response| {
             try c.io.checkCancel();
-            hint = try retryHint(a, response.json);
+            hint = response.hint();
             const refresh_allowed = if (route.prepare) |prepare| (if (prepare.can_refresh) |allowed| allowed(prepare.context) else true) else false;
-            if (try authenticationRejected(a, response.json)) {
-                if (!refreshed_rejection and refresh_allowed) {
-                    refreshed_rejection = true;
-                    force_refresh = true;
-                    deadline = null;
-                    continue;
-                }
+            if (response.status() == 401 and !refreshed_rejection and refresh_allowed) {
+                refreshed_rejection = true;
+                force_refresh = true;
+                deadline = null;
+                continue;
             }
-            if (response.failed) {
-                if (!try retryableFailure(a, response.json)) {
-                    const failure = try json_text.parseFromSliceLeaky(Value, c.allocator, response.json, .{ .allocate = .alloc_always });
-                    return .{ .status = 502, .body = try services.json.value(c.allocator, .{ .@"error" = failure }), .retryable = false };
+            if (response == .failure) {
+                if (!response.retryable()) {
+                    return .{ .status = 502, .body = try services.json.value(c.allocator, .{ .@"error" = response.failure }), .retryable = false };
                 }
                 failures +|= 1;
             } else {
-                const result = try json_text.parseFromSliceLeaky(Service.Result, a, response.json, .{ .ignore_unknown_fields = true });
+                const result = response.remote;
                 if (result.status >= 200 and result.status < 300) {
                     const identity = objectField(result.body, "id") orelse Value.null;
                     if (identity != .string or !std.mem.eql(u8, identity.string, saved.response_id))
                         return harnessFailure(c.allocator, "resume_generation_mismatch", true);
                     const status = objectField(result.body, "status") orelse Value.null;
                     if (status != .string or (!std.mem.eql(u8, status.string, "queued") and !std.mem.eql(u8, status.string, "in_progress"))) {
-                        var terminal = try json_text.parseFromSliceLeaky(Service.Result, c.allocator, response.json, .{ .allocate = .alloc_always, .ignore_unknown_fields = true });
+                        var terminal = try ownRemote(c.allocator, response);
                         terminal.retryable = responses.retryableBody(result.body);
                         return terminal;
                     }
                     failures = 0;
-                } else if (responses.retryableResponse(result.status, result.body)) {
+                } else if (response.retryable()) {
                     failures +|= 1;
                 } else {
-                    var terminal = try json_text.parseFromSliceLeaky(Service.Result, c.allocator, response.json, .{ .allocate = .alloc_always, .ignore_unknown_fields = true });
+                    var terminal = try ownRemote(c.allocator, response);
                     terminal.retryable = result.status == 404 or result.status == 405 or result.status == 410;
                     terminal.retry_after_ms = hint;
                     return terminal;
@@ -542,9 +526,14 @@ fn poll(c: services.Context, route: Route, id: []const u8, packet: []const u8, s
     }
 }
 
-fn pollAttempt(io: Io, a: std.mem.Allocator, route: Route, transport: *Effects, id: []const u8, packet: []const u8, force_refresh: bool) !agent.AdapterResponse {
+fn pollAttempt(io: Io, a: std.mem.Allocator, destination: std.mem.Allocator, route: Route, transport: *Effects, id: []const u8, args: Service.Args, force_refresh: bool) !ProviderTransport.Reply {
     if (route.prepare) |prepare| try prepare.call(prepare.context, io, force_refresh);
-    return transportCall(transport, a, io, .{ .request_id = id, .json = packet });
+    return transportCall(transport, a, destination, io, id, args);
+}
+
+fn ownRemote(a: std.mem.Allocator, response: ProviderTransport.Reply) !Service.Result {
+    const remote = response.remote;
+    return .{ .status = remote.status, .body = try services.json.copy(a, remote.body), .retry_after_ms = remote.retry_after_ms };
 }
 
 fn realMilliseconds(io: Io) u64 {
@@ -586,54 +575,6 @@ fn backoff(c: services.Context, preview: *ScopedPreview, id: []const u8, retry: 
 
 pub const transientError = @import("responses_transport.zig").transientError;
 pub const retryAfterMilliseconds = @import("responses_transport.zig").retryAfterMilliseconds;
-
-fn responseFields(comptime Field: type, a: std.mem.Allocator, json: []const u8) !std.EnumArray(Field, ?json_text.Cursor.Raw) {
-    var local: [256]u8 = undefined;
-    var scratch = std.heap.BufferFirstAllocator.init(&local, a);
-    var window: json_text.Cursor.Window = undefined;
-    var cursor = json_text.Cursor.init(json, &window, scratch.allocator());
-    defer cursor.deinit();
-    return cursor.select(Field) catch |err| switch (err) {
-        // A non-object response has no named fields. Still check its syntax.
-        error.UnexpectedToken => blk: {
-            try cursor.skip();
-            try cursor.finish();
-            break :blk .initFill(null);
-        },
-        else => return err,
-    };
-}
-
-fn authenticationRejected(a: std.mem.Allocator, json: []const u8) !bool {
-    const fields = responseFields(enum { status, http_status }, a, json) catch return false;
-    const status = fields.get(.status) orelse fields.get(.http_status) orelse return false;
-    return status.integer() == 401;
-}
-
-fn retryHint(a: std.mem.Allocator, json: []const u8) !u32 {
-    const fields = responseFields(enum { retry_after_ms }, a, json) catch return 0;
-    const hint = (fields.get(.retry_after_ms) orelse return 0).integer() orelse return 0;
-    return @intCast(std.math.clamp(hint, 0, 300000));
-}
-
-fn retryableFailure(allocator: std.mem.Allocator, json: []const u8) !bool {
-    var arena = std.heap.ArenaAllocator.init(allocator);
-    defer arena.deinit();
-    const fields = try responseFields(enum { code }, allocator, json);
-    const code = try (fields.get(.code) orelse return false).string(arena.allocator());
-    return responses.retryableFailureCode(code orelse return false);
-}
-
-fn retryableEnvelope(allocator: std.mem.Allocator, json: []const u8) !bool {
-    const fields = responseFields(enum { status, body }, allocator, json) catch return false;
-    const status = (fields.get(.status) orelse return false).integer() orelse return false;
-    var arena = std.heap.ArenaAllocator.init(allocator);
-    defer arena.deinit();
-    // The body participates in rejection classification; decode it only when
-    // we have a usable status, and leave unrelated envelope values unparsed.
-    const body = if (fields.get(.body)) |raw| raw.parse(Value, arena.allocator(), .{}) catch return false else .null;
-    return responses.retryableResponse(status, body);
-}
 
 const Io = std.Io;
 const Value = std.json.Value;
@@ -705,19 +646,20 @@ pub fn cancelBackground(a: std.mem.Allocator, io: Io, settings: *const Provider,
     if (!settings.supportsNativeResume()) return error.InvalidResume;
     var effects = Effects.initLive("", settings);
     effects.cancel_response_id = id;
-    const packet = try services.json.encode(a, .{ .url = settings.responses_url, .credential = settings.credentialLabel(), .body = std.json.Value{ .object = .empty } });
-    defer a.free(packet);
-    const response = transportCall(&effects, a, io, .{ .request_id = id, .json = packet }) catch |err| {
+    var arena = std.heap.ArenaAllocator.init(a);
+    defer arena.deinit();
+    const response = transportCall(&effects, a, arena.allocator(), io, id, .{
+        .url = settings.responses_url,
+        .credential = settings.credentialLabel(),
+        .body = .{ .object = .empty },
+    }) catch |err| {
         if (transientError(err)) return .{ .status = .retry };
         return err;
     };
-    defer a.free(response.json);
-    if (response.failed) return .{ .status = if (try retryableFailure(a, response.json)) .retry else .rejected };
-    var arena = std.heap.ArenaAllocator.init(a);
-    defer arena.deinit();
-    const result = try json_text.parseFromSliceLeaky(Service.Result, arena.allocator(), response.json, .{ .ignore_unknown_fields = true });
+    if (response == .failure) return .{ .status = if (response.retryable()) .retry else .rejected };
+    const result = response.remote;
     const retry: BackgroundCancellation = .{ .status = .retry, .retry_after_ms = result.retry_after_ms };
-    if (responses.retryableResponse(result.status, result.body)) return retry;
+    if (response.retryable()) return retry;
     if (result.status == 401) return .{ .status = .unauthorized };
     if (result.status == 404 or result.status == 410) return .{ .status = .unavailable };
     if (result.status < 200 or result.status >= 300) return .{ .status = .rejected };
@@ -763,38 +705,25 @@ fn hostText(uri: std.Uri) ?[]const u8 {
     return text;
 }
 
-const errorResponse = @import("responses_transport.zig").errorResponse;
+const errorResponse = ProviderTransport.errorResponse;
 
 fn objectField(value: Value, name: []const u8) ?Value {
     if (value != .object) return null;
     return value.object.get(name);
 }
 
-fn transportCall(context: ?*anyopaque, allocator: std.mem.Allocator, io: Io, request: agent.AdapterRequest) !agent.AdapterResponse {
-    const self: *Effects = @ptrCast(@alignCast(context.?));
+fn transportCall(self: *const Effects, allocator: std.mem.Allocator, destination: std.mem.Allocator, io: Io, request_id: []const u8, args: Service.Args) !ProviderTransport.Reply {
     var arena_state = std.heap.ArenaAllocator.init(allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
+    const url = args.url;
+    const credential = args.credential;
+    var body_value = args.body;
 
-    const packet = json_text.parseFromSlice(Value, arena, request.json, .{ .allocate = .alloc_if_needed }) catch
-        return errorResponse(allocator, "invalid_request", "Adapter packet is not JSON.");
-    const url = switch (objectField(packet.value, "url") orelse return errorResponse(allocator, "invalid_request", "Missing URL.")) {
-        .string => |text| text,
-        else => return errorResponse(allocator, "invalid_request", "URL must be a string."),
-    };
-    const credential = switch (objectField(packet.value, "credential") orelse Value.null) {
-        .string => |text| text,
-        .null => "",
-        else => return errorResponse(allocator, "permission_denied", "Unknown credential label."),
-    };
-    var body_value = objectField(packet.value, "body") orelse
-        return errorResponse(allocator, "invalid_request", "Missing request body.");
-    if (body_value != .object) return errorResponse(allocator, "invalid_request", "Request body must be an object.");
-
-    const uri = std.Uri.parse(url) catch return errorResponse(allocator, "invalid_request", "Invalid HTTP URL.");
+    const uri = std.Uri.parse(url) catch return errorResponse("invalid_request", "Invalid HTTP URL.");
     if (uri.user != null or uri.password != null or uri.query != null or uri.fragment != null)
-        return errorResponse(allocator, "permission_denied", "HTTP URL is not permitted.");
-    const host = hostText(uri) orelse return errorResponse(allocator, "permission_denied", "HTTP URL is not permitted.");
+        return errorResponse("permission_denied", "HTTP URL is not permitted.");
+    const host = hostText(uri) orelse return errorResponse("permission_denied", "HTTP URL is not permitted.");
 
     var headers: [2]std.http.Header = undefined;
     var count: usize = 0;
@@ -802,10 +731,10 @@ fn transportCall(context: ?*anyopaque, allocator: std.mem.Allocator, io: Io, req
         .live => |settings| {
             if (!std.mem.eql(u8, url, settings.responses_url) or
                 !std.mem.eql(u8, credential, self.credential_override orelse settings.credentialLabel()))
-                return errorResponse(allocator, "permission_denied", "Credential endpoint is not the configured provider.");
+                return errorResponse("permission_denied", "Credential endpoint is not the configured provider.");
             if (!std.mem.eql(u8, uri.scheme, "https") and
                 !(std.mem.eql(u8, uri.scheme, "http") and isLoopback(host)))
-                return errorResponse(allocator, "permission_denied", "Credential endpoint is not the configured provider.");
+                return errorResponse("permission_denied", "Credential endpoint is not the configured provider.");
             headers[0] = .{ .name = "Authorization", .value = try std.fmt.allocPrint(arena, "Bearer {s}", .{settings.api_key}) };
             count = 1;
             if (settings.account_id) |account_id| {
@@ -815,19 +744,23 @@ fn transportCall(context: ?*anyopaque, allocator: std.mem.Allocator, io: Io, req
             const supports_summary = settings.kind == .openai_subscription or
                 (settings.kind == .compatible and std.ascii.eqlIgnoreCase(host, "api.openai.com"));
             if (self.request_reasoning_summary and supports_summary) {
-                if (body_value.object.getPtr("reasoning")) |reasoning| {
-                    const effort = objectField(reasoning.*, "effort") orelse .null;
-                    if (effort == .string and !std.mem.eql(u8, effort.string, "none") and !reasoning.object.contains("summary")) {
-                        try reasoning.object.put(arena, "summary", .{ .string = "auto" });
-                    }
+                const reasoning = objectField(body_value, "reasoning") orelse .null;
+                const effort = objectField(reasoning, "effort") orelse .null;
+                if (effort == .string and !std.mem.eql(u8, effort.string, "none") and !reasoning.object.contains("summary")) {
+                    // The admitted request is shared by retry attempts. Own
+                    // both headers we change; all unchanged children borrow it.
+                    var options = try reasoning.object.clone(arena);
+                    try options.put(arena, "summary", .{ .string = "auto" });
+                    body_value.object = try body_value.object.clone(arena);
+                    try body_value.object.put(arena, "reasoning", .{ .object = options });
                 }
             }
         },
         .fixture => |fixture| {
-            if (credential.len != 0) return errorResponse(allocator, "permission_denied", "Fixture requests carry no credential.");
+            if (credential.len != 0) return errorResponse("permission_denied", "Fixture requests carry no credential.");
             if (!std.mem.eql(u8, uri.scheme, "http") or uri.port == null or uri.port.? != fixture.port or
                 !std.mem.eql(u8, host, fixture.host))
-                return errorResponse(allocator, "permission_denied", "HTTP origin is not the configured fixture.");
+                return errorResponse("permission_denied", "HTTP origin is not the configured fixture.");
         },
     }
 
@@ -837,7 +770,7 @@ fn transportCall(context: ?*anyopaque, allocator: std.mem.Allocator, io: Io, req
         .body = body_value,
         .headers = headers[0..count],
         .preview = self.preview,
-        .id = request.request_id,
+        .id = request_id,
         .dialect = switch (self.mode) {
             .live => |settings| settings.protocol,
             .fixture => .responses,
@@ -855,10 +788,7 @@ fn transportCall(context: ?*anyopaque, allocator: std.mem.Allocator, io: Io, req
         },
     };
     return switch (kind) {
-        .http => @import("responses_http.zig").call(allocator, io, transport_request),
-        .websocket, .@"websocket-cached" => if (self.codex_sse_fallback and transport_request.dialect == .codex)
-            @import("responses_websocket.zig").callCodexWithSseFallback(allocator, io, transport_request)
-        else
-            @import("responses_websocket.zig").call(allocator, io, transport_request),
+        .http => @import("responses_http.zig").callNative(allocator, destination, io, transport_request),
+        .websocket, .@"websocket-cached" => @import("responses_websocket.zig").callNative(allocator, destination, io, transport_request, self.codex_sse_fallback and transport_request.dialect == .codex),
     };
 }
