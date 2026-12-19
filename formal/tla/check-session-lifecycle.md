@@ -116,7 +116,7 @@ Use a fresh `--cache-dir` if Zig cache metadata refers to deleted source files.
 
 ## Review correspondence
 
-Follow `.pi/skills/verify-session-lifecycle/SKILL.md` when covered code changes.
+Follow `.agents/skills/verify-session-lifecycle/SKILL.md` when covered code changes.
 The source mapping is in `session-lifecycle.md`. It requires manual review.
 There is no source-hash gate and no checked Zig refinement.
 

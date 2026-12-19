@@ -1,9 +1,9 @@
 ---
-
-name: council description: Approve or reject the leverage and placement of
-repository tests, model checks, proof claims, and verification harnesses. Use
-before retaining new or changed verification artifacts, or when auditing
-existing verification quality.
+name: council
+description: >-
+  Approve or reject the leverage and placement of repository tests, model checks,
+  proof claims, and verification harnesses. Use before retaining new or changed
+  verification artifacts, or when auditing existing verification quality.
 ---
 
 # Verification leverage council

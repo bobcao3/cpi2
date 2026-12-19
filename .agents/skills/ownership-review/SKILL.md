@@ -1,9 +1,10 @@
 ---
-
-name: ownership-review description: Review Zig changes in this repository for
-container-header aliasing, pointer invalidation, arena lifetimes, and
-unnecessary copies. Use when writing or reviewing mutable JSON state,
-collections, run transitions, or resource-owning structs.
+name: ownership-review
+description: >-
+  Review Zig changes in this repository for container-header aliasing, pointer
+  invalidation, arena lifetimes, and unnecessary copies. Use when writing or
+  reviewing mutable JSON state, collections, run transitions, or
+  resource-owning structs.
 ---
 
 # Review ownership without adding copies

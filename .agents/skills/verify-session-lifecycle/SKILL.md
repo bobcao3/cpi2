@@ -1,10 +1,11 @@
 ---
-
-name: verify-session-lifecycle description: Check the TLA+ session lifecycle
-models and relevant Lean proof obligations after changing admission,
-cancellation, replacement, recovery, run slots, effect receipts, notification
-delivery, or shutdown in packages/agent, packages/services, or cpi-minimal. Use
-before accepting lifecycle changes or changing a formal model.
+name: verify-session-lifecycle
+description: >-
+  Check the TLA+ session lifecycle models and relevant Lean proof obligations
+  after changing admission, cancellation, replacement, recovery, run slots,
+  effect receipts, notification delivery, or shutdown in packages/agent,
+  packages/services, or cpi-minimal. Use before accepting lifecycle changes or
+  changing a formal model.
 ---
 
 # Verify the agent session lifecycle
