@@ -62,19 +62,19 @@ const Entry = struct {
 
 const Job = struct {
     arena: std.heap.ArenaAllocator,
+    warnings: @import("JobWarnings.zig") = undefined,
     future: Io.Future(void) = undefined,
     done: Io.Event = .unset,
     listing: registry.discovery.Listing = .{ .models = &.{} },
 
-    fn start(self: *Self, target: discovery.Target, warnings: registry.SizeSink) !*Job {
+    fn start(self: *Self, target: discovery.Target) !*Job {
         const job = try self.a.create(Job);
         errdefer self.a.destroy(job);
         job.* = .{ .arena = .init(self.a) };
         const a = job.arena.allocator();
         errdefer job.arena.deinit();
         const record = target.route;
-        // Copy only the credential fields required by GET /models. This job
-        // can outlive its dialog, the auth document, or the current session.
+        job.warnings = .{ .a = a };
         const owned: discovery.Route = .{
             .kind = record.kind,
             .base_url = try a.dupe(u8, record.base_url),
@@ -82,17 +82,22 @@ const Job = struct {
             .account_id = if (record.account_id) |id| try a.dupe(u8, id) else null,
         };
         errdefer std.crypto.secureZero(u8, @constCast(owned.token));
-        job.future = try self.io.concurrent(run, .{ job, self.io, discovery.Target{ .route = owned, .reference = target.reference }, self.wake, warnings, self.loader });
+        const reference = if (target.reference) |source| blk: {
+            const copy = try a.create(registry.Provider);
+            copy.* = try @import("ownership.zig").provider(a, source.*);
+            break :blk copy;
+        } else null;
+        job.future = try self.io.concurrent(run, .{ job, self.io, discovery.Target{ .route = owned, .reference = reference }, self.wake, self.loader });
         return job;
     }
 
-    fn run(self: *Job, io: Io, target: discovery.Target, wake: Notification, warnings: registry.SizeSink, loader: Loader) void {
+    fn run(self: *Job, io: Io, target: discovery.Target, wake: Notification, loader: Loader) void {
         defer wake.notify(wake.context);
         defer self.done.set(io);
         defer std.crypto.secureZero(u8, @constCast(target.route.token));
         var scratch = std.heap.ArenaAllocator.init(self.arena.child_allocator);
         defer scratch.deinit();
-        const listing = loader.list(loader.context, scratch.allocator(), io, target, warnings) catch |err| {
+        const listing = loader.list(loader.context, scratch.allocator(), io, target, self.warnings.sink()) catch |err| {
             self.listing.fallback_reason = err;
             return;
         };
@@ -130,7 +135,7 @@ pub fn deinit(self: *Self) void {
 
 /// Transfer in-flight work and cache entries only for unchanged credentials and
 /// reference data. Borrow the immutable target array and providers until the
-/// next successful reconciliation or deinit. Workers copy their route strings.
+/// next successful reconciliation or deinit. Workers own independent copies.
 pub fn reconcile(self: *Self, targets: []const discovery.Target) !void {
     const next = try self.a.alloc(Entry, targets.len);
     for (targets, next) |target, *entry| {
@@ -150,6 +155,22 @@ pub fn reconcile(self: *Self, targets: []const discovery.Target) !void {
     self.entries = next;
 }
 
+/// Request an immediate fetch and discard cached listings for the next advance.
+pub fn trigger(self: *Self) void {
+    for (self.entries) |*entry| {
+        if (entry.pending) |job| {
+            job.destroy(self.a, self.io);
+            entry.pending = null;
+        }
+        if (entry.result) |job| {
+            job.destroy(self.a, self.io);
+            entry.result = null;
+        }
+        entry.due = null;
+        entry.start_failure = null;
+    }
+}
+
 pub const Update = struct { changed: bool = false, deadline: ?Io.Timestamp = null };
 
 /// A healthy empty list gets the same lifetime as any other successful result.
@@ -164,6 +185,7 @@ pub fn advance(self: *Self, warnings: registry.SizeSink) Update {
             continue;
         }
         job.future.await(self.io);
+        job.warnings.deliver(warnings);
         if (entry.result) |previous| previous.destroy(self.a, self.io);
         entry.result = job;
         entry.pending = null;
@@ -180,7 +202,7 @@ pub fn advance(self: *Self, warnings: registry.SizeSink) Update {
                 break;
             }
         }
-        entry.pending = Job.start(self, self.targets[index], warnings) catch |err| {
+        entry.pending = Job.start(self, self.targets[index]) catch |err| {
             if (entry.result) |previous| previous.destroy(self.a, self.io);
             entry.result = null;
             entry.start_failure = err;

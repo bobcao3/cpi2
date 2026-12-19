@@ -1,0 +1,44 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "hopper",
+      "name": "Hopper",
+      "base_url": "https://api.withhopper.com/v1",
+      "api_key_env": "HOPPER_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "deepseek-v4.1-flash-1017",
+          "name": "DeepSeek V4.1 Flash 1017",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 1048576,
+          "pricing": {
+            "input": 0.09,
+            "output": 0.85,
+            "cache_read": 0.007
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4.1-flash-1017-abliterated",
+          "name": "DeepSeek V4.1 Flash 1017 Abliterated",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 1048576,
+          "pricing": {
+            "input": 0.3,
+            "output": 1.2,
+            "cache_read": 0.03
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

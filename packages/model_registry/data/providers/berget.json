@@ -1,0 +1,95 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "berget",
+      "name": "Berget.AI",
+      "base_url": "https://api.berget.ai/v1",
+      "api_key_env": "BERGET_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "Qwen/Qwen3.8-27B-FP8",
+          "name": "Qwen3.8 27B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.46,
+            "output": 3.48
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "google/gemma-4-31B-it",
+          "name": "Gemma 4 31B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.280375,
+            "output": 0.56075
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+          "name": "Mistral Small 3.2 24B Instruct 2506",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 32000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.33645,
+            "output": 0.33645
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "moonshotai/Kimi-K3",
+          "name": "Kimi K3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 327680,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 3.3645,
+            "output": 16.8225,
+            "cache_read": 1.00935
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/GLM-5.2",
+          "name": "GLM-5.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 524288,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 1.54,
+            "output": 4.84
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/GLM-5.3-Flash",
+          "name": "GLM-5.3-Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.29,
+            "output": 0.58
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

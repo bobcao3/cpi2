@@ -1,0 +1,55 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "vispark",
+      "name": "Vispark",
+      "base_url": "https://api.lab.vispark.in/v1",
+      "api_key_env": "VISPARK_LAB_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "vispark/vision-large",
+          "name": "Vision Large",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 7.37,
+            "output": 22.11
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "vispark/vision-medium",
+          "name": "Vision Medium",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 4.21,
+            "output": 12.63
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "vispark/vision-small",
+          "name": "Vision Small",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 1.05,
+            "output": 3.16
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

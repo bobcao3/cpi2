@@ -1,0 +1,54 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "base_url": "https://api.deepseek.com",
+      "api_key_env": "DEEPSEEK_API_KEY",
+      "source_url": "https://api.deepseek.com/models",
+      "retrieved_at": "2026-11-09T00:28:11Z",
+      "models": [
+        {
+          "id": "deepseek-flash",
+          "name": "DeepSeek-V4.1-Flash",
+          "transports": [
+            "openai-responses",
+            "openai-chat",
+            "anthropic-messages"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
+          "context_window": 1048576,
+          "max_output_tokens": 393216,
+          "pricing": {},
+          "source_url": "https://api.deepseek.com/models"
+        },
+        {
+          "id": "deepseek-v4-pro",
+          "name": "DeepSeek-V4-Pro",
+          "transports": [
+            "openai-responses",
+            "openai-chat",
+            "anthropic-messages"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
+          "context_window": 1048576,
+          "max_output_tokens": 393216,
+          "pricing": {},
+          "source_url": "https://api.deepseek.com/models"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

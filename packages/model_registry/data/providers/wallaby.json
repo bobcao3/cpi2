@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "wallaby",
+      "name": "Wallaby",
+      "base_url": "https://api.wallabytoken.com/v1",
+      "api_key_env": "WALLABY_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "moonshotai/kimi-k3",
+          "name": "Kimi K3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 2.7,
+            "output": 13.5,
+            "cache_read": 0.27
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

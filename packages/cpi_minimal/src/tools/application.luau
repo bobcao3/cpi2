@@ -34,7 +34,7 @@ local function offeredTool(name)
     return nil
 end
 local function scriptCanCall(name)
-    return table.find(options.direct_tools or {}, name) == nil or offeredTool(name) ~= nil
+    return table.find(directTools, name) == nil or offeredTool(name) ~= nil
 end
 local deferred = deferredTools(scriptCanCall)
 local function admissionWait()
@@ -218,11 +218,27 @@ end
 local function prepareTool(call)
     local before = options.before_tool == true and type(input.foreground_task) == 'string' or s.run.tool_preflight
     local descriptor = offeredTool(call.name)
-    if descriptor == nil or (call.name ~= 'execute_lua' and type(tools[call.name]) ~= 'function') then
+    if descriptor == nil or (call.name ~= scriptTool.name and type(tools[call.name]) ~= 'function') then
         return {code='tool_unavailable', message='Tool ' .. call.name .. ' is not available.'}, nil
     end
-    if s.run.tool_prepared or (not before and not afterToolEnabled()) then return nil, nil end
+    if s.run.tool_prepared then return nil, nil end
     local schema = descriptor.parameters
+    local function source()
+        local response = session.lookup(s.run.response_id)
+        for _, item in ipairs(response and response.output or {}) do
+            if item.call_id == call.call_id and type(item.arguments) == 'string' then return item.arguments end
+        end
+        return ''
+    end
+    local ok, normalized = pcall(prepareArguments, call.name, call.arguments, schema, source)
+    if not ok then return {code='invalid_arguments', message=tostring(normalized)}, nil end
+    if normalized ~= call.arguments then
+        call.arguments, call.arguments_replaced = normalized, true
+    end
+    if not before and not afterToolEnabled() then
+        s.run.tool_prepared = true
+        return nil, nil
+    end
     local invalid = invalidToolArguments(call, call.arguments, schema)
     if invalid ~= nil then return invalid, nil end
     if before then
@@ -236,9 +252,11 @@ local function prepareTool(call)
             return {code=decision.kind, message=decision.message}, nil
         end
         if decision.kind ~= 'execute' then error('InvalidToolHookDecision', 0) end
-        invalid = invalidToolArguments(call, decision.arguments, schema)
+        local ready, replacement = pcall(prepareArguments, call.name, decision.arguments, schema)
+        if not ready then return {code='invalid_arguments', message=tostring(replacement)}, nil end
+        invalid = invalidToolArguments(call, replacement, schema)
         if invalid ~= nil then return invalid, nil end
-        call.arguments = decision.arguments
+        call.arguments = replacement
         call.arguments_replaced = true
     end
     s.run.tool_prepared = true
@@ -254,7 +272,7 @@ local function interruptedCapture(call, message)
     return captured
 end
 local function abortedTool(call, first, reason, at)
-    local code, message
+    local code, message, details
     if offeredTool(call.name) == nil then
         code, message = 'tool_unavailable', 'Tool ' .. call.name .. ' is not available.'
     elseif reason == 'restart_limit' then
@@ -265,11 +283,19 @@ local function abortedTool(call, first, reason, at)
         code, message = 'interrupted', 'Tool ' .. call.name .. ' was interrupted and may have partially run.'
     else
         code, message = 'aborted', 'Tool ' .. call.name .. ' was aborted.'
+        if first and call.name == 'bash' and s.run.phase == 'tool' then
+            local shell = (abortTools or input).shell
+            if type(shell) == 'table' and type(shell.content) == 'string' then
+                message, details = shellOutput(shell.content, shell.output_path, shell.limit, shell.elapsed_ms, '[command aborted]', false)
+                details.exitCode = agent.decode('null')
+            else message = '(no output)\n[command aborted]' end
+        end
     end
     local staged = if first then s.run.tool_result else nil
     if staged ~= nil and staged.call_id ~= call.call_id then staged = nil end
     local partial = if staged ~= nil then staged.captured else if first then ctx.__capture else nil
     local captured = {ok=false, error=message, images=partial and partial.images, observations=partial and partial.observations}
+    if details then captured.result = {content={{type='text', text=message}}, details=details, isError=true} end
     local reply = if staged ~= nil then staged.reply.result else
         interruptedScript(partial and partial.script, call.call_id,
             if code == 'aborted' then 'Script aborted: This operation was aborted' else message, at) or toolValue(captured)
@@ -287,12 +313,12 @@ if input.command == 'plan_abort_tools' then
     end
     return {response=s.run.response_id, calls=calls}
 end
-local function interruptedTool(message, boundary, abortDecision)
+local function interruptedTool(message, boundary, abortDecision, first)
     local call = s.run.pending[1]
     local staged = s.run.tool_result
     local entry
     if abortTools ~= nil then
-        local captured, raw = abortedTool(call, true, abortTools.reason, abortTools.at_ms)
+        local captured, raw = abortedTool(call, first, abortTools.reason, abortTools.at_ms)
         local reply = if type(abortDecision) == 'table' and abortDecision.response == s.run.response_id
             and abortDecision.call_id == call.call_id then abortDecision.reply else raw
         entry = toolResult(call, captured, reply, raw.diagnostic)
@@ -303,7 +329,7 @@ local function interruptedTool(message, boundary, abortDecision)
     ctx.__capture = nil
     s.run.tool_result = nil
     s.run.tool_preflight = nil
-    s.run.tool_prepared = nil
+    s.run.tool_prepared, s.run.tool_delivery = nil, nil
     table.remove(s.run.pending, 1)
     s.run.phase = 'model'
     s.run.retry_safe = nil
@@ -687,8 +713,10 @@ if not resuming and not preserving then
 end
 if s.run ~= nil and not resuming and not preserving then
     local decisions = if abortTools ~= nil and type(abortTools.decisions) == 'table' then abortTools.decisions else {}
+    local first = true
     while #(s.run.pending or {}) > 0 do
-        interruptedTool(nil, false, decisions[s.run.pending[1].call_id])
+        interruptedTool(nil, false, decisions[s.run.pending[1].call_id], first)
+        first = false
     end
     settleRun('unanswered', if input.command == 'reset' then 'reset' else input.end_run or 'superseded')
     if input.end_run == 'cancelled' or input.end_run == 'faulted' then holdInbox() end
@@ -1016,10 +1044,11 @@ while true do
                 ctx.steering_boundary = nil
                 ctx.reset_boundary = nil
                 s.run.phase = 'tool'
+                s.run.tool_delivery = if call.name == 'bash' then input.steering_invocation else nil
                 s.run.retry_safe = agent.toolRecovery(call.name) == 'retry_safe'
                 session.checkpoint({kind='tool_start', id=s.run.response_id or s.head, call_id=call.call_id, name=call.name,
                     effective_arguments=if call.arguments_replaced then call.arguments else nil})
-                if call.name == 'execute_lua' then
+                if call.name == scriptTool.name then
                     captured = captureLuaScript(call.arguments.source, deferred, call.call_id)
                 else
                     captured = agent.capture(function()
@@ -1039,7 +1068,7 @@ while true do
         table.remove(s.run.pending, 1)
         s.run.tool_result = nil
         s.run.tool_preflight = nil
-        s.run.tool_prepared = nil
+        s.run.tool_prepared, s.run.tool_delivery = nil, nil
         s.run.phase = 'model'
         s.run.retry_safe = nil
         s.run.restarts = 0

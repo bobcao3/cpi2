@@ -1,0 +1,68 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "sakana",
+      "name": "Sakana AI",
+      "base_url": "https://api.sakana.ai/v1",
+      "api_key_env": "SAKANA_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "fugu",
+          "name": "Fugu",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 1000000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "fugu-ultra",
+          "name": "Fugu Ultra",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 1000000,
+          "pricing": {
+            "input": 5,
+            "output": 30,
+            "cache_read": 0.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "fugu-ultra-20260615",
+          "name": "Fugu Ultra",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 1000000,
+          "pricing": {
+            "input": 5,
+            "output": 30,
+            "cache_read": 0.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "sakana-namazu",
+          "name": "Sakana Namazu",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.95,
+            "output": 4,
+            "cache_read": 0.15
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

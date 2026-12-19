@@ -37,7 +37,34 @@ fn readObject(a: j.Allocator, input: *std.json.Scanner, args: *j.Value) (recover
     }
 }
 
-const Field = enum { path, file_path, content, command, offset, limit, timeout, pattern, glob, source };
+const Field = enum {
+    path,
+    file_path,
+    filePath,
+    filename,
+    file,
+    absolute_path,
+    content,
+    contents,
+    text,
+    data,
+    command,
+    cmd,
+    script,
+    offset,
+    start_line,
+    line,
+    limit,
+    lines,
+    max_lines,
+    timeout,
+    timeout_seconds,
+    timeoutSeconds,
+    timeout_sec,
+    pattern,
+    glob,
+    source,
+};
 
 fn readValue(a: j.Allocator, input: *std.json.Scanner, keep: bool) (recoverable || error{OutOfMemory})!?j.Value {
     const kind = try input.peekNextTokenType();

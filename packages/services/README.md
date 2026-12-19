@@ -101,7 +101,8 @@ count. The caller chooses how to display an omission notice.
 
 Native embedders can register `services.Exec` beside `services.Process`. Its
 `process.exec` endpoint accepts `argv`, `cwd`, optional `environment` overrides,
-and optional `timeout_ms`. It returns `output_path`, `exit_code`, `timed_out`,
+and optional `timeout_ms`, `foreground_timeout` and `terminal_limit`. It returns
+`output_path`, `exit_code`, `timed_out`, `elapsed_ms`, `signal`,
 and `output` with decoded text captured through completion. Output above 51,200
 bytes or 2,000 lines emits an advisory size event and remains available in full.
 The product chooses the shell and output formatting. Exec merges stdout and
@@ -117,11 +118,24 @@ log. Older receipts with embedded output replay that recorded output.
 Normal leader completion preserves intentional descendants and their output
 artifact. Exec concurrently reaps adopted descendants in that process group
 after returning the leader result. Cancellation through `Context.io` and
-timeouts kill the owned process group. Cleanup blocks cancellation and reaps the
+default timeout handling kill the owned process group. Cleanup blocks cancellation and reaps the
 leader and adopted group descendants before returning. Signal termination
 reports `exit_code = 128 + signal`, including a timeout's killed leader. Linux
 execution enables child subreaping in the embedding process. Exec waits only for
 its own leaders and process groups, never unrelated children.
+
+For non-interactive Bash, `foreground_timeout=true` sends SIGINT to the group
+and allows up to two seconds for the leader to exit before escalating. Linux
+checks group membership and the ignored SIGINT mask to preserve asynchronous
+jobs during escalation. Other systems treat surviving members as foreground.
+
+With `terminal_limit`, Exec snapshots the raw prefix separately from the live
+descriptor, collapses carriage-return progress frames and reports a null
+`exit_code` on signal termination. Above the specified UTF-16 length it also
+publishes a raw copy in the configured `snapshot_directory`. The product
+formats the omission marker. A cancelled terminal call may leave an observation
+keyed by the request ID for the owner to read after join. This observation
+cannot authorize replay or complete a keyed operation.
 
 Keep Exec at a stable address and use the same concurrent-capable I/O backend
 for all calls and `Exec.deinit(io, policy)`. Before deinit, stop new dispatch
@@ -133,9 +147,8 @@ host. It leaves no task using Exec, request storage, or the I/O backend. A
 reusable host must reap transferred children itself. A product preserving
 background jobs at process exit must select `.detach` immediately before exiting
 so the OS can reparent them. Constructor failure can select `.terminate`.
-Neither policy changes cancellation or timeout cleanup, which always kills and
-reaps the owned group. Neither policy waits for live descendants to finish
-naturally. Retained artifacts need an external retention policy and must not be
+Both policies preserve the selected timeout behavior and whole-group
+cancellation. Neither waits for live descendants to finish naturally. Retained artifacts need an external retention policy and must not be
 pruned while descendants can still write.
 
 The standalone `cpi-services` executable still registers persistent Process

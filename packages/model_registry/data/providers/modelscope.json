@@ -1,0 +1,107 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "modelscope",
+      "name": "ModelScope",
+      "base_url": "https://api-inference.modelscope.cn/v1",
+      "api_key_env": "MODELSCOPE_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "Qwen/Qwen3-235B-A22B-Instruct-2507",
+          "name": "Qwen3 235B A22B Instruct 2507",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3-235B-A22B-Thinking-2507",
+          "name": "Qwen3-235B-A22B-Thinking-2507",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+          "name": "Qwen3 30B A3B Instruct 2507",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3-30B-A3B-Thinking-2507",
+          "name": "Qwen3 30B A3B Thinking 2507",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3-Coder-30B-A3B-Instruct",
+          "name": "Qwen3 Coder 30B A3B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "ZhipuAI/GLM-4.5",
+          "name": "GLM-4.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 98304,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "ZhipuAI/GLM-4.6",
+          "name": "GLM-4.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 202752,
+          "max_output_tokens": 98304,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

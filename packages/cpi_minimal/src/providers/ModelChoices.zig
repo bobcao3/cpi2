@@ -42,7 +42,20 @@ const Builder = struct {
         const id = switch (target.record.kind) {
             .openai => "openai-subscription",
             .deepseek => "deepseek",
-            .compatible => if (target.reference) |p| p.id else "compatible",
+            .fireworks => switch (target.source) {
+                .saved => "fireworks",
+                .environment => "fireworks-env",
+                .pending => "fireworks-pending",
+                .current => "fireworks-current",
+            },
+            .compatible => blk: {
+                const base = if (target.reference) |p| p.id else "compatible";
+                break :blk switch (target.source) {
+                    .saved => if (target.reference != null) try std.fmt.allocPrint(self.a, "{s}-compatible", .{base}) else base,
+                    .pending => try std.fmt.allocPrint(self.a, "{s}-pending", .{base}),
+                    else => base,
+                };
+            },
         };
         var unique = id;
         var suffix: usize = 1;

@@ -13,20 +13,8 @@ fn line(bytes: []const u8, color: tui.Style) tui.Node {
     return .{ .text = .{ .bytes = bytes, .style = color } };
 }
 
-fn logo(comptime fg: []const u8, comptime blue: []const u8, comptime blue_bg: []const u8, comptime yellow: []const u8) [2][]const u8 {
-    const reset = "\x1b[0m";
-    return .{
-        fg ++ blue_bg ++ "▀" ++ reset ++ fg ++ "▀█" ++ reset ++ " ",
-        blue ++ "█▀" ++ reset ++ " " ++ yellow ++ "█" ++ reset,
-    };
-}
-
-pub fn appendHeader(a: Allocator, document: *Nodes, rows: []const UiPresentation.Row, truecolor: bool, show_logo: bool, palette: *const Theme.Palette) !void {
+pub fn appendHeader(a: Allocator, document: *Nodes, rows: []const UiPresentation.Row, palette: *const Theme.Palette) !void {
     if (rows.len == 0) return;
-    const mark = if (truecolor)
-        logo("\x1b[38;2;228;138;122m", "\x1b[38;2;79;142;179m", "\x1b[48;2;79;142;179m", "\x1b[38;2;234;182;93m")
-    else
-        logo("\x1b[38;5;174m", "\x1b[38;5;67m", "\x1b[48;5;67m", "\x1b[38;5;179m");
     const header = try a.alloc(tui.Node, rows.len);
     var dim_sgr: [96]u8 = undefined;
     var muted_sgr: [96]u8 = undefined;
@@ -38,9 +26,6 @@ pub fn appendHeader(a: Allocator, document: *Nodes, rows: []const UiPresentation
             continue;
         }
         var body: std.Io.Writer.Allocating = .init(a);
-        if (show_logo and row.mark != .none) {
-            try body.writer.print("{s} ", .{mark[if (row.mark == .title) 0 else 1]});
-        }
         for (row.spans) |span| {
             try body.writer.print("\x1b[0m{s}{s}", .{ if (span.role == .muted) muted else dim, span.text });
             if (span.role == .version) try body.writer.writeAll(version);

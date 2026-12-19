@@ -5,11 +5,15 @@ compaction behavior derive from
 [Pi](https://github.com/earendil-works/pi/tree/90b42bca6ed161b8e7ee40ceda9755205c2882ec),
 revision `90b42bca6ed161b8e7ee40ceda9755205c2882ec`. The native implementation
 adapts those contracts. Code-mode tool descriptions, discovery globals, MCP
-prompt layout, script-result formatting, startup artwork and skill presentation,
+prompt layout, script-result formatting, skill presentation,
 composer status borders, summary cards, session tree presentation, and footer
 layout are adapted from
 [Pi 1.6.1](https://github.com/earendil-works/pi/tree/v1.6.1). Minimal does not
 include Pi's extension system.
+
+The four default tool schemas, argument aliases, shell execution and result
+formatting follow the [Oppi extension](https://github.com/huggingface/oppi/blob/0448f034eb893195c502671191decb8e27c9215f/extension/oppi.ts).
+Minimal supplies its own system instructions and tool selection.
 
 The normalization tables in
 [`../services/src/text_normalize.zig`](../services/src/text_normalize.zig)

@@ -1,0 +1,55 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "klokintegration",
+      "name": "klokintegration.se",
+      "base_url": "https://api-gw.klok.ipaas.se/proxy/kloker-key/v1",
+      "api_key_env": "KLOKINTEGRATION_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "Kloker",
+          "name": "Kloker",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 50000,
+          "pricing": {
+            "input": 0.23,
+            "output": 1.16
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Kloker-Integration-Architect",
+          "name": "Kloker Integration Architect",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 50000,
+          "pricing": {
+            "input": 0.23,
+            "output": 1.16
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Kloker-Integration-Developer",
+          "name": "Kloker Integration Developer",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 50000,
+          "pricing": {
+            "input": 0.23,
+            "output": 1.16
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

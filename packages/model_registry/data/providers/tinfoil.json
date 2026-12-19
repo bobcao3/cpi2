@@ -1,0 +1,137 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "tinfoil",
+      "name": "Tinfoil",
+      "base_url": "https://inference.tinfoil.sh/v1",
+      "api_key_env": "TINFOIL_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "deepseek-v4-1-flash",
+          "name": "DeepSeek V4.1 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 0.6,
+            "output": 1.45,
+            "cache_read": 0.01
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemma4-31b",
+          "name": "Gemma 4 31B IT",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.4,
+            "output": 1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5-3",
+          "name": "GLM-5.3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 1.8,
+            "output": 5.75,
+            "cache_read": 0.45
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-oss-120b",
+          "name": "gpt-oss-120b",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-oss-safeguard-120b",
+          "name": "gpt-oss-safeguard-120b",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k3",
+          "name": "Kimi K3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 4,
+            "output": 20,
+            "cache_read": 0.6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k3-1-pro",
+          "name": "Kimi K3.1 Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 4,
+            "output": 20,
+            "cache_read": 0.4
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "llama3-3-70b",
+          "name": "Llama-3.3-70B-Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 1.75,
+            "output": 2.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "nomic-embed-text",
+          "name": "Nomic Embed Text v1.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "max_output_tokens": 768,
+          "pricing": {
+            "input": 0.016,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

@@ -1,0 +1,209 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "aixy",
+      "name": "Aixy",
+      "base_url": "https://api.aixy-gateway.com/v1",
+      "api_key_env": "AIXY_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "anthropic/claude-fable-5-1",
+          "name": "Claude Fable 5.1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 10,
+            "output": 50,
+            "cache_read": 0.25,
+            "cache_write": 12.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic/claude-haiku-5-5",
+          "name": "Claude Haiku 5.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.5,
+            "cache_read": 0.01,
+            "cache_write": 0.125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic/claude-opus-5-5",
+          "name": "Claude Opus 5.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 4,
+            "output": 20,
+            "cache_read": 0.2,
+            "cache_write": 5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic/claude-sonnet-5-5",
+          "name": "Claude Sonnet 5.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2,
+            "output": 10,
+            "cache_read": 0.1,
+            "cache_write": 2.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini/gemini-3.8-flash",
+          "name": "Gemini 3.8 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.75,
+            "output": 3.75,
+            "cache_read": 0.075
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini/gemini-4-argon",
+          "name": "Gemini 4 Argon",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 2,
+            "output": 10,
+            "cache_read": 0.1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai/gpt-5.6-luna",
+          "name": "GPT-5.6 Luna",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.2,
+            "output": 1.2,
+            "cache_read": 0.02,
+            "cache_write": 0.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai/gpt-5.6-sol",
+          "name": "GPT-5.6 Sol",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 4,
+            "output": 20,
+            "cache_read": 0.4,
+            "cache_write": 5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai/gpt-5.6-terra",
+          "name": "GPT-5.6 Terra",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2,
+            "output": 12,
+            "cache_read": 0.2,
+            "cache_write": 2.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai/gpt-6-astra",
+          "name": "GPT-6 Astra",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 10,
+            "output": 50,
+            "cache_read": 1,
+            "cache_write": 12.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai/gpt-6-luna",
+          "name": "GPT-6 Luna",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.5,
+            "cache_read": 0.01,
+            "cache_write": 0.125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai/gpt-6-sol",
+          "name": "GPT-6 Sol",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2,
+            "output": 10,
+            "cache_read": 0.2,
+            "cache_write": 2.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai/gpt-6.1-sol",
+          "name": "GPT-6.1 Sol",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2,
+            "output": 10,
+            "cache_read": 0.1,
+            "cache_write": 2.5
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

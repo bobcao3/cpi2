@@ -109,11 +109,11 @@ pub fn begin(self: *Self, kind: Auth.Kind, controller: *Controller) !Action {
         self.message = "Requesting OpenAI device login. Esc cancels.";
         return .device;
     }
-    if (kind == .deepseek) {
-        self.record.base_url = "https://api.deepseek.com";
+    if (kind == .deepseek or kind == .fireworks) {
+        self.record.base_url = if (kind == .deepseek) "https://api.deepseek.com" else "https://api.fireworks.ai/inference/v1";
         if (controller.settings.registry) |registry| {
             for (registry.providers()) |entry| {
-                if (!std.mem.eql(u8, entry.base_url, self.record.base_url)) continue;
+                if (!std.mem.eql(u8, std.mem.trimEnd(u8, entry.base_url, "/"), self.record.base_url)) continue;
                 for (entry.models) |model| {
                     if (!model.supports("openai-responses")) continue;
                     self.record.model = model.id;

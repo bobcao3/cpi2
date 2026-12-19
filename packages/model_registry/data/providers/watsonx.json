@@ -1,0 +1,81 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "watsonx",
+      "name": "watsonx.ai",
+      "base_url": "",
+      "api_key_env": "WATSONX_AI_APIKEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "ibm/granite-4-h-small",
+          "name": "Granite-4.0-H-Small",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.0636,
+            "output": 0.265
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "meta-llama/llama-3-3-70b-instruct",
+          "name": "Llama-3.3-70B-Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.7526,
+            "output": 0.7526
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "meta-llama/llama-4-maverick-17b-128e-instruct-fp8",
+          "name": "Llama 4 Maverick 17B 128E Instruct FP8",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.371,
+            "output": 1.484
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mistralai/mistral-small-3-1-24b-instruct-2503",
+          "name": "Mistral Small 3.1 24B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.106,
+            "output": 0.318
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai/gpt-oss-120b",
+          "name": "GPT OSS 120B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.159,
+            "output": 0.636
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

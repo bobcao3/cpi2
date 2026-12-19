@@ -65,17 +65,26 @@ Candidate and restored gateways retain their borrowed service contexts until
 close returns. This is manual source correspondence, not an atomic provider-swap
 action or a refinement theorem.
 
-The TUI owns a device-login future and a separate `model_registry.Refresh`
-cache. Device login owns a private credential-store descriptor and arena,
-persists authorization before publishing success, and does not mutate the UI's
-credential store. The UI reloads credentials after joining. Model discovery does
-not change the selected route, and closing the post-authorization picker retains
-the saved login. The registry cache uses the harness's already-bound credential
-targets; route removal and shutdown join discovery work before releasing its
-borrowed contexts. Closing a picker does not cancel work for a still-configured
+The TUI owns a device-login future, a route-bound `model_registry.Refresh`
+cache, and a `model_registry.CatalogRefresh` job group through a single
+`WorkspaceSession.Scope` / `TaskScope`. Every workspace-bound UI future is
+spawned through that scope. `WorkspaceSession.install` and `detach` first close
+the scope: `TaskScope.close` cancels and joins every UI job, login is canceled,
+and the registry refresh owners are deinitialized before the old Controller and
+its arena are released. Registry refresh jobs copy their reference metadata into
+job-owned memory and carry job-local warnings, delivering them to the UI thread
+after join; publication replaces immutable provider snapshots rather than
+mutating a borrowed record. Device login owns a private credential-store
+descriptor and arena, persists authorization before publishing success, and
+does not mutate the UI's credential store. The UI reloads credentials after
+joining. Model discovery does not change the selected route, and closing the
+post-authorization picker retains the saved login. Completed catalog updates
+apply on the UI event loop, invalidate route discovery, refresh the selected
+route metadata between turns, and update picker/completion data without changing
+an in-progress turn. Closing a picker does not cancel work for a still-configured
 route. These tasks are outside `SessionLifecycle`'s representative Worker job;
-the model does not verify discovery, OAuth, credential persistence, or
-refresh-token rotation.
+the model does not verify discovery, OAuth, credential persistence,
+refresh-token rotation, or catalog refresh.
 
 ## Minimal UI queue and process observation correspondence
 
@@ -613,9 +622,13 @@ produce `RequestConflict`. The model leaves the process's real external result
 unknown when no trustworthy receipt exists.
 
 Exec syncs the output log and its directory entry before writing the receipt.
-New receipts preserve the captured prefix length before decoding the output.
-Replay reads that prefix even if a descendant subsequently appends bytes. This
-is manual source correspondence for the receipt payload and log lifetime.
+New receipts preserve the captured prefix length. Replay reads that prefix
+even if a descendant subsequently appends bytes. With terminal capture, Exec
+copies the prefix to a private log and syncs it before publishing the receipt.
+Background writers retain the live descriptor. The optional user-facing copy
+can be removed without losing the replay data. Abort observations are separate
+from keyed receipts and do not change retry admission. This is manual source
+correspondence for the receipt payload and log lifetime.
 
 The model covers one sequential caller across crashes. Concurrent callers rely
 on the native exclusive-create contract. It does not verify that contract, key

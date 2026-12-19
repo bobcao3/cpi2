@@ -121,9 +121,12 @@ def _image_resize(value, path):
 
 
 def validate(document) -> dict[str, Any]:
-    _object(document, "catalog", ("version", "providers"), ("version", "providers"))
+    _object(document, "catalog", ("version", "override_scope", "providers"), ("version", "providers"))
     if type(document["version"]) is not int or document["version"] not in (1, 2):
         raise CatalogError("catalog.version: expected integer 1 or 2")
+    override_scope = document.get("override_scope", "model")
+    if override_scope not in ("model", "provider"):
+        raise CatalogError("catalog.override_scope: expected 'model' or 'provider'")
     legacy = document["version"] == 1
     providers, provider_ids = [], set()
     for index, raw_provider in enumerate(_array(document["providers"], "catalog.providers")):
@@ -182,7 +185,10 @@ def validate(document) -> dict[str, Any]:
             models.append(model)
         provider["models"] = sorted(models, key=lambda model: model["id"])
         providers.append(provider)
-    return {"version": 2, "providers": sorted(providers, key=lambda provider: provider["id"])}
+    result = {"version": 2, "providers": sorted(providers, key=lambda provider: provider["id"])}
+    if "override_scope" in document:
+        result["override_scope"] = override_scope
+    return result
 
 
 def _pairs(pairs):
@@ -475,7 +481,7 @@ def refresh(*, models_dev_input=None, openrouter_input=None, models_dev_retrieve
         converted[source] = convert_snapshot(source, snapshot, retrieved_at=timestamp)
         if not any(iter_models(converted[source])):
             raise CatalogError(f"{source}: refusing an empty public catalog")
-    providers = [provider for provider in converted["models.dev"]["providers"] if provider["id"] != "openrouter"]
+    providers = [provider for provider in converted["models.dev"]["providers"] if provider["id"] not in ("openrouter", "fireworks-ai")]
     providers.extend(converted["openrouter"]["providers"])
     import first_party
     direct = validate(first_party.convert(read_snapshot(first_party_input or first_party.RAW)))

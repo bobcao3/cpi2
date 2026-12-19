@@ -1,0 +1,89 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "ai-router",
+      "name": "AI-ROUTER",
+      "base_url": "https://api.ai-router.dev/v1",
+      "api_key_env": "AI_ROUTER_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "gpt-5.4",
+          "name": "GPT-5.4",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.5,
+            "output": 15,
+            "cache_read": 0.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-5.5",
+          "name": "GPT-5.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 30,
+            "cache_read": 0.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-5.6-luna",
+          "name": "GPT-5.6 Luna",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1,
+            "output": 6,
+            "cache_read": 0.1,
+            "cache_write": 1.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-5.6-sol",
+          "name": "GPT-5.6 Sol",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 30,
+            "cache_read": 0.5,
+            "cache_write": 6.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-5.6-terra",
+          "name": "GPT-5.6 Terra",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.5,
+            "output": 15,
+            "cache_read": 0.25,
+            "cache_write": 3.125
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

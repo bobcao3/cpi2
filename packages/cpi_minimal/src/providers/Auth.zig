@@ -16,7 +16,7 @@ pub const SizeSink = @import("session_protocol").Transaction.SizeSink;
 const expected_file_bytes = 1024 * 1024;
 const expected_response_bytes = 1024 * 1024;
 
-pub const Kind = enum { openai, deepseek, compatible };
+pub const Kind = enum { openai, deepseek, fireworks, compatible };
 pub const Record = struct {
     kind: Kind,
     base_url: []const u8,
@@ -306,7 +306,7 @@ pub fn kindFor(provider_value: *const Provider) Kind {
     return switch (provider_value.kind) {
         .deepseek => .deepseek,
         .openai_subscription => .openai,
-        .compatible => .compatible,
+        .compatible => if (std.mem.eql(u8, std.mem.trimEnd(u8, provider_value.base_url, "/"), registry.selection.fireworks.base_url)) .fireworks else .compatible,
     };
 }
 
@@ -315,7 +315,7 @@ pub fn providerOptions(record: Record) Provider.Options {
         .kind = switch (record.kind) {
             .deepseek => .deepseek,
             .openai => .openai_subscription,
-            .compatible => .compatible,
+            .fireworks, .compatible => .compatible,
         },
         .base_url = record.base_url,
         .model = record.model,
@@ -328,6 +328,7 @@ pub fn providerOptions(record: Record) Provider.Options {
 
 pub fn provider(a: Allocator, record: Record) !*Provider {
     if (record.kind == .deepseek and !std.mem.eql(u8, std.mem.trimEnd(u8, record.base_url, "/"), registry.selection.deepseek.base_url)) return error.InvalidBaseUrl;
+    if (record.kind == .fireworks and !std.mem.eql(u8, std.mem.trimEnd(u8, record.base_url, "/"), registry.selection.fireworks.base_url)) return error.InvalidBaseUrl;
     return providerWithEndpointOverride(a, record);
 }
 

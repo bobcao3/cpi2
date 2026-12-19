@@ -9,10 +9,20 @@ pub const Target = struct {
     record: Auth.Record,
     reference: ?*const registry.Provider,
     source: Source,
+    account_id: ?[]const u8 = null,
+
+    fn isFireworks(self: Target) bool {
+        return self.record.kind == .fireworks or sameEndpoint(self.record.base_url, registry.selection.fireworks.base_url);
+    }
+
+    pub fn setDiscoveryAccount(self: *Target, environment: ?*const std.process.Environ.Map) void {
+        if (self.isFireworks()) self.account_id = if (environment) |env| env.get("FIREWORKS_ACCOUNT_ID") orelse "fireworks" else "fireworks";
+    }
 
     pub fn discovery(self: Target) registry.discovery.Target {
         const r = self.record;
-        return .{ .reference = self.reference, .route = .{ .base_url = r.base_url, .kind = if (r.kind == .openai) .codex else .standard, .token = r.token, .account_id = r.account_id } };
+        const kind: registry.discovery.Kind = if (self.isFireworks()) .fireworks else if (r.kind == .openai) .codex else .standard;
+        return .{ .reference = self.reference, .route = .{ .base_url = r.base_url, .kind = kind, .token = r.token, .account_id = if (kind == .fireworks) self.account_id else r.account_id } };
     }
 };
 
@@ -58,12 +68,12 @@ pub fn collect(a: std.mem.Allocator, catalog: ?*const registry.Registry, store: 
                 for (c.providers()) |other| {
                     if (std.mem.eql(u8, other.api_key_env, p.api_key_env) and !sameEndpoint(other.base_url, base)) break;
                 } else {
-                    try add(a, &targets, catalog, only, .{ .kind = if (std.mem.eql(u8, p.id, "deepseek")) .deepseek else .compatible, .base_url = base, .model = "unconfigured", .token = token }, .environment, p);
+                    try add(a, &targets, catalog, only, .{ .kind = if (std.mem.eql(u8, p.id, "deepseek")) .deepseek else if (std.mem.eql(u8, p.id, "fireworks")) .fireworks else .compatible, .base_url = base, .model = "unconfigured", .token = token }, .environment, p);
                 }
                 continue;
             }
             if (codex and !sameEndpoint(base, @import("agent").provider.codex_base_url)) continue;
-            const record: Auth.Record = .{ .kind = if (codex) .openai else if (std.mem.eql(u8, p.id, "deepseek")) .deepseek else .compatible, .base_url = base, .account_id = if (codex) env.get("CHATGPT_ACCOUNT_ID") orelse continue else null, .model = "unconfigured", .token = token };
+            const record: Auth.Record = .{ .kind = if (codex) .openai else if (std.mem.eql(u8, p.id, "deepseek")) .deepseek else if (std.mem.eql(u8, p.id, "fireworks")) .fireworks else .compatible, .base_url = base, .account_id = if (codex) env.get("CHATGPT_ACCOUNT_ID") orelse continue else null, .model = "unconfigured", .token = token };
             try add(a, &targets, catalog, only, record, .environment, if (explicit or sameEndpoint(base, p.base_url)) p else null);
         };
         // The conventional environment route works even with a catalog that
@@ -74,13 +84,14 @@ pub fn collect(a: std.mem.Allocator, catalog: ?*const registry.Registry, store: 
         {
             if (env.get("OPENAI_API_KEY")) |token| {
                 const base = (if (selected == null) store.base_url_override else null) orelse env.get("OPENAI_BASE_URL") orelse registry.selection.openai.base_url;
-                const kind: Auth.Kind = if (sameEndpoint(base, registry.selection.deepseek.base_url)) .deepseek else .compatible;
+                const kind: Auth.Kind = if (sameEndpoint(base, registry.selection.deepseek.base_url)) .deepseek else if (sameEndpoint(base, registry.selection.fireworks.base_url)) .fireworks else .compatible;
                 try add(a, &targets, catalog, only, .{ .kind = kind, .base_url = base, .model = "unconfigured", .token = token }, .environment, null);
             }
         }
     }
     for (store.document.profiles) |r| try add(a, &targets, catalog, only, r, .saved, null);
     if (current) |r| try add(a, &targets, catalog, only, r, .current, null);
+    for (targets.items) |*target| target.setDiscoveryAccount(store.environment);
     return targets.items;
 }
 

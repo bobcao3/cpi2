@@ -1,0 +1,76 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "neosmith",
+      "name": "NeoSmith",
+      "base_url": "https://router.neosmith.ai/v1",
+      "api_key_env": "NEOSMITH_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "neosmith.intelligent-basic",
+          "name": "NeoSmith Basic",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.17,
+            "output": 4.37,
+            "cache_read": 0.22,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "neosmith.intelligent-maestro",
+          "name": "NeoSmith Maestro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.4,
+            "output": 12,
+            "cache_read": 0.35,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "neosmith.intelligent-pro",
+          "name": "NeoSmith Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.81,
+            "output": 8.39,
+            "cache_read": 0.3,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "neosmith.neolite",
+          "name": "NeoSmith NeoLite",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 512000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.4,
+            "cache_read": 0.08,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

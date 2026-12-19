@@ -171,7 +171,7 @@ const Job = struct {
     wake: *UiWake,
     allocator: std.mem.Allocator,
     action: union(enum) { prompt: Controller.Prepared, continue_turn: []const u8, reset: []const u8, compact: []const u8, branch_summary: Branch, recover },
-    future: Io.Future(void) = undefined,
+    future: WorkspaceSession.TaskScope.Future(void) = undefined,
     done: Io.Event = .unset,
     failure: ?anyerror = null,
     compaction_result: ?Controller.ManualCompactionResult = null,
@@ -363,7 +363,6 @@ const App = struct {
     supports_images: bool = false,
     composer_padding: u16 = 0,
     last_escape: ?Io.Timestamp = null,
-    startup_logo: bool,
     tool_expansions: std.StringHashMapUnmanaged(void) = .empty,
     pointer_press: ?PointerPress = null,
     url_launches: Io.Group = .init,
@@ -373,16 +372,16 @@ const App = struct {
     auth: *Auth.Store,
     auth_revision_seen: u64 = 0,
     dialog: ?*Dialogs = null,
-    auth_job: ?*Auth.DeviceJob = null,
     device_code_shown: bool = false,
     completion: ?Completion = null,
     file_lookup: ?*Completion.Lookup = null,
     completion_press: ?struct { item: usize, row: u32, column: u32 } = null,
     routes_arena: std.heap.ArenaAllocator,
     model_routes: []const ModelRoutes.Target = &.{},
-    discovery: registry.Refresh,
+    scope: *WorkspaceSession.Scope,
     routes_dirty: bool = true,
     requested_model: ?[]const u8 = null,
+    metadata_refresh_pending: bool = false,
     notice: []const u8 = "",
     model: []const u8 = "",
     path: []const u8 = "",
@@ -582,7 +581,7 @@ const App = struct {
             try self.transcript.ensureUnusedCapacity(self.a, 1);
             running = try self.ownEvent(.{ .kind = .user_shell, .text = prefix.command, .name = if (prefix.excluded) "excluded" else "" });
         }
-        const job = try ShellInput.Job.start(self.a, self.controller, self.mailbox.wake, prefix, deferred);
+        const job = try ShellInput.Job.start(self.a, &self.scope.tasks, self.controller, self.mailbox.wake, prefix, deferred);
         self.user_shell = job;
         if (!deferred) {
             running.call_id = &job.id;
@@ -904,7 +903,7 @@ const App = struct {
         const job = try self.a.create(Job);
         errdefer self.a.destroy(job);
         job.* = .{ .allocator = self.a, .controller = self.controller, .io = self.io, .wake = self.mailbox.wake, .action = action };
-        job.future = try self.io.concurrent(Job.work, .{job});
+        try self.scope.tasks.spawn(&job.future, Job.work, .{job});
         self.job = job;
         self.started = Io.Timestamp.now(self.io, .awake);
         self.retry_display = null;
@@ -1110,6 +1109,7 @@ const App = struct {
         }
         if (encoded_args) |encoded| stream.edit_preview = EditPreview.start(
             self.a,
+            &self.scope.tasks,
             self.io,
             self.mailbox.wake,
             self.controller.settings.workspace,
@@ -1582,7 +1582,7 @@ const App = struct {
             .new => try self.replaceSession(.new),
             .@"resume" => {
                 if (arg.len == 0) {
-                    self.session_selector = try SessionSelector.open(self.a, self.io, .{
+                    self.session_selector = try SessionSelector.open(self.a, &self.scope.tasks, self.io, .{
                         .directory = self.controller.settings.session_directory,
                         .root = self.controller.settings.session_root,
                         .workspace = self.controller.settings.workspace,
@@ -1605,7 +1605,7 @@ const App = struct {
             },
             .forget => {
                 const kind = std.meta.stringToEnum(Auth.Kind, arg) orelse {
-                    self.notice = "Use /forget openai, /forget deepseek, or /forget compatible.";
+                    self.notice = "Use /forget openai, /forget deepseek, /forget fireworks, or /forget compatible.";
                     return false;
                 };
                 self.dialog = try Dialogs.create(self.a, .confirm);
@@ -1826,11 +1826,7 @@ const App = struct {
         if (replacement.workspace != null) {
             var candidate = try self.workspace_runtime.build(replacement);
             defer candidate.deinit();
-            self.closeDialog();
             self.clearCompletion();
-            self.discovery.deinit();
-            self.discovery = newDiscovery(self.a, self.io, self.mailbox.wake);
-            self.auth.size_warnings = candidate.controller.authSizeSink();
             self.workspace_runtime.install(&candidate);
             self.controller = self.workspace_runtime.current;
             self.editor.history_source = .{ .context = self.controller, .readOwned = promptHistory };
@@ -1863,7 +1859,8 @@ const App = struct {
         try routes.appendSlice(a, configured);
         if (self.dialog) |dialog| if (dialog.record.token.len != 0 and (dialog.step == .models or dialog.step == .custom)) {
             const pending = try Auth.cloneRecord(a, dialog.record);
-            const target: ModelRoutes.Target = .{ .record = pending, .source = .pending, .reference = if (catalog) |c| c.endpoint(pending.base_url) else null };
+            var target: ModelRoutes.Target = .{ .record = pending, .source = .pending, .reference = if (catalog) |c| c.endpoint(pending.base_url) else null };
+            target.setDiscoveryAccount(self.auth.environment);
             for (routes.items) |*route| {
                 if (!ModelRoutes.same(route.record, pending)) continue;
                 route.record = pending;
@@ -1873,56 +1870,101 @@ const App = struct {
         };
         const targets = try a.alloc(registry.discovery.Target, routes.items.len);
         for (routes.items, targets) |route, *target| target.* = route.discovery();
-        try self.discovery.reconcile(targets);
+        try self.scope.discovery.reconcile(targets);
         self.routes_arena.deinit();
         self.routes_arena = next;
         self.model_routes = routes.items;
         self.routes_dirty = false;
         return true;
     }
+    fn syncCatalogRefresh(self: *App) !void {
+        var scratch: std.heap.ArenaAllocator = .init(self.a);
+        defer scratch.deinit();
+        const a = scratch.allocator();
+        var targets: std.ArrayList(registry.CatalogRefresh.Target) = .empty;
+        var seen: std.StringHashMapUnmanaged(void) = .empty;
+        const catalog = self.controller.settings.registry orelse return;
+        for (self.model_routes) |route| {
+            const reference = route.reference orelse continue;
+            if (!registry.providers.hasPublicCatalog(reference.id)) continue;
+            if (catalog.find(reference.id) == null) continue;
+            if ((try seen.getOrPut(a, reference.id)).found_existing) continue;
+            try targets.append(a, .{ .provider_id = reference.id });
+        }
+        for (registry.providers.definitions) |definition| {
+            if (!registry.providers.hasPublicCatalog(definition.id)) continue;
+            if (catalog.find(definition.id) == null) continue;
+            if ((try seen.getOrPut(a, definition.id)).found_existing) continue;
+            try targets.append(a, .{ .provider_id = definition.id });
+        }
+        try self.scope.catalog_refresh.reconcile(targets.items);
+    }
     fn updateDiscovery(self: *App) !?Io.Timestamp {
-        const routes_changed = try self.syncRoutes();
-        const update = self.discovery.advance(self.controller.authSizeSink());
-        if (routes_changed or update.changed) self.updateModelDialog() catch |err| self.reportError(err);
-        if (update.changed) if (self.completion) |menu| {
+        var routes_changed = try self.syncRoutes();
+        try self.syncCatalogRefresh();
+        const catalog_update: registry.CatalogRefresh.Update = if (self.controller.settings.registry) |catalog|
+            self.scope.catalog_refresh.advance(catalog, self.scope.warnings)
+        else
+            .{};
+        if (catalog_update.changed) {
+            self.scope.discovery.trigger();
+            self.routes_dirty = true;
+            routes_changed = (try self.syncRoutes()) or routes_changed;
+        }
+        const update = self.scope.discovery.advance(self.scope.warnings);
+        self.scope.drainWarnings(self.controller.authSizeSink());
+        if (update.changed or catalog_update.changed) self.metadata_refresh_pending = true;
+        if (self.metadata_refresh_pending and self.job == null) {
+            const refreshed = self.controller.refreshRegistryMetadata() catch |err| blk: {
+                self.reportError(err);
+                break :blk true;
+            };
+            if (refreshed) self.metadata_refresh_pending = false;
+        }
+        if (catalog_update.failures != 0 and self.notice.len == 0) self.notice = "Some public model catalogs could not be refreshed.";
+        if (routes_changed or update.changed or catalog_update.changed) self.updateModelDialog() catch |err| self.reportError(err);
+        if (update.changed or catalog_update.changed) if (self.completion) |menu| {
             if (menu.match.kind == .argument and menu.match.kind.argument == .model)
                 self.refreshCompletion(false, false) catch |err| self.reportError(err);
         };
-        return update.deadline;
+        var deadline = update.deadline;
+        if (catalog_update.deadline) |due| {
+            if (deadline == null or due.compare(.lt, deadline.?)) deadline = due;
+        }
+        return deadline;
     }
     fn updateModelDialog(self: *App) !void {
         const dialog = self.dialog orelse return;
         if (dialog.step != .models and dialog.step != .custom) return;
         const pending_only = dialog.record.token.len != 0;
+        var fetching = false;
         for (self.model_routes, 0..) |route, i| {
             if ((route.source == .pending) != pending_only) continue;
-            if (self.discovery.offer(i) == null) {
-                try dialog.setModels(&.{});
-                dialog.message = "Fetching provider model lists. Esc closes picker.";
-                return;
-            }
+            if (self.scope.discovery.offer(i) == null) fetching = true;
         }
         var scratch: std.heap.ArenaAllocator = .init(self.a);
         defer scratch.deinit();
         const a = scratch.allocator();
-        const choices = try ModelChoices.project(a, self.model_routes, &self.discovery, pending_only);
+        const choices = try ModelChoices.project(a, self.model_routes, &self.scope.discovery, pending_only);
         const labels = try a.alloc([]const u8, choices.len);
         for (choices, labels) |choice, *label| label.* = choice.label;
         try dialog.setModels(labels);
-        dialog.message = if (labels.len == 0) "No listed models. Ctrl+N enters a custom ID." else "Select provider / model. Type to filter.";
+        dialog.message = if (labels.len == 0)
+            if (fetching) "Fetching provider model lists. Esc closes picker." else "No listed models. Ctrl+N enters a custom ID."
+        else if (fetching) "Fetching provider model lists; showing current catalog. Esc closes picker." else "Select provider / model. Type to filter.";
         for (self.model_routes, 0..) |route, i| {
             if ((route.source == .pending) != pending_only) continue;
-            if (self.discovery.offer(i).?.fallback_reason != null) {
+            if (self.scope.discovery.offer(i)) |offer| if (offer.fallback_reason != null) {
                 dialog.message = "Discovery unavailable for some routes; showing local fallback choices.";
                 break;
-            }
+            };
         }
-        if (self.requested_model) |name| {
+        if (self.requested_model) |name| if (!fetching) {
             self.requested_model = null;
             if (try ModelChoices.lookup(choices, name)) |choice| {
                 try self.acceptChoice(choice);
             } else dialog.message = "Model not listed. Select a listed model or use Ctrl+N for a custom ID.";
-        }
+        };
     }
     fn refreshCompletion(self: *App, force_paths: bool, explicit_tab: bool) !void {
         return self.showCompletion(Completion.context(&self.presentation, self.editor.text()[0..self.editor.cursor], force_paths), explicit_tab);
@@ -1949,6 +1991,7 @@ const App = struct {
             self.clearCompletion();
             self.file_lookup = try Completion.Lookup.start(
                 self.a,
+                &self.scope.tasks,
                 self.io,
                 self.mailbox.wake.notification(),
                 m,
@@ -1970,7 +2013,7 @@ const App = struct {
                 .model => {
                     try self.syncAuth();
                     _ = try self.syncRoutes();
-                    const choices = try ModelChoices.project(a, self.model_routes, &self.discovery, false);
+                    const choices = try ModelChoices.project(a, self.model_routes, &self.scope.discovery, false);
                     for (choices) |choice| {
                         const search = try std.fmt.allocPrint(a, "{s} {s} {s} {s} {s} {s}", .{
                             choice.model_id,
@@ -1993,7 +2036,7 @@ const App = struct {
                 .login => {
                     // Alphabetical provider names, with fuzzy ranking over the ID,
                     // name, authentication type, and displayed type.
-                    for ([_]Auth.Kind{ .deepseek, .openai, .compatible }) |kind| {
+                    for ([_]Auth.Kind{ .deepseek, .openai, .fireworks, .compatible }) |kind| {
                         const provider = self.presentation.pickers.dialog.provider(kind);
                         const name = @tagName(kind);
                         const desc = try std.fmt.allocPrint(a, "{s} · {s}", .{ provider.label, provider.type_label });
@@ -2072,8 +2115,7 @@ const App = struct {
     }
 
     fn closeDialog(self: *App) void {
-        if (self.auth_job) |job| job.destroy(self.a);
-        self.auth_job = null;
+        self.scope.cancelLogin();
         if (self.dialog) |dialog| {
             dialog.destroy();
             self.clipboard_modal_lifetime +%= 1;
@@ -2084,7 +2126,7 @@ const App = struct {
     }
     fn currentRecord(self: *App, a: std.mem.Allocator) !Auth.Record {
         const provider = try self.controller.providerSnapshot(a);
-        return .{ .kind = Auth.kindFor(&provider), .base_url = provider.base_url, .model = provider.model, .token = provider.api_key, .account_id = provider.account_id };
+        return .{ .kind = self.controller.settings.saved_profile orelse Auth.kindFor(&provider), .base_url = provider.base_url, .model = provider.model, .token = provider.api_key, .account_id = provider.account_id };
     }
     fn selectChoice(self: *App, choice: ModelChoices.Choice) !bool {
         if (choice.source == .saved or choice.source == .pending) {
@@ -2093,9 +2135,9 @@ const App = struct {
         }
         var scratch: std.heap.ArenaAllocator = .init(self.a);
         defer scratch.deinit();
-        if (ModelRoutes.same(try self.currentRecord(scratch.allocator()), choice.record) and !self.controller.settings.refresh_saved_auth) return self.commitModel(choice.model_id, choice.observed);
+        if (ModelRoutes.same(try self.currentRecord(scratch.allocator()), choice.record) and self.controller.settings.saved_profile == null) return self.commitModel(choice.model_id, choice.observed);
         const next = try Auth.providerWithEndpointOverride(self.controller.a, choice.record);
-        try self.controller.setProvider(next, .environment, choice.observed);
+        try self.controller.setProvider(next, null, choice.observed);
         self.outcome_visible = false;
         self.auth.configured = true;
         self.closeDialog();
@@ -2119,7 +2161,7 @@ const App = struct {
     fn finishLogin(self: *App, credential: Auth.Record, observed: ?registry.Model) !void {
         const next = try Auth.provider(self.controller.a, credential);
         try self.auth.remember(credential);
-        try self.controller.setProvider(next, .saved, observed);
+        try self.controller.setProvider(next, credential.kind, observed);
         const remembered_default = if (self.auth.save(credential)) |_| true else |_| false;
         self.auth.configured = true;
         self.outcome_visible = false;
@@ -2164,7 +2206,7 @@ const App = struct {
             .forget => |kind| {
                 const logout = self.dialog.?.step == .logout;
                 try self.auth.forget(kind);
-                if (kind == .openai) self.controller.settings.refresh_saved_auth = false;
+                if (kind == .openai and self.controller.settings.saved_profile == kind) self.controller.settings.saved_profile = null;
                 self.closeDialog();
                 self.routes_dirty = true;
                 if (logout) {
@@ -2174,12 +2216,12 @@ const App = struct {
             },
             .device => {
                 self.device_code_shown = false;
-                self.auth_job = try Auth.DeviceJob.start(self.a, self.io, self.auth, self.controller.authSizeSink(), self.notification());
+                try self.scope.startLogin(self.auth, self.notification());
             },
             .select_model => |name| {
                 var scratch: std.heap.ArenaAllocator = .init(self.a);
                 defer scratch.deinit();
-                const choices = try ModelChoices.project(scratch.allocator(), self.model_routes, &self.discovery, self.dialog.?.record.token.len != 0);
+                const choices = try ModelChoices.project(scratch.allocator(), self.model_routes, &self.scope.discovery, self.dialog.?.record.token.len != 0);
                 const choice = (try ModelChoices.lookup(choices, name)) orelse return error.UnknownRegistryModel;
                 try self.acceptChoice(choice);
             },
@@ -2195,10 +2237,10 @@ const App = struct {
         };
     }
     fn settleAuthInner(self: *App) !void {
-        const job = self.auth_job orelse return;
+        const job = self.scope.auth_job orelse return;
         if (!job.done.isSet()) return;
         job.future.await(self.io);
-        self.auth_job = null;
+        self.scope.auth_job = null;
         defer job.destroy(self.a);
         const dialog = self.dialog orelse return;
         if (job.failure) |err| {
@@ -2222,6 +2264,10 @@ const App = struct {
             self.notice = "Use /login to configure a provider before selecting a model.";
             return;
         }
+        self.scope.catalog_refresh.trigger();
+        self.scope.discovery.trigger();
+        self.routes_dirty = true;
+        _ = try self.syncRoutes();
         self.dialog = try Dialogs.create(self.a, .models);
         errdefer self.closeDialog();
         self.requested_model = if (requested) |name| try self.dialog.?.copy(name) else null;
@@ -2744,7 +2790,7 @@ const App = struct {
                         .syntax = &self.syntax,
                         .presentation = &self.presentation,
                         .images = if (image_protocol != null and event.images.len != 0) .{
-                            .previews = try self.tool_images.get(self.a, self.controller, self.mailbox.wake.notification(), event, image_protocol.?, screen.mode != .fullscreen and !interactive),
+                            .previews = try self.tool_images.get(self.a, &self.scope.tasks, self.controller, self.mailbox.wake.notification(), event, image_protocol.?, screen.mode != .fullscreen and !interactive),
                             .protocol = image_protocol.?,
                             .cell_width = screen.options.cell_width,
                             .cell_height = screen.options.cell_height,
@@ -2829,7 +2875,7 @@ const App = struct {
             .full => if (self.expanded) self.presentation.startup.expanded else self.presentation.startup.compact,
         };
         const palette = &self.theme.palette;
-        try StartupView.appendHeader(a, nodes, rows, self.theme.truecolor, self.startup_logo, palette);
+        try StartupView.appendHeader(a, nodes, rows, palette);
         try StartupView.appendSkills(a, nodes, &self.controller.skills, self.home, palette, self.quiet_startup == .full, self.expanded);
     }
 
@@ -2913,7 +2959,7 @@ const App = struct {
         self.composer_padding = @min(self.preferences.editorPadding(), (columns -| 1) / 2);
         self.composer_rows = 0;
         if (self.dialog) |dialog| {
-            if (self.auth_job) |job| {
+            if (self.scope.auth_job) |job| {
                 job.mutex.lockUncancelable(self.io);
                 defer job.mutex.unlock(self.io);
                 if (job.code.len != 0 and !self.device_code_shown) {
@@ -3542,7 +3588,7 @@ const App = struct {
             .context_window = if (self.auth.configured) self.controller.settings.context_window else 0,
             .auto_compact = self.controller.runPolicy().auto_compact,
             .model = if (self.auth.configured) self.model else "no-model",
-            .provider = if (self.auth.configured and ModelChoices.hasMultipleProviders(self.model_routes, &self.discovery)) provider.id else null,
+            .provider = if (self.auth.configured and ModelChoices.hasMultipleProviders(self.model_routes, &self.scope.discovery)) provider.id else null,
             .thinking = self.controller.selected_effort,
             .subscription = self.auth.configured and provider.subscription,
         });
@@ -3747,7 +3793,9 @@ pub const StartupSelection = struct { session: Controller.SavedSession, workspac
 pub fn selectStartupSession(a: std.mem.Allocator, gpa: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map, source: @import("../session.zig").SessionIndex.Source, hardware: bool, resources: Theme.Resources, theme: ?[]const u8, pickers: *const UiPresentation.Pickers) !?StartupSelection {
     var startup = try StartupScreen.start(gpa, io, environ, resources, theme);
     defer startup.stop();
-    var selector = try SessionSelector.open(gpa, io, source, .{});
+    var tasks: WorkspaceSession.TaskScope = .{ .io = io };
+    defer tasks.close();
+    var selector = try SessionSelector.open(gpa, &tasks, io, source, .{});
     defer selector.deinit();
     selector.allow_rename = false;
     var frame: std.heap.ArenaAllocator = .init(gpa);
@@ -3829,15 +3877,6 @@ pub const Options = struct {
     run_defaults: Controller.RunPolicy = .{},
 };
 
-fn newDiscovery(a: std.mem.Allocator, io: Io, wake: *UiWake) registry.Refresh {
-    return .{
-        .a = a,
-        .io = io,
-        .wake = .{ .context = wake, .notify = UiWake.notifyContext },
-        .policy = .{ .fresh_for = .fromSeconds(300), .retry_after = .fromSeconds(30), .parallelism = 4 },
-    };
-}
-
 pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map, runtime: *WorkspaceSession, auth: *Auth.Store, initial: @import("../session.zig").StartupFiles.Inputs, options: Options) anyerror!void {
     const controller = runtime.current;
     var arena = std.heap.ArenaAllocator.init(a);
@@ -3873,7 +3912,7 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
         .workspace_runtime = runtime,
         .auth = auth,
         .routes_arena = .init(a),
-        .discovery = newDiscovery(a, io, &wake),
+        .scope = runtime.attach(a, &wake),
         .mailbox = .{ .a = a, .io = io, .wake = &wake, .timed = timings != null },
         .editor = .initWithEditingHistory(a),
         .syntax = .{ .allocator = a, .styles = presentation.syntax },
@@ -3886,9 +3925,9 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
         .preferences = preferences,
         .run_defaults = options.run_defaults,
         .thinking = !(preferences.hide_thinking orelse false),
-        .startup_logo = builtin.os.tag != .macos or !std.mem.eql(u8, environ.get("TERM_PROGRAM") orelse "", "Apple_Terminal"),
         .wheel = .{ .accelerate = !native_wheel },
     };
+    auth.size_warnings = app.scope.warnings;
     app.syntax.palette = &app.theme.palette;
     app.editor.history_source = .{ .context = controller, .readOwned = promptHistory };
     defer {
@@ -3902,7 +3941,7 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
         app.closeMissingWorkspace();
         app.clearCompletion();
         app.closeTranscriptSearch();
-        app.discovery.deinit();
+        runtime.detach();
         app.routes_arena.deinit();
         app.editor.deinit();
         app.theme.deinit(a);

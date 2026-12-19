@@ -1,0 +1,58 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "abliteration-ai",
+      "name": "abliteration.ai",
+      "base_url": "https://api.abliteration.ai/v1",
+      "api_key_env": "ABLIT_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "abliterated-model",
+          "name": "Abliterated Model",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 150000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 3,
+            "output": 3,
+            "cache_read": 0.3
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "abliterated-model-large",
+          "name": "Abliterated Model Large",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 999990,
+          "pricing": {
+            "input": 5,
+            "output": 5,
+            "cache_read": 0.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "abliterated-model-large-v2",
+          "name": "Abliterated Model Large V2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 999990,
+          "pricing": {
+            "input": 5,
+            "output": 5,
+            "cache_read": 0.5
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

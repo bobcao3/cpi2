@@ -1,0 +1,231 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "auriko",
+      "name": "Auriko",
+      "base_url": "https://api.auriko.ai/v1",
+      "api_key_env": "AURIKO_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "claude-opus-4-6",
+          "name": "Claude Opus 4.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 25,
+            "cache_read": 0.5,
+            "cache_write": 6.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-opus-4-7",
+          "name": "Claude Opus 4.7",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 25,
+            "cache_read": 0.5,
+            "cache_write": 6.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-sonnet-4-6",
+          "name": "Claude Sonnet 4.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 3,
+            "output": 15,
+            "cache_read": 0.3,
+            "cache_write": 3.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4-flash",
+          "name": "DeepSeek V4 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 0.14,
+            "output": 0.28,
+            "cache_read": 0.0028
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4-pro",
+          "name": "DeepSeek V4 Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 1.32,
+            "output": 3.96,
+            "cache_read": 0.044
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini-2.5-flash",
+          "name": "Gemini 2.5 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.3,
+            "output": 2.5,
+            "cache_read": 0.03
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini-2.5-pro",
+          "name": "Gemini 2.5 Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 1.25,
+            "output": 10,
+            "cache_read": 0.125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini-3.1-pro-preview",
+          "name": "Gemini 3.1 Pro Preview",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 2,
+            "output": 12,
+            "cache_read": 0.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.1",
+          "name": "GLM-5.1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 1.4,
+            "output": 4.4,
+            "cache_read": 0.26
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "grok-4.3",
+          "name": "Grok 4.3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 30000,
+          "pricing": {
+            "input": 1.25,
+            "output": 2.5,
+            "cache_read": 0.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k2.5",
+          "name": "Kimi K2.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 0.45,
+            "output": 2.25,
+            "cache_read": 0.07
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k2.6",
+          "name": "Kimi K2.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 0.95,
+            "output": 4,
+            "cache_read": 0.16
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "minimax-m2-7",
+          "name": "MiniMax-M2.7",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 204800,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.3,
+            "output": 1.2,
+            "cache_read": 0.06,
+            "cache_write": 0.375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "minimax-m2-7-highspeed",
+          "name": "MiniMax-M2.7-highspeed",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 204800,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.4,
+            "cache_read": 0.06,
+            "cache_write": 0.375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen-3.6-plus",
+          "name": "Qwen3.6 Plus",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.5,
+            "output": 3,
+            "cache_read": 0.1
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

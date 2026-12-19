@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "lynkr",
+      "name": "Lynkr",
+      "base_url": "http://127.0.0.1:8081/v1",
+      "api_key_env": "LYNKR_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "lynkr-auto",
+          "name": "Lynkr Auto (complexity routing)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

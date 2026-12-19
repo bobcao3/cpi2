@@ -1,0 +1,145 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "daoxe",
+      "name": "DaoXE",
+      "base_url": "https://daoxe.com/v1",
+      "api_key_env": "DAOXE_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "claude-haiku-4-5-20251001",
+          "name": "Claude Haiku 4.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 1,
+            "output": 5,
+            "cache_read": 0.1,
+            "cache_write": 5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-opus-4-8",
+          "name": "Claude Opus 4.8",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 25,
+            "cache_read": 0.5,
+            "cache_write": 6.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-sonnet-4-6",
+          "name": "Claude Sonnet 4.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 3,
+            "output": 15,
+            "cache_read": 0.3,
+            "cache_write": 3.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini-3.1-pro-preview",
+          "name": "Gemini 3.1 Pro Preview",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 2,
+            "output": 12,
+            "cache_read": 0.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-5.4",
+          "name": "GPT-5.4",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.5,
+            "output": 15,
+            "cache_read": 0.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-5.5",
+          "name": "GPT-5.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 30,
+            "cache_read": 0.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "grok-4.3",
+          "name": "Grok 4.3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 30000,
+          "pricing": {
+            "input": 1.25,
+            "output": 2.5,
+            "cache_read": 0.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "grok-4.5",
+          "name": "Grok 4.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 500000,
+          "max_output_tokens": 500000,
+          "pricing": {
+            "input": 2,
+            "output": 6,
+            "cache_read": 0.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k2.5",
+          "name": "Kimi K2.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 4,
+            "output": 16,
+            "cache_read": 0.8
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

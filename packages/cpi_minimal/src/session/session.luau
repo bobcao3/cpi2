@@ -158,6 +158,7 @@ local function sessionGraph()
     end
     local function present(value) return value ~= nil and value ~= agent.decode('null') end
     if ctx.session == nil then
+        options.config.instructions = '' -- Filled after restoring the active tools.
         ctx.session = {revision=0, next_id=1, head=options.conversation_head, config=options.config, context_tokens=0}
     end
     local s = ctx.session
@@ -207,7 +208,7 @@ local function sessionGraph()
             or type(s.run.overflow_attempted) ~= 'boolean' or type(s.run.input_id) ~= 'string' then invalid() end
         local runFields = {phase=true, pending=true, overflow_attempted=true, input_id=true, restarts=true, response_id=true, retry_safe=true, retry=true, joined=true,
             handoff=true, terminate_round=true, owner=true, first=true, inbox_owner=true, model_selection=true, skip_threshold_compaction=true,
-            tool_preflight=true, tool_prepared=true, tool_result=true, generation_hook=true, request_messages=true, model_view=true}
+            tool_delivery=true, tool_preflight=true, tool_prepared=true, tool_result=true, generation_hook=true, request_messages=true, model_view=true}
         for key in pairs(s.run) do if runFields[key] ~= true then invalid() end end
         if s.run.restarts ~= nil and not integer(s.run.restarts, 0) then invalid() end
         if s.run.response_id ~= nil and type(s.run.response_id) ~= 'string' then invalid() end
@@ -233,6 +234,7 @@ local function sessionGraph()
         for _, call in ipairs(s.run.pending) do
             if type(call) ~= 'table' or type(call.name) ~= 'string' or type(call.call_id) ~= 'string' or call.arguments == nil then invalid() end
         end
+        if s.run.tool_delivery ~= nil and type(s.run.tool_delivery) ~= 'string' then invalid() end
         if s.run.tool_preflight ~= nil and s.run.tool_preflight ~= true then invalid() end
         if s.run.tool_prepared ~= nil and s.run.tool_prepared ~= true then invalid() end
         if (s.run.phase == 'tool_result') ~= (s.run.tool_result ~= nil) then invalid() end
@@ -701,9 +703,9 @@ local function sessionGraph()
             if contribution ~= nil then table.insert(context, contribution) end
         end
         local text = serialize(context, 1, #context)
-        if prefix then text = '# Conversation\n' .. text .. '\n\n# Instructions\n' .. options.turn_prefix
+        if prefix then text = '# Conversation\n' .. text .. '\n\n# Instructions\n' .. options.templates.turn_prefix
         else
-            text = '<conversation>\n' .. text .. '\n</conversation>\n\n' .. (if previous then '<previous-summary>\n' .. previous.summary .. '\n</previous-summary>\n\n' .. options.update_summary else options.summary)
+            text = '<conversation>\n' .. text .. '\n</conversation>\n\n' .. (if previous then '<previous-summary>\n' .. previous.summary .. '\n</previous-summary>\n\n' .. options.templates.update_summary else options.templates.summary)
         end
         if #focus > 0 then text ..= '\n\nAdditional focus: ' .. focus end
         return text
@@ -841,7 +843,7 @@ local function sessionGraph()
         table.sort(modifiedFiles)
         result.details = {readFiles=readFiles, modifiedFiles=modifiedFiles}
         result.suffix = compactionFileSuffix(result.details)
-        result.prompt = '<conversation>\n' .. table.concat(chronological, '\n\n') .. '\n</conversation>\n\n' .. options.branch_summary
+        result.prompt = '<conversation>\n' .. table.concat(chronological, '\n\n') .. '\n</conversation>\n\n' .. options.templates.branch_summary
         if #focus > 0 then result.prompt ..= '\n\nAdditional focus: ' .. focus end
         return result
     end
@@ -921,7 +923,7 @@ local function sessionGraph()
                 local recovered = if recovering and type(interrupted.model_reply) == 'table' then interrupted.model_reply else nil
                 if not takePhase('model') and recovered == nil then return nil, {status='delegate', phase='model'} end
                 progress.active_part = part
-                local reply = recovered or agent.model({model=s.config.model, instructions=options.summary_system, input={{role='user',content=text}}, tools=array(), max_output_tokens=s.config.max_output_tokens, reasoning=if type(s.config.reasoning_effort) == 'string' then {effort=s.config.reasoning_effort} else nil},
+                local reply = recovered or agent.model({model=s.config.model, instructions=options.templates.summary_system, input={{role='user',content=text}}, tools=array(), max_output_tokens=s.config.max_output_tokens, reasoning=if type(s.config.reasoning_effort) == 'string' then {effort=s.config.reasoning_effort} else nil},
                     recovering and type(interrupted.model_resume) == 'number')
                 if reply.status == 'poll_pending' then
                     ctx.__interrupted_application = reply.continuation

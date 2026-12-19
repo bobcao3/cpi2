@@ -1,4 +1,5 @@
 const std = @import("std");
+const TaskScope = @import("../../session.zig").WorkspaceSession.TaskScope;
 const kit = @import("kit");
 const j = @import("../../json.zig");
 const Controller = @import("../../session.zig").Controller;
@@ -25,7 +26,7 @@ entries: std.StringArrayHashMapUnmanaged(Entry) = .empty,
 pending: ?*Job = null,
 protocol: ?Protocol = null,
 
-pub fn get(self: *Cache, a: Allocator, controller: *Controller, wake: UiWake.Notification, event: Controller.Event, protocol: Protocol, final: bool) ![]const ?Preview {
+pub fn get(self: *Cache, a: Allocator, tasks: *TaskScope, controller: *Controller, wake: UiWake.Notification, event: Controller.Event, protocol: Protocol, final: bool) ![]const ?Preview {
     if (event.entry_id.len == 0 or event.images.len == 0) return &.{};
     if (self.protocol != protocol) {
         self.clear(a);
@@ -59,7 +60,7 @@ pub fn get(self: *Cache, a: Allocator, controller: *Controller, wake: UiWake.Not
         }
         (self.entries.getPtr(event.entry_id) orelse unreachable).needs_conversion = false;
     } else if (convert and self.pending == null) {
-        self.pending = Job.start(a, controller.io, wake, event.entry_id, record) catch |err| switch (err) {
+        self.pending = Job.start(a, tasks, controller.io, wake, event.entry_id, record) catch |err| switch (err) {
             error.ConcurrencyUnavailable => return images,
             else => return err,
         };
@@ -147,19 +148,19 @@ const Job = struct {
     wake: UiWake.Notification,
     id: []u8,
     record: HistoryRecord,
-    future: Io.Future(anyerror![]?Preview) = undefined,
+    future: TaskScope.Future(anyerror![]?Preview) = undefined,
     done: Io.Event = .unset,
     // The terminal alone reads and writes this flag. A job owns its record
     // independently of the displayed conversation.
     obsolete: bool = false,
 
-    fn start(a: Allocator, io: Io, wake: UiWake.Notification, id: []const u8, record: HistoryRecord) !*Job {
+    fn start(a: Allocator, tasks: *TaskScope, io: Io, wake: UiWake.Notification, id: []const u8, record: HistoryRecord) !*Job {
         const job = try a.create(Job);
         errdefer a.destroy(job);
         const key = try a.dupe(u8, id);
         errdefer a.free(key);
         job.* = .{ .a = a, .io = io, .wake = wake, .id = key, .record = record };
-        job.future = try io.concurrent(run, .{job});
+        try tasks.spawn(&job.future, run, .{job});
         return job;
     }
 

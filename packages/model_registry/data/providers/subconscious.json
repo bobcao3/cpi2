@@ -1,0 +1,44 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "subconscious",
+      "name": "Subconscious",
+      "base_url": "https://api.subconscious.dev/v1",
+      "api_key_env": "SUBCONSCIOUS_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "subconscious/deepseek-v4.1-flash-marathon",
+          "name": "DeepSeek V4.1 Flash Marathon",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 5000000,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 0.14,
+            "output": 0.28,
+            "cache_read": 0.0028
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "subconscious/glm-5.3-marathon",
+          "name": "GLM-5.3 Marathon",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 5000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 1.4,
+            "output": 4.4,
+            "cache_read": 0.26
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

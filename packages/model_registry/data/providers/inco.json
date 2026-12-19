@@ -1,0 +1,114 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "inco",
+      "name": "Inco",
+      "base_url": "https://api.inco.ai/v1",
+      "api_key_env": "INCO_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "deepseek-v4.1-flash:fast",
+          "name": "DeepSeek V4.1 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.4,
+            "cache_read": 0.012
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.3",
+          "name": "GLM-5.3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 1.4,
+            "output": 4.4,
+            "cache_read": 0.26
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.3-flash:fast",
+          "name": "GLM-5.3-Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.3,
+            "output": 1,
+            "cache_read": 0.06
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.3:fast",
+          "name": "GLM-5.3 Fast",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 2.8,
+            "output": 8.8,
+            "cache_read": 0.52
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k3:fast",
+          "name": "Kimi K3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 6,
+            "output": 30,
+            "cache_read": 0.6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "minimax-m3",
+          "name": "MiniMax-M3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 512000,
+          "pricing": {
+            "input": 0.3,
+            "output": 1.2,
+            "cache_read": 0.06
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "minimax-m3:fast",
+          "name": "MiniMax M3 Fast",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 512000,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.4,
+            "cache_read": 0.12
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

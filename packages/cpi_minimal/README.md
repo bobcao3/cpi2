@@ -19,8 +19,12 @@ zig-out/bin/cpi-minimal
 
 Use `/login` to sign in. For OpenAI API access, set `OPENAI_API_KEY` and
 `OPENAI_MODEL`. For DeepSeek, use `--provider deepseek` and a saved profile or
-`DEEPSEEK_API_KEY`. Custom endpoints need the Responses API. Use HTTPS except
-for HTTP on a numeric loopback address.
+`DEEPSEEK_API_KEY`. For Fireworks, use `/login fireworks` or
+`FIREWORKS_API_KEY`/`FIREWORKS_MODEL`; `FIREWORKS_ACCOUNT_ID` selects the
+account-scoped listing path (default public `fireworks`). Fireworks service
+account roles and the account model access policy still limit inference.
+Custom endpoints need the Responses API. Use HTTPS except for HTTP on a numeric
+loopback address.
 
 ```sh
 zig-out/bin/cpi-minimal -p 'Explain this build.'
@@ -138,11 +142,13 @@ alone. Keys do not enter prompts, tool arguments, or journals.
 ### Interactive login
 
 - `/login openai`: Open the device sign-in URL and enter the code.
-- `/login deepseek`: Enter an API key.
+- `/login deepseek`: Enter a deepseek API key.
+- `/login fireworks`: Enter a Fireworks API key for the fixed inference endpoint.
 - `/login compatible`: Enter the Responses URL and API key. Use Ctrl+B to go
   back.
 
-Login saves a profile but does not switch routes. `/model` switches routes.
+Login saves a profile but does not switch routes. `/model` (or `/models`)
+switches routes and refreshes online catalogs in the background.
 Cancel the model picker after OAuth to keep the saved login for later. Use
 `/logout` to select a saved profile or `/forget KIND` to confirm removal by
 name. Both commands remove the local profile and stop legacy re-import. Remote
@@ -170,16 +176,26 @@ environment keys. Use `/thinking` to pick a supported effort. See
 
 ### Shared model registry
 
-The [model registry](../model_registry/README.md) owns catalog shape and source
-metadata. The root build installs `zig-out/share/cpi/models.json`. Minimal loads
-one file, in this order:
+The [model registry](../model_registry/README.md) owns catalog shape, source
+metadata, and online provider fetch/update logic. The root build installs
+`zig-out/share/cpi/models.json`. `--model-registry PATH` or
+`CPI_MODEL_REGISTRY` selects one explicit file. Otherwise Minimal merges layers
+from highest to lowest priority:
 
-1. `--model-registry PATH`.
-2. `CPI_MODEL_REGISTRY`.
-3. `$HOME/.cpi-minimal/models.json`.
-4. `../share/cpi/models.json` next to the installed `bin` folder.
+1. `$HOME/.cpi-minimal/models.json`.
+2. `$HOME/.cpi-minimal/models_by_provider/*.json` (lexicographic order).
+3. `../share/cpi/models.json` next to the installed `bin` folder, or the
+   embedded copy when that file is absent.
 
-Only a missing optional user file allows fallback. Bad files fail startup.
+Each layer is a version 2 catalog document. `override_scope` selects whether a
+higher-priority document replaces matching models by ID (`"model"`, the
+default) or replaces the matching provider and all its models (`"provider"`).
+Only missing optional files or directories allow fallback. Permission errors and
+invalid files stop startup.
+Interactive startup and `/model` (also `/models`) trigger asynchronous online
+provider catalog refresh. Completed registry updates live-update the model
+picker, Tab completion, and registry metadata without changing an in-progress
+turn.
 `--list-models` queries configured providers without opening a session. A
 successful response determines which models appear, even if empty. If discovery
 fails, CPI warns on stderr and uses the local reference catalog for that route.
@@ -195,8 +211,15 @@ For a named provider, use a supported Responses or Codex offer. `--base-url` can
 override its URL; a generic environment URL cannot. Without a named provider,
 only an exact endpoint and model match supplies catalog limits. DeepSeek keeps
 its own route and keys; see
-[provider selection](../model_registry/selection.zig) for defaults. Catalog
-prices are not a bill.
+[provider selection](../model_registry/selection.zig) for defaults. Fireworks
+uses `FIREWORKS_API_KEY`, `FIREWORKS_MODEL`, and optional
+`FIREWORKS_ACCOUNT_ID` (default `fireworks`) for account-scoped model listing;
+service-account roles and the account model access policy still govern what the
+key can run. Use `/login fireworks` or `FIREWORKS_API_KEY`; base URL is
+`https://api.fireworks.ai/inference/v1`. Fireworks uses HTTP Responses regardless
+of `OPENAI_TRANSPORT` or the Codex transport setting. Sessions remember whether
+you chose the Fireworks or compatible profile, even at the same URL. If an older
+session matches both profiles, use `/model` to choose one. Catalog prices are not a bill.
 
 An embedder can pass one provider's model list in `Settings.registry_provider`
 without loading a whole registry. Set `registry_context = true` to use the selected model's
@@ -252,12 +275,17 @@ that branch's selection within the launch allowlist and exclusions.
 Use `--tools +execute_lua` to enable Luau scripts. Minimal also enables it
 automatically for exposed MCP servers when the tool selection permits it.
 Scripts reach selected built-ins and available deferred helpers through `tools`.
-See the [built-in schemas](src/tools/catalog.json).
+The [Luau modules](src/tools/builtins/) define their schemas alongside their
+implementations. [Argument preparation](src/tools/arguments.luau) handles
+aliases before validation and tool hooks. The [loadout](src/tools/tool_loadout.luau)
+selects the active tools and [system instructions](src/session/instructions.luau)
+list them in provider order. [Session templates](src/session/templates.luau)
+supply skill expansion and summary prompts.
 
 | Tool    | What it does                                                                                              |
 | ------- | --------------------------------------------------------------------------------------------------------- |
 | `read`  | Reads text or attaches an image. Line offsets start at one.                                               |
-| `bash`  | Runs Bash with the host environment. Returns combined output. No default timeout.                         |
+| `bash`  | Runs a fresh shell with a 300-second default timeout. Returns combined stdout and stderr.                |
 | `edit`  | Matches all edits against the old file. Missing, ambiguous, or overlapping matches fail before any write. |
 | `write` | Writes or replaces a file. Creates missing parent folders.                                                |
 | `grep`  | Searches file contents with a regular expression or literal string, with optional glob and context lines. |
@@ -265,16 +293,28 @@ See the [built-in schemas](src/tools/catalog.json).
 | `ls`    | Lists directory entries, including hidden files.                                                          |
 
 Tools have the host's file access. Bash is **not a sandbox**. Do not put secrets
-in prompts or commands. Edit preserves line endings and the BOM. Its fallback
-can match Unicode and white space; exact-only edits skip that path. Bash saves
-logs and receipts in `tool-output`. A normal exit can leave background jobs
-alive. Cancel or timeout kills and reaps the owned group. See
-[Exec](../services/README.md#synchronous-execution) for output and receipt
-rules. Service size warnings are not hard caps. In the model context, `read`
-shows the head and `bash` the tail, up to 2,000 lines or 50 KiB. Follow the read
-offset or the bash log path to see the rest. Direct core tool calls send result
-text and image attachments, not UI details, structured JSON, or an added error
-label. MCP and `execute_lua` retain their own result format.
+in prompts or commands. Edit preserves line endings and the BOM. It checks
+uniqueness after normalizing Unicode and whitespace, then shows up to 3,000
+UTF-16 code units of numbered diff. Write reports the line and UTF-8 byte counts.
+Read returns up to 2,000 lines or 50 KiB of text, with an offset for continuing.
+Image results include the requested path and MIME type before the attachment.
+
+Bash accepts a positive timeout in seconds, capped at 86,400. A timeout
+interrupts the group and escalates after two seconds if needed. On Linux it
+spares background jobs that ignore SIGINT. Explicit cancellation stops the
+whole group. The model sees the last progress frame on each line, exit or
+timeout information, and elapsed time for runs of at least 30 seconds unless
+they timed out. Empty or whitespace-only output appears as `(no output)`.
+
+Above 12,000 UTF-16 code units, Bash keeps roughly one third from the start
+and two thirds from the end. The omission marker includes a line range and
+a path to the full raw output. Set `OPPI_BASH_TIMEOUT`, `OPPI_MAX_OUTPUT_CHARS`
+or `OPPI_OUTPUT_DIR` to override the defaults. The default snapshot directory
+is `/tmp/oppi-output`. [Exec](../services/README.md#synchronous-execution)
+keeps separate logs and receipts in `tool-output` for replay.
+
+Direct calls send text and image attachments to the model. UI details stay
+in the session. MCP and `execute_lua` retain their own result formats.
 
 ## Controller policy
 

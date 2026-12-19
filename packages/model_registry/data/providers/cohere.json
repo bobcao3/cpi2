@@ -1,0 +1,222 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "cohere",
+      "name": "Cohere",
+      "base_url": "",
+      "api_key_env": "COHERE_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "c4ai-aya-expanse-32b",
+          "name": "Aya Expanse 32B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4000,
+          "pricing": {
+            "input": 0.5,
+            "output": 1.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "c4ai-aya-vision-32b",
+          "name": "Aya Vision 32B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 16000,
+          "max_output_tokens": 4000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "command-a-03-2025",
+          "name": "Command A",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 8000,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "command-a-plus-05-2026",
+          "name": "Command A Plus",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "command-a-reasoning-08-2025",
+          "name": "Command A Reasoning",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "command-a-translate-08-2025",
+          "name": "Command A Translate",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8000,
+          "max_output_tokens": 8000,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "command-a-vision-07-2025",
+          "name": "Command A Vision",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 8000,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "command-r-08-2024",
+          "name": "Command R",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4000,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "command-r-plus-08-2024",
+          "name": "Command R+",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4000,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "command-r7b-12-2024",
+          "name": "Command R7B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4000,
+          "pricing": {
+            "input": 0.0375,
+            "output": 0.15
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "command-r7b-arabic-02-2025",
+          "name": "Command R7B Arabic",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4000,
+          "pricing": {
+            "input": 0.0375,
+            "output": 0.15
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "north-mini-code-1-0",
+          "name": "North Mini Code",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "north-small-translate-09-2026",
+          "name": "North Small Translate",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 32768,
+          "max_output_tokens": 16000,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "tiny-aya-earth",
+          "name": "Tiny Aya Earth",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8000,
+          "max_output_tokens": 8000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "tiny-aya-fire",
+          "name": "Tiny Aya Fire",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8000,
+          "max_output_tokens": 8000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "tiny-aya-global",
+          "name": "Tiny Aya Global",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8000,
+          "max_output_tokens": 8000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "tiny-aya-water",
+          "name": "Tiny Aya Water",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8000,
+          "max_output_tokens": 8000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

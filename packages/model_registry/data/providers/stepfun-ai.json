@@ -1,0 +1,96 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "stepfun-ai",
+      "name": "StepFun (Global)",
+      "base_url": "https://api.stepfun.ai/v1",
+      "api_key_env": "STEPFUN_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "step-3.5-flash",
+          "name": "Step 3.5 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 256000,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.3,
+            "cache_read": 0.02
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "step-3.5-flash-2603",
+          "name": "Step 3.5 Flash 2603",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 256000,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.3,
+            "cache_read": 0.02
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "step-3.7-flash",
+          "name": "Step 3.7 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 256000,
+          "pricing": {
+            "input": 0.2,
+            "output": 1.15,
+            "cache_read": 0.04
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "step-5-preview",
+          "name": "Step 5 Preview",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1024000,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 1,
+            "output": 2.7,
+            "cache_read": 0.1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "step-tts-2",
+          "name": "Step TTS 2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "stepaudio-2.5-asr",
+          "name": "StepAudio 2.5 ASR",
+          "transports": [],
+          "reasoning_efforts": [],
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "stepaudio-2.5-tts",
+          "name": "StepAudio 2.5 TTS",
+          "transports": [],
+          "reasoning_efforts": [],
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

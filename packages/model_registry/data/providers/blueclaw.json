@@ -1,0 +1,26 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "blueclaw",
+      "name": "Blue Claw",
+      "base_url": "https://openai.blueclaw.network/v1",
+      "api_key_env": "BLUECLAW_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "Qwen3.8-27B",
+          "name": "Qwen3.8 27B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 32768,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

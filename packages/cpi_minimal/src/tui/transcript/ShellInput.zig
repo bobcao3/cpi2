@@ -1,4 +1,5 @@
 const std = @import("std");
+const TaskScope = @import("../../session.zig").WorkspaceSession.TaskScope;
 const kit = @import("kit");
 const Theme = @import("../style.zig").Theme;
 const tui = kit.tui;
@@ -45,12 +46,12 @@ pub const Job = struct {
     cwd: []const u8,
     id: [32]u8,
     started: std.Io.Timestamp,
-    future: std.Io.Future(void) = undefined,
+    future: TaskScope.Future(void) = undefined,
     done: std.Io.Event = .unset,
     result: anyerror!Record = undefined,
     deferred: bool,
 
-    pub fn start(a: std.mem.Allocator, controller: *Controller, wake: *UiWake, prefix: Prefix, deferred: bool) !*Job {
+    pub fn start(a: std.mem.Allocator, tasks: *TaskScope, controller: *Controller, wake: *UiWake, prefix: Prefix, deferred: bool) !*Job {
         const job = try a.create(Job);
         errdefer a.destroy(job);
         const io = wake.io;
@@ -68,7 +69,7 @@ pub const Job = struct {
         };
         errdefer job.arena.deinit();
         job.prefix.command = try job.arena.allocator().dupe(u8, prefix.command);
-        job.future = try io.concurrent(work, .{job});
+        try tasks.spawn(&job.future, work, .{job});
         return job;
     }
 

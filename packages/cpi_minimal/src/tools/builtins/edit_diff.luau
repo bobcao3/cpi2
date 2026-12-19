@@ -62,6 +62,25 @@ local function extendRun(previous, kind, count)
     return {kind = kind, count = count, previous = previous}
 end
 
+-- If the search runs out of diagonals, replace the differing block as
+-- a whole. This is exact for disjoint line sets and still yields a valid
+-- patch for a large rewrite with some shared lines.
+local function blockDiff(old, new)
+    local first, last = 0, 0
+    local common = math.min(#old, #new)
+    while first < common and old[first+1] == new[first+1] do first += 1 end
+    while last < common - first and old[#old-last] == new[#new-last] do last += 1 end
+    local runs = {}
+    local function add(kind, count)
+        if count > 0 then table.insert(runs, {kind=kind, count=count}) end
+    end
+    add(' ', last)
+    add('+', #new - first - last)
+    add('-', #old - first - last)
+    add(' ', first)
+    return runs
+end
+
 -- Myers line diff. Each diagonal keeps its farthest reachable old line and
 -- the runs needed to reconstruct that path. Line tokens include their LF.
 local function lineDiff(old, new, budget)
@@ -140,21 +159,28 @@ local function editDisplayDiff(original, updated, replacements, success)
     local marker = string.rep(' ', width + 2) .. '...'
     local numeral = '%s%' .. tostring(width) .. 'd %s'
     local function row(text)
-        if #text > remaining then return false end
+        -- Keep enough for the model snippet even if the complete UI diff
+        -- will exceed the VM result envelope.
+        if #text > remaining then
+            local stop = math.min(#text, 12000)
+            while stop < #text and string.byte(text, stop+1) >= 128 and string.byte(text, stop+1) < 192 do stop -= 1 end
+            table.insert(output, string.sub(text, 1, stop))
+            return false
+        end
         remaining -= jsonStringBytes(text) + 6 -- escaped newline between rows
-        if remaining < 0 then return false end
         table.insert(output, text)
-        return true
+        return remaining >= 0
+    end
+    local function partial()
+        return table.concat(output, '\n'), firstChanged, true
     end
     local function skip()
         return output[#output] == marker or row(marker)
     end
     for _, window in ipairs(windows) do
-        if window.oldStop - window.oldStart + window.newStop - window.newStart > 512 * 1024 then return nil end
         local old = lines(string.sub(original, window.oldStart, window.oldStop - 1))
         local new = lines(string.sub(updated, window.newStart, window.newStop - 1))
-        local runs = lineDiff(old, new, budget)
-        if not runs then return nil end
+        local runs = lineDiff(old, new, budget) or blockDiff(old, new)
         local oldAt, newAt = 1, 1
         for i = #runs, 1, -1 do
             local run = runs[i]
@@ -162,11 +188,11 @@ local function editDisplayDiff(original, updated, replacements, success)
                 local leading = if i < #runs then math.min(run.count, 4) else 0
                 local trailing = if i > 1 then math.min(run.count - leading, 4) else 0
                 for index = 0, leading - 1 do
-                    if not row(string.format(numeral, ' ', window.oldLine + oldAt + index - 1, trimNewline(old[oldAt + index]))) then return nil end
+                    if not row(string.format(numeral, ' ', window.oldLine + oldAt + index - 1, trimNewline(old[oldAt + index]))) then return partial() end
                 end
-                if leading + trailing > 0 and leading + trailing < run.count and not skip() then return nil end
+                if leading + trailing > 0 and leading + trailing < run.count and not skip() then return partial() end
                 for index = run.count - trailing, run.count - 1 do
-                    if not row(string.format(numeral, ' ', window.oldLine + oldAt + index - 1, trimNewline(old[oldAt + index]))) then return nil end
+                    if not row(string.format(numeral, ' ', window.oldLine + oldAt + index - 1, trimNewline(old[oldAt + index]))) then return partial() end
                 end
                 oldAt += run.count
                 newAt += run.count
@@ -175,7 +201,7 @@ local function editDisplayDiff(original, updated, replacements, success)
                 local removed = run.kind == '-'
                 local source, at, line = if removed then old else new, if removed then oldAt else newAt, if removed then window.oldLine else window.newLine
                 for offset = 0, run.count - 1 do
-                    if not row(string.format(numeral, run.kind, line + at + offset - 1, trimNewline(source[at + offset]))) then return nil end
+                    if not row(string.format(numeral, run.kind, line + at + offset - 1, trimNewline(source[at + offset]))) then return partial() end
                 end
                 if removed then oldAt += run.count else newAt += run.count end
             end

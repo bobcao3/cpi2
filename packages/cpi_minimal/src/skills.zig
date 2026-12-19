@@ -1,4 +1,5 @@
 const std = @import("std");
+const j = @import("json.zig");
 const paths = @import("skills/skill_paths.zig");
 const frontmatter = @import("skills/frontmatter.zig");
 const Self = @This();
@@ -108,30 +109,7 @@ pub fn find(self: *const Self, name: []const u8) ?*const Skill {
     return &self.skills[index];
 }
 
-pub fn prompt(self: *const Self, a: A, reader: ?@import("tools.zig").ToolLoadout.Reader) ![]const u8 {
-    const tool = reader orelse return "";
-    var out: std.Io.Writer.Allocating = .init(a);
-    for (self.skills) |skill| {
-        if (skill.disable_model_invocation) continue;
-        if (out.written().len == 0) try out.writer.print(
-            "The following skills provide specialized instructions for specific tasks.\n" ++
-                "Use the {s} tool to load a skill's file when the task matches its description.\n" ++
-                "Resolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.\n\n<available_skills>\n",
-            .{@tagName(tool)},
-        );
-        try out.writer.writeAll("  <skill>\n    <name>");
-        try xml(&out.writer, skill.name);
-        try out.writer.writeAll("</name>\n    <description>");
-        try xml(&out.writer, skill.description);
-        try out.writer.writeAll("</description>\n    <location>");
-        try xml(&out.writer, skill.file_path);
-        try out.writer.writeAll("</location>\n  </skill>\n");
-    }
-    if (out.written().len > 0) try out.writer.writeAll("</available_skills>");
-    return out.toOwnedSlice();
-}
-
-pub fn expand(self: *const Self, a: A, io: std.Io, text: []const u8) !Expansion {
+pub fn expand(self: *const Self, a: A, io: std.Io, text: []const u8, template: j.Value) !Expansion {
     const unchanged: Expansion = .{ .input = .{ .text = text, .original = text } };
     if (!std.mem.startsWith(u8, text, "/skill:")) return unchanged;
     const end = std.mem.indexOfScalar(u8, text, ' ') orelse text.len;
@@ -145,19 +123,16 @@ pub fn expand(self: *const Self, a: A, io: std.Io, text: []const u8) !Expansion 
         return .{ .input = unchanged.input, .diagnostic = .{ .kind = .warning, .path = skill.file_path, .message = "skill_expansion: invalid YAML" } };
     };
     const args = trim(text[end..]);
-    const block = try std.fmt.allocPrint(a, "<skill name=\"{s}\" location=\"{s}\">\nReferences are relative to {s}.\n\n{s}\n</skill>", .{ skill.name, skill.file_path, skill.base_dir, trim(parsed.body) });
-    return .{ .input = .{ .text = if (args.len > 0) try std.fmt.allocPrint(a, "{s}\n\n{s}", .{ block, args }) else block, .original = text } };
-}
-
-fn xml(writer: *std.Io.Writer, text: []const u8) !void {
-    for (text) |byte| try writer.writeAll(switch (byte) {
-        '&' => "&amp;",
-        '<' => "&lt;",
-        '>' => "&gt;",
-        '"' => "&quot;",
-        '\'' => "&apos;",
-        else => &.{byte},
-    });
+    const fields = try j.value(a, .{ .name = skill.name, .path = skill.file_path, .directory = skill.base_dir, .body = trim(parsed.body) });
+    var rendered: std.Io.Writer.Allocating = .init(a);
+    errdefer rendered.deinit();
+    for (j.items(template)) |part| {
+        const value = if (part == .string) part else j.get(fields, j.text(j.get(part, "field")));
+        if (value != .string) return error.InvalidSkillTemplate;
+        try rendered.writer.writeAll(value.string);
+    }
+    if (args.len > 0) try rendered.writer.print("\n\n{s}", .{args});
+    return .{ .input = .{ .text = try rendered.toOwnedSlice(), .original = text } };
 }
 
 fn length(text: []const u8) usize {

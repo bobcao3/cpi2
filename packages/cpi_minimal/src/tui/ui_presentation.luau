@@ -2,7 +2,7 @@ local function row(role, text, mark)
     return {mark=mark, spans={{role=role, text=text}}}
 end
 
-local function startup(expanded, showResources)
+local function startup(expanded)
     local rows = {row('version', 'cpi-minimal v', 'title')}
     local hints = if expanded then {
         {'escape', 'to interrupt'}, {'ctrl+c', 'to clear'}, {'ctrl+c twice', 'to exit'}, {'ctrl+d', 'to exit (empty)'},
@@ -11,7 +11,7 @@ local function startup(expanded, showResources)
         {'/', 'for commands'}, {'!', 'to run bash'}, {'!!', 'to run bash (no context)'},
         {'{follow_up}', 'to queue follow-up'}, {'{restore_queued}', 'to edit all queued messages'},
     } else {
-        {'escape', 'interrupt'}, {'ctrl+c/ctrl+d', 'clear/exit'}, {'/', 'commands'}, {'!', 'bash'}, {'{expand_tools}', 'more'},
+        {'/', 'commands'}, {'/hotkeys', 'shortcuts'}, {'/help', 'help'},
     }
     if expanded and jobControl then table.insert(hints, 5, {'ctrl+z', 'to suspend'}) end
     local line = {mark='hints', spans={}}
@@ -22,12 +22,6 @@ local function startup(expanded, showResources)
         table.insert(line.spans, {role='dim', text=hint[1]})
         table.insert(line.spans, {role='muted', text=' ' .. hint[2]})
     end
-    if not expanded then
-        table.insert(rows, row('dim', if showResources then 'Press {expand_tools} to show full startup help and loaded resources.'
-            else 'Press {expand_tools} to show full startup help.'))
-    end
-    table.insert(rows, {})
-    table.insert(rows, row('dim', 'cpi-minimal can explain its own features and look up its docs. Ask it how to use or extend cpi-minimal.'))
     return rows
 end
 
@@ -38,6 +32,7 @@ end
 local commands = {
     command('settings', 'Open settings menu', 'exact'),
     command('model', 'Select model (opens selector UI)', nil, 'model', '<provider/model>'),
+    {name='/models', action='model', description='Select model (alias for /model)', completion='model'},
     command('tree', 'Navigate session tree (switch branches)'),
     command('thinking', 'Set thinking level', nil, 'thinking', '<level>'),
     {name='/export', action='export_session', description='Export the selected branch as Markdown or .jsonl'},
@@ -151,7 +146,7 @@ local function themeFrame(title, description, automatic)
 end
 
 local ui = {
-    startup={compact=startup(false, true), header=startup(false, false), expanded=startup(true, false)},
+    startup={compact=startup(false), header=startup(false), expanded=startup(true)},
     settings=settings, commands=commands, hotkeys=hotkeys,
     shortcuts={expand_tools='ctrl+o', toggle_thinking='ctrl+t', cycle_thinking='shift+tab', select_model='ctrl+l', external_editor='ctrl+g',
         follow_up=if windowsKeys then 'ctrl+q' else 'alt+enter', restore_queued=if windowsKeys then 'alt+q' else 'alt+up'},
@@ -245,6 +240,7 @@ local ui = {
             providers={
                 openai={label='OpenAI subscription', auth_type='oauth', type_label='subscription'},
                 deepseek={label='DeepSeek API', auth_type='api_key', type_label='API key'},
+                fireworks={label='Fireworks API', auth_type='api_key', type_label='API key'},
                 compatible={label='OpenAI-compatible Responses server', auth_type='api_key', type_label='API key'},
             },
             no_saved_providers='No stored credentials to remove. /logout removes saved credentials. Environment credentials are unchanged.',

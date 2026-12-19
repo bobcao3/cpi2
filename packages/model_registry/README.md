@@ -12,6 +12,7 @@ The on-disk catalog is a version 2 JSON document:
 ```json
 {
   "version": 2,
+  "override_scope": "provider",
   "providers": [{
     "id": "example", "name": "Example",
     "base_url": "https://example.test/v1", "api_key_env": "EXAMPLE_API_KEY",
@@ -28,7 +29,7 @@ The on-disk catalog is a version 2 JSON document:
 
 | Object       | Required                                                | Optional/default                                                                                                                 |
 | ------------ | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Root         | `version = 2`, `providers` array                        | —                                                                                                                                |
+| Root         | `version = 2`, `providers` array                        | `override_scope = "model"` (`"model"` or `"provider"`)                                                                          |
 | Provider     | `id`, `name`, `base_url`, `api_key_env`, `models` array | `source_url`, `retrieved_at`                                                                                                     |
 | Model        | `id`, `name`                                            | `transports = []`, `reasoning_efforts = []`, `context_window`, `max_output_tokens`, `source_url`, `pricing = {}`, `image_resize` |
 | Pricing      | —                                                       | `input`, `output`, `cache_read`, `cache_write`                                                                                   |
@@ -38,6 +39,13 @@ An image resize profile can specify any subset of its fields. Width and height
 are positive pixel limits, `max_bytes` is an exclusive limit on the base64
 payload length, and `jpeg_quality` is an integer from 1 to 100. Consumers supply
 their defaults for omitted fields.
+
+`override_scope` applies when a higher-priority document is merged over a
+lower-priority one. `"model"` replaces matching models by ID and preserves
+unmentioned lower models; `"provider"` replaces each matching provider record
+and its complete model list. Per-provider files under `data/providers/` use
+`"provider"`, so a higher-priority `openai-codex.json` replaces the lower Codex
+provider entirely.
 
 Each model lists its transports. Providers have no transport default. An empty
 list means unknown, not OpenAI support. A catalog entry does not give an account
@@ -51,6 +59,39 @@ zero means free. Tiered rates do not fit these fields.
 previous installation, run `cpi-model-registry /path/to/models.lua > models.json`
 and point `--model-registry` at the result (or install it as the user `models.json`).
 Other configuration files such as `mcp.lua` are unaffected.
+
+## Per-provider data and online refresh
+
+Built-in catalog data is stored as one version 2 JSON document per provider in
+[`data/providers/`](data/providers/). `data/models.json` is the combined
+bundled fallback. The provider layer in [`providers.zig`](providers.zig) fetches
+a provider catalog into the same in-memory `Provider`/`Model` types and can
+serialize it back to version 2 JSON (`providers.fetch`, `providers.fetchDocument`,
+`Registry.serialize`, `Registry.serializeProvider`). Providers without a listing
+endpoint, or whose listing lacks metadata (for example OpenAI docs/limits and
+DeepSeek transports/pricing), are maintained from their dedicated source or the
+models.dev snapshot; listing refreshes retain reference metadata for matching
+models.
+
+Refresh provider files and rebuild the combined fallback:
+
+```sh
+cpi-model-registry --refresh --output packages/model_registry/data/providers
+cpi-model-registry --combine --input packages/model_registry/data/providers \
+  --output packages/model_registry/data/models.json
+```
+
+Without credentials the native listing providers that require keys are skipped
+with a warning; explicit `--provider ID` fails instead. Models.dev providers are
+refreshed in one snapshot fetch. The Fireworks built-in provider uses the public
+model library for its committed serverless catalog and the account-scoped
+`/v1/accounts/{account_id}/models` endpoint for credentialed live discovery.
+Fireworks API keys belong to a user or service account and are subject to the
+account role, permission preset, and account-wide model access policy. Set
+`FIREWORKS_ACCOUNT_ID` (default `fireworks` for the public serverless account)
+when discovering models in another account; the key itself does not select the
+account ID in the API path. Service-account keys should use the narrowest role
+or custom permissions needed for inference.
 
 ## First-party ground truth
 
@@ -96,12 +137,25 @@ requests, follows no authenticated redirects, and does not refresh OAuth tokens.
 Absent credentials skip that API; HTTP/authentication failures are reported.
 Public documentation redirects must stay on their original HTTPS host.
 
-Then rebuild the complete catalog, using the retained first-party bundle ahead
-of the downloaded fallback catalogs:
+Then rebuild the complete catalog. The canonical maintenance workflow writes
+retained first-party providers to per-provider documents, refreshes public
+providers with `cpi-model-registry`, and validates/combines every provider file:
 
 ```sh
-python3 -B packages/model_registry/scripts/model_registry.py refresh
+python3 -B packages/model_registry/scripts/first_party.py \
+  --providers-dir packages/model_registry/data/providers >/dev/null
+cpi-model-registry --refresh --output packages/model_registry/data/providers
+cpi-model-registry --combine --input packages/model_registry/data/providers \
+  --output packages/model_registry/data/models.json
 ```
+
+`--refresh` skips credential-required providers (OpenAI, Codex, DeepSeek) and
+refreshes public providers: Fireworks public serverless catalog, OpenRouter,
+and models.dev providers. `--combine` requires one provider document per file,
+matching filename/id, provider scope, non-empty models, and a `retrieved_at`
+timestamp; it rejects credential-scoped Fireworks account listings. The legacy
+Python `model_registry.py refresh` remains available for offline aggregator
+conversion tests but is not the canonical provider-directory rebuild.
 
 `--first-party-input PATH` selects another retained bundle. For fully offline,
 byte-reproducible refresh also supply `--models-dev-input PATH`,
@@ -125,7 +179,7 @@ transports.
 ## Shared Zig APIs
 
 ```zig
-var catalog = try registry.Registry.load(allocator, io, path);
+var catalog = try registry.Registry.loadMany(allocator, io, paths);
 defer catalog.deinit();
 const provider = catalog.find("deepseek").?;
 const model = provider.find("deepseek-flash").?;
@@ -136,6 +190,13 @@ if (model.supports("openai-responses")) {
     _ = thinking;
 }
 ```
+
+`Registry.parseMany` accepts raw JSON documents and `Registry.loadMany` accepts
+file paths; both take layers lowest priority first and apply each document's
+`override_scope`. `Registry.serialize` serializes the merged in-memory catalog.
+`CatalogRefresh` owns async online fetch, metadata merge, validation, and
+in-place registry updates; `providers.fetch`/`fetchDocument` perform the
+provider-specific HTTP fetch and conversion.
 
 Match on endpoint and model ID, not name alone. See [selection](selection.zig)
 for limit overrides and provider defaults.

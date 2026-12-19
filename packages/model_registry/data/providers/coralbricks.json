@@ -1,0 +1,31 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "coralbricks",
+      "name": "CoralBricks",
+      "base_url": "https://inference.coralbricks.ai/v1",
+      "api_key_env": "CORAL_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "deepseek-v4.1-flash-fast",
+          "name": "DeepSeek V4.1 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 393216,
+          "pricing": {
+            "input": 0.25,
+            "output": 1.2,
+            "cache_read": 0.005,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

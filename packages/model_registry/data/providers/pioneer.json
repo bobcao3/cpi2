@@ -1,0 +1,391 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "pioneer",
+      "name": "Pioneer",
+      "base_url": "https://api.fastino.ai/v1",
+      "api_key_env": "PIONEER_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "claude-fable-5",
+          "name": "Claude Fable 5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 11,
+            "output": 55,
+            "cache_read": 1.1,
+            "cache_write": 13.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-haiku-4-5",
+          "name": "Claude Haiku 4.5 (latest)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 1,
+            "output": 5,
+            "cache_read": 0.1,
+            "cache_write": 1.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-opus-5",
+          "name": "Claude Opus 5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 25,
+            "cache_read": 0.5,
+            "cache_write": 6.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-opus-5-fast",
+          "name": "Claude Opus 5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 10,
+            "output": 50,
+            "cache_read": 1,
+            "cache_write": 12.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-sonnet-5",
+          "name": "Claude Sonnet 5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2,
+            "output": 10,
+            "cache_read": 0.2,
+            "cache_write": 2.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V4-Flash",
+          "name": "DeepSeek V4 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.2,
+            "cache_read": 0.0197,
+            "cache_write": 0.1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "fastino/GLiNER-2.5-Decide",
+          "name": "GLiNER-2.5-Decide",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.03,
+            "output": 0,
+            "cache_read": 0.03,
+            "cache_write": 0.03
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "fastino/gliguard-LLMGuardrails-300M",
+          "name": "GLiGuard LLM Guardrails 300M",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.15,
+            "cache_read": 0.15,
+            "cache_write": 0.15
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "fastino/gliguard-PII-multi",
+          "name": "GLiNER2-Guardrails-PII-Multi",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.15,
+            "cache_read": 0.15,
+            "cache_write": 0.15
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "fastino/gliner2-base-v1",
+          "name": "GLiNER2 Base",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 2048,
+          "max_output_tokens": 2048,
+          "pricing": {
+            "input": 0.03,
+            "output": 0,
+            "cache_read": 0.03,
+            "cache_write": 0.03
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "fastino/gliner2-large-v1",
+          "name": "GLiNER2 Large",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.03,
+            "output": 0,
+            "cache_read": 0.03,
+            "cache_write": 0.03
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "fastino/gliner2-multi-large-v1",
+          "name": "GLiNER2 Multi Large",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.03,
+            "output": 0,
+            "cache_read": 0.03,
+            "cache_write": 0.03
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "fastino/gliner2-multi-v1",
+          "name": "GLiNER2 Multi",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.03,
+            "output": 0,
+            "cache_read": 0.03,
+            "cache_write": 0.03
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "fastino/gliner2-privacy-filter-PII-multi",
+          "name": "GLiNER2 Privacy Filter PII (Multi)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.03,
+            "output": 0,
+            "cache_read": 0.03,
+            "cache_write": 0.03
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "fastino/gliner2.5-base-v1",
+          "name": "GLiNER 2.5 Base",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 4096,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.03,
+            "output": 0,
+            "cache_read": 0.03,
+            "cache_write": 0.03
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "fastino/gliner2.5-multi-v1",
+          "name": "GLiNER 2.5 Multi",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 4096,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.03,
+            "output": 0,
+            "cache_read": 0.03,
+            "cache_write": 0.03
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-5.5",
+          "name": "GPT-5.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 30,
+            "cache_read": 0.5,
+            "cache_write": 5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-5.6-luna",
+          "name": "GPT-5.6 Luna",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1,
+            "output": 6,
+            "cache_read": 0.1,
+            "cache_write": 1.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-5.6-sol",
+          "name": "GPT-5.6 Sol",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 30,
+            "cache_read": 0.5,
+            "cache_write": 6.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-5.6-terra",
+          "name": "GPT-5.6 Terra",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.5,
+            "output": 15,
+            "cache_read": 0.25,
+            "cache_write": 3.125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "moonshotai/Kimi-K3",
+          "name": "Kimi K3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 3,
+            "output": 15,
+            "cache_read": 0.3,
+            "cache_write": 3
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "moonshotai/Kimi-K3-Fast",
+          "name": "Kimi K3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 4.5,
+            "output": 22.5,
+            "cache_read": 0.45,
+            "cache_write": 4.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+          "name": "Nemotron 3.5 Lightning 30B A3B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 65536,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.07,
+            "output": 0.2,
+            "cache_read": 0.035,
+            "cache_write": 0.07
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4",
+          "name": "Nemotron 3.5 Super VL 120B A12B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.08,
+            "output": 0.45,
+            "cache_read": 0.04,
+            "cache_write": 0.08
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/GLM-5.2",
+          "name": "GLM-5.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1040000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.4,
+            "output": 4.4,
+            "cache_read": 0.26,
+            "cache_write": 1.4
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

@@ -2,7 +2,7 @@ const std = @import("std");
 const json_text = @import("agent").session_protocol.json.text;
 const registry = @import("root.zig");
 const Value = std.json.Value;
-pub const Kind = enum { standard, codex };
+pub const Kind = enum { standard, codex, fireworks };
 // This is the upstream model-discovery compatibility version, not CPI's version.
 // OpenAI filters this endpoint's results by client version, including at 0.0.0.
 pub const codex_client_version = std.mem.trim(u8, @embedFile("data/codex_client_version.txt"), "\r\n");
@@ -46,6 +46,7 @@ pub fn list(a: std.mem.Allocator, io: std.Io, route: Route, reference: ?*const r
 }
 
 fn fetch(a: std.mem.Allocator, io: std.Io, base_url: []const u8, kind: Kind, token: []const u8, account_id: ?[]const u8, reference: ?*const registry.Provider, warnings: registry.SizeSink, comptime get: anytype) ![]const registry.Model {
+    if (kind == .fireworks) return fetchFireworks(a, io, base_url, token, account_id, reference, warnings, get);
     const target = try url(a, base_url, kind);
     if (!registry.token(token)) return error.InvalidCredential;
     const bearer = try std.fmt.allocPrint(a, "Bearer {s}", .{token});
@@ -66,6 +67,103 @@ fn fetch(a: std.mem.Allocator, io: std.Io, base_url: []const u8, kind: Kind, tok
         parseObserved(a, response.body, kind, reference, target, warnings)
     else
         parseBytes(a, response.body, kind, reference, target, warnings);
+}
+
+pub fn fireworksModelsUrl(a: std.mem.Allocator, base: []const u8, account: []const u8) ![]const u8 {
+    if (account.len == 0 or account.len > 63 or !std.ascii.isLower(account[0]) or account[account.len - 1] == '-') return error.InvalidAccountId;
+    for (account) |c| if (!std.ascii.isLower(c) and !std.ascii.isDigit(c) and c != '-') return error.InvalidAccountId;
+    const uri = try std.Uri.parse(base);
+    if (uri.host == null or uri.user != null or uri.password != null or uri.query != null or uri.fragment != null) return error.InvalidDiscoveryUrl;
+    const authority = std.mem.find(u8, base, "://") orelse return error.InvalidDiscoveryUrl;
+    const end = std.mem.findScalarPos(u8, base, authority + 3, '/') orelse base.len;
+    return std.fmt.allocPrint(a, "{s}/v1/accounts/{s}/models", .{ base[0..end], account });
+}
+
+fn servingTextModel(item: Value) bool {
+    const kind = field(item, "kind");
+    if (kind != .string) return false;
+    const text = for ([_][]const u8{ "HF_BASE_MODEL", "HF_PEFT_ADDON", "HF_TEFT_ADDON" }) |name| {
+        if (std.mem.eql(u8, kind.string, name)) break true;
+    } else false;
+    if (!text) return false;
+    const serverless = field(item, "supportsServerless");
+    if (serverless == .bool and serverless.bool) return true;
+    const refs = field(item, "deployedModelRefs");
+    if (refs == .array) for (refs.array.items) |ref| {
+        const state = field(ref, "state");
+        const default = field(ref, "default");
+        if (default == .bool and default.bool and state == .string and std.mem.eql(u8, state.string, "DEPLOYED")) return true;
+    };
+    return false;
+}
+
+fn encodeComponent(a: std.mem.Allocator, text: []const u8) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    const hex = "0123456789ABCDEF";
+    for (text) |byte| {
+        if (std.ascii.isAlphanumeric(byte) or std.mem.findScalar(u8, "-._~", byte) != null) {
+            try out.append(a, byte);
+        } else {
+            try out.appendSlice(a, &.{ '%', hex[byte >> 4], hex[byte & 15] });
+        }
+    }
+    return out.toOwnedSlice(a);
+}
+
+fn fetchFireworks(a: std.mem.Allocator, io: std.Io, base_url: []const u8, token: []const u8, account_id: ?[]const u8, reference: ?*const registry.Provider, warnings: registry.SizeSink, comptime get: anytype) ![]const registry.Model {
+    if (!registry.token(token)) return error.InvalidCredential;
+    const account = account_id orelse "fireworks";
+    const endpoint = try fireworksModelsUrl(a, base_url, account);
+    const bearer = try std.fmt.allocPrint(a, "Bearer {s}", .{token});
+    defer std.crypto.secureZero(u8, bearer);
+    const headers = [_]std.http.Header{.{ .name = "Authorization", .value = bearer }};
+    var models: std.ArrayList(registry.Model) = .empty;
+    var seen: std.StringHashMapUnmanaged(void) = .empty;
+    defer seen.deinit(a);
+    var page_token: ?[]const u8 = null;
+    var pages: usize = 0;
+    while (true) : (pages += 1) {
+        if (pages == 1024) return error.TooManyModelPages;
+        const target = if (page_token) |next|
+            try std.fmt.allocPrint(a, "{s}?pageSize=200&pageToken={s}", .{ endpoint, try encodeComponent(a, next) })
+        else
+            try std.fmt.allocPrint(a, "{s}?pageSize=200", .{endpoint});
+        const response = try get(a, io, target, &headers, warnings);
+        if (response.status == 401 or response.status == 403) return error.LoginRequired;
+        if (response.status != 200) return error.ModelDiscoveryFailed;
+        const value = switch (@TypeOf(response.body)) {
+            Value => response.body,
+            else => try json_text.parseFromSliceLeaky(Value, a, response.body, .{ .allocate = .alloc_always, .duplicate_field_behavior = .@"error" }),
+        };
+        const rows = field(value, "models");
+        if (rows != .array) return error.InvalidModelList;
+        for (rows.array.items) |item| {
+            const id = field(item, "name");
+            if (id != .string or !registry.token(id.string)) return error.InvalidModelList;
+            if ((try seen.getOrPut(a, id.string)).found_existing) continue;
+            const kind = field(item, "kind");
+            if (kind == .string and (std.mem.find(u8, kind.string, "EMBEDDING") != null or std.mem.find(u8, kind.string, "FLUMINA") != null)) continue;
+            const known = if (reference) |provider| provider.find(id.string) else null;
+            const serving = servingTextModel(item);
+            if (!serving and (known == null or known.?.transports.len == 0)) continue;
+            var model: registry.Model = if (known) |entry| entry.* else .{ .id = id.string, .name = id.string };
+            if (model.transports.len == 0 and serving) model.transports = &.{ "openai-responses", "openai-chat" };
+            const display = field(item, "displayName");
+            if ((model.name.len == 0 or std.mem.eql(u8, model.name, model.id)) and display == .string and display.string.len != 0) model.name = display.string;
+            const context = field(item, "contextLength");
+            if (model.context_window == null and context == .integer and context.integer > 0) {
+                model.context_window = @intCast(context.integer);
+            }
+            try models.append(a, try registry.cloneModel(a, model));
+        }
+        const next = field(value, "nextPageToken");
+        if (next == .null) break;
+        if (next != .string) return error.InvalidModelList;
+        if (next.string.len == 0) break;
+        if (page_token) |previous| if (std.mem.eql(u8, previous, next.string)) return error.RepeatedPageToken;
+        page_token = next.string;
+    }
+    return models.items;
 }
 
 const Cursor = json_text.Cursor;
@@ -108,10 +206,12 @@ fn parseBytes(a: std.mem.Allocator, bytes: []const u8, kind: Kind, reference: ?*
         var model: registry.Model = if (known) |entry| entry.* else .{ .id = id, .name = id };
         model.id = try a.dupe(u8, id);
         const name = (if (kind == .codex) row.display_name else row.name) orelse "";
-        model.name = try a.dupe(u8, if (name.len != 0) name else model.name);
-        model.context_window = try limit(u64, row.context_window, model.context_window);
-        model.max_output_tokens = try limit(u32, row.max_output_tokens, model.max_output_tokens);
-        if (kind == .codex and row.supported_reasoning_levels != null) {
+        if (model.name.len == 0 or std.mem.eql(u8, model.name, model.id)) model.name = try a.dupe(u8, if (name.len != 0) name else model.name) else model.name = try a.dupe(u8, model.name);
+        if (known == null) model.context_window = try limit(u64, row.context_window, model.context_window);
+        if (known == null) model.max_output_tokens = try limit(u32, row.max_output_tokens, model.max_output_tokens);
+        if (model.reasoning_efforts.len != 0) {
+            model.reasoning_efforts = try copyStrings(a, model.reasoning_efforts);
+        } else if (kind == .codex and row.supported_reasoning_levels != null) {
             const levels = row.supported_reasoning_levels.?;
             const values = try a.alloc([]const u8, levels.len);
             for (levels, values) |entry, *value| {
@@ -125,12 +225,14 @@ fn parseBytes(a: std.mem.Allocator, bytes: []const u8, kind: Kind, reference: ?*
             try copyWireStrings(a, levels, values[1..], warnings, "reasoning effort name bytes");
             model.reasoning_efforts = values;
         } else model.reasoning_efforts = try copyStrings(a, model.reasoning_efforts);
-        if (row.transports) |transports| {
+        if (model.transports.len != 0) {
+            model.transports = try copyStrings(a, model.transports);
+        } else if (row.transports) |transports| {
             const values = try a.alloc([]const u8, transports.len);
             try copyWireStrings(a, transports, values, warnings, "transport name bytes");
             model.transports = values;
         } else model.transports = if (kind == .codex) &.{"openai-codex-responses"} else try copyStrings(a, model.transports);
-        if (source_url orelse model.source_url) |source| model.source_url = try a.dupe(u8, source);
+        if (model.source_url) |existing| model.source_url = try a.dupe(u8, existing) else if (source_url) |source| model.source_url = try a.dupe(u8, source);
         try models.append(a, model);
     }
     try cursor.finish();
@@ -166,12 +268,14 @@ pub fn parseObserved(a: std.mem.Allocator, body: Value, kind: Kind, reference: ?
         var model: registry.Model = if (known) |entry| entry.* else .{ .id = identity.string, .name = identity.string };
         model.id = try a.dupe(u8, identity.string);
         const name = field(item, if (kind == .codex) "display_name" else "name");
-        model.name = try a.dupe(u8, if (name == .string and name.string.len > 0) name.string else model.name);
-        model.context_window = try limit(u64, field(item, "context_window"), model.context_window);
-        model.max_output_tokens = try limit(u32, field(item, "max_output_tokens"), model.max_output_tokens);
+        if (model.name.len == 0 or std.mem.eql(u8, model.name, model.id)) model.name = try a.dupe(u8, if (name == .string and name.string.len > 0) name.string else model.name) else model.name = try a.dupe(u8, model.name);
+        if (known == null) model.context_window = try limit(u64, field(item, "context_window"), model.context_window);
+        if (known == null) model.max_output_tokens = try limit(u32, field(item, "max_output_tokens"), model.max_output_tokens);
         const effort = field(field(item, "effort"), "supported_levels");
         const codex_efforts = field(item, "supported_reasoning_levels");
-        if (kind == .codex and codex_efforts != .null) {
+        if (model.reasoning_efforts.len != 0) {
+            model.reasoning_efforts = try copyStrings(a, model.reasoning_efforts);
+        } else if (kind == .codex and codex_efforts != .null) {
             if (codex_efforts != .array) return error.InvalidModelList;
             const values = try a.alloc([]const u8, codex_efforts.array.items.len);
             for (codex_efforts.array.items, values) |entry, *value| {
@@ -189,7 +293,7 @@ pub fn parseObserved(a: std.mem.Allocator, body: Value, kind: Kind, reference: ?
             model.reasoning_efforts = all;
         } else model.reasoning_efforts = try copyStrings(a, model.reasoning_efforts);
         const transports = field(item, "transports");
-        model.transports = if (transports != .null) try strings(a, transports, warnings, "transport name bytes") else if (kind == .codex) &.{"openai-codex-responses"} else try copyStrings(a, model.transports);
+        model.transports = if (model.transports.len != 0) try copyStrings(a, model.transports) else if (transports != .null) try strings(a, transports, warnings, "transport name bytes") else if (kind == .codex) &.{"openai-codex-responses"} else try copyStrings(a, model.transports);
         if (source_url orelse model.source_url) |source| model.source_url = try a.dupe(u8, source);
         try models.append(a, model);
     }

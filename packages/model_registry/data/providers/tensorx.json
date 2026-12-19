@@ -1,0 +1,379 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "tensorx",
+      "name": "TensorX",
+      "base_url": "https://api.tensorx.ai/v1",
+      "api_key_env": "TENSORX_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "deepseek/deepseek-r1-0528",
+          "name": "DeepSeek R1-0528",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 164000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.66,
+            "output": 2.6,
+            "cache_read": 0.165,
+            "cache_write": 0.825
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek/deepseek-v3.2",
+          "name": "DeepSeek V3.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 163840,
+          "max_output_tokens": 163840,
+          "pricing": {
+            "input": 0.3,
+            "output": 0.5,
+            "cache_read": 0.075,
+            "cache_write": 0.375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek/deepseek-v4-flash-0731",
+          "name": "DeepSeek V4 Flash 0731",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 0.25,
+            "output": 0.3,
+            "cache_read": 0.06
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek/deepseek-v4-pro",
+          "name": "DeepSeek V4 Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 1.75,
+            "output": 3.5,
+            "cache_read": 0.4375,
+            "cache_write": 2.185
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek/deepseek-v4-pro-0813",
+          "name": "DeepSeek V4 Pro 0813",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 2,
+            "output": 4,
+            "cache_read": 0.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek/deepseek-v4.1-flash",
+          "name": "DeepSeek V4.1 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 0.5,
+            "output": 1.5,
+            "cache_read": 0.13
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "minimax/minimax-m2.5",
+          "name": "MiniMax-M2.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 196608,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.3,
+            "output": 1.2,
+            "cache_read": 0.075,
+            "cache_write": 0.375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "minimax/minimax-m3",
+          "name": "MiniMax-M3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.4,
+            "output": 2,
+            "cache_read": 0.1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "moonshotai/kimi-k2.5",
+          "name": "Kimi K2.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 0.5,
+            "output": 2.8,
+            "cache_read": 0.125,
+            "cache_write": 0.625
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "moonshotai/kimi-k2.6",
+          "name": "Kimi K2.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 1,
+            "output": 4,
+            "cache_read": 0.25,
+            "cache_write": 1.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "moonshotai/kimi-k2.7-code",
+          "name": "Kimi K2.7 Code",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 1.25,
+            "output": 4.5,
+            "cache_read": 0.3125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "moonshotai/kimi-k3",
+          "name": "Kimi K3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 3,
+            "output": 15,
+            "cache_read": 0.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen/qwen3-235b-a22b-2507",
+          "name": "Qwen3 235B-A22B-2507",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131000,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 0.072,
+            "output": 0.464,
+            "cache_read": 0.018,
+            "cache_write": 0.09
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen/qwen3.5-122b-a10b",
+          "name": "Qwen3.5 122B-A10B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 0.5,
+            "output": 3.5,
+            "cache_read": 0.125,
+            "cache_write": 0.625
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen/qwen3.5-9b",
+          "name": "Qwen3.5 9B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.2,
+            "cache_read": 0.0375,
+            "cache_write": 0.1875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen/qwen3.8-2.4t-a95b",
+          "name": "Qwen3.8 2.4T A95B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 2.5,
+            "output": 6,
+            "cache_read": 0.63
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen/qwen3.8-27b",
+          "name": "Qwen3.8 27B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.4,
+            "output": 2.4,
+            "cache_read": 0.1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen/qwen3.8-flash-next",
+          "name": "Qwen3.8 Flash Next",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0.2,
+            "output": 0.5,
+            "cache_read": 0.05
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "z-ai/glm-5",
+          "name": "GLM-5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 202752,
+          "max_output_tokens": 202752,
+          "pricing": {
+            "input": 1,
+            "output": 3.2,
+            "cache_read": 0.25,
+            "cache_write": 1.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "z-ai/glm-5-turbo",
+          "name": "GLM-5-Turbo",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 202752,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 1.2,
+            "output": 4,
+            "cache_read": 0.3,
+            "cache_write": 1.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "z-ai/glm-5.1",
+          "name": "GLM-5.1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 202752,
+          "max_output_tokens": 202752,
+          "pricing": {
+            "input": 1.4,
+            "output": 4.4,
+            "cache_read": 0.35,
+            "cache_write": 1.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "z-ai/glm-5.2",
+          "name": "GLM-5.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 1.5,
+            "output": 4.5,
+            "cache_read": 0.375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "z-ai/glm-5.3",
+          "name": "GLM-5.3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 1.75,
+            "output": 4.5,
+            "cache_read": 0.44
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "z-ai/glm-5.3-flash",
+          "name": "GLM-5.3-Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0.2,
+            "output": 0.5,
+            "cache_read": 0.05
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "z-ai/glm-5v-turbo",
+          "name": "GLM-5V-Turbo",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 202752,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 1.2,
+            "output": 4,
+            "cache_read": 0.3,
+            "cache_write": 1.5
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

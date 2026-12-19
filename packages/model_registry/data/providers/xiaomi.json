@@ -1,0 +1,100 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "xiaomi",
+      "name": "Xiaomi",
+      "base_url": "https://api.xiaomimimo.com/v1",
+      "api_key_env": "XIAOMI_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "mimo-v2.5",
+          "name": "MiMo-V2.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.14,
+            "output": 0.28,
+            "cache_read": 0.0028
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mimo-v2.5-pro",
+          "name": "MiMo-V2.5-Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.435,
+            "output": 0.87,
+            "cache_read": 0.0036
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mimo-v2.5-pro-ultraspeed",
+          "name": "MiMo-V2.5-Pro-UltraSpeed",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 1.305,
+            "output": 2.61,
+            "cache_read": 0.0108
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mimo-v2.6-flash",
+          "name": "MiMo-V2.6-Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.14,
+            "output": 0.28,
+            "cache_read": 0.0028
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mimo-v2.6-pro",
+          "name": "MiMo-V2.6-Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.435,
+            "output": 0.87,
+            "cache_read": 0.0036
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mimo-v2.6-pro-ultraspeed",
+          "name": "MiMo-V2.6-Pro-UltraSpeed",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 4.35,
+            "output": 8.7,
+            "cache_read": 0.036
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

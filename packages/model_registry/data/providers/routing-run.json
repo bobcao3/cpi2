@@ -1,0 +1,211 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "routing-run",
+      "name": "routing.run",
+      "base_url": "https://api.routing.run/v1",
+      "api_key_env": "ROUTING_RUN_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "claude-opus-4-8",
+          "name": "Claude Opus 4.8",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 5,
+            "output": 25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-sonnet-4-6",
+          "name": "Claude Sonnet 4.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 3,
+            "output": 15
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4-flash",
+          "name": "DeepSeek V4 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0.112,
+            "output": 0.224
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4-pro",
+          "name": "DeepSeek V4 Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0.348,
+            "output": 0.696
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.2",
+          "name": "GLM-5.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.8,
+            "output": 2.4
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.2-nitro",
+          "name": "GLM 5.2 Nitro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.8,
+            "output": 2.4
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-5.6-luna",
+          "name": "GPT-5.6 Luna",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.7,
+            "output": 4.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-5.6-sol",
+          "name": "GPT-5.6 Sol",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.5,
+            "output": 15
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-5.6-terra",
+          "name": "GPT-5.6 Terra",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.5,
+            "output": 9
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k2.6",
+          "name": "Kimi K2.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.275,
+            "output": 1.1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k2.6-nitro",
+          "name": "Kimi K2.6 Nitro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.275,
+            "output": 1.1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k2.7-code",
+          "name": "Kimi K2.7 Code",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.275,
+            "output": 1.1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k2.7-code-nitro",
+          "name": "Kimi K2.7 Code Nitro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.275,
+            "output": 1.1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "nemotron-3-ultra",
+          "name": "Nemotron 3 Ultra 550B A55B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.5-9b",
+          "name": "Qwen3.5 9B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.16,
+            "output": 0.48
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

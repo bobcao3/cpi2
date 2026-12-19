@@ -1,0 +1,44 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "cerebras",
+      "name": "Cerebras",
+      "base_url": "",
+      "api_key_env": "CEREBRAS_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "gpt-oss-120b",
+          "name": "GPT OSS 120B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 40960,
+          "pricing": {
+            "input": 0.35,
+            "output": 0.75,
+            "cache_read": 0.35
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen-3.8-27b",
+          "name": "Qwen3.8 27B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 40960,
+          "pricing": {
+            "input": 0.99,
+            "output": 1.49,
+            "cache_read": 0.99
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

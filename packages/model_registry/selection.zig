@@ -26,24 +26,39 @@ pub const Service = struct {
 };
 pub const openai: Service = .{ .id = "openai", .name = "OpenAI", .base_url = "https://api.openai.com/v1", .api_key_env = "OPENAI_API_KEY" };
 pub const deepseek: Service = .{ .id = "deepseek", .name = "DeepSeek", .base_url = "https://api.deepseek.com", .api_key_env = "DEEPSEEK_API_KEY", .model_env = "DEEPSEEK_MODEL", .default_model = "deepseek-flash" };
+pub const fireworks: Service = .{ .id = "fireworks", .name = "Fireworks", .base_url = "https://api.fireworks.ai/inference/v1", .api_key_env = "FIREWORKS_API_KEY", .model_env = "FIREWORKS_MODEL", .default_model = "accounts/fireworks/models/glm-5p3-flash" };
 
-/// Choose the direct DeepSeek service when it is the only configured credential.
+pub fn serviceFor(id: []const u8) ?Service {
+    if (std.mem.eql(u8, id, deepseek.id)) return deepseek;
+    if (std.mem.eql(u8, id, fireworks.id)) return fireworks;
+    return null;
+}
+
+/// Choose a direct native service when it is the only configured credential.
 /// Explicit provider/model settings always win. No aggregator fallback is implicit.
 pub fn environmentProvider(catalog: *const registry.Registry, env: *std.process.Environ.Map, explicit: ?[]const u8) !?*const registry.Provider {
-    const id = explicit orelse if (env.get(deepseek.api_key_env) != null and env.get("OPENAI_API_KEY") == null and env.get("OPENAI_ACCESS_TOKEN") == null) deepseek.id else return null;
+    const id = explicit orelse blk: {
+        const openai_key = env.get("OPENAI_API_KEY") != null or env.get("OPENAI_ACCESS_TOKEN") != null;
+        if (openai_key) return null;
+        const has_deepseek = env.get(deepseek.api_key_env) != null;
+        const has_fireworks = env.get(fireworks.api_key_env) != null;
+        if (has_deepseek and !has_fireworks) break :blk deepseek.id;
+        if (has_fireworks and !has_deepseek) break :blk fireworks.id;
+        return null;
+    };
     const provider = catalog.find(id) orelse return error.UnknownRegistryProvider;
     return provider;
 }
 
-/// Model preferences are provider-scoped; selecting DeepSeek must not consume
-/// an unrelated OPENAI_MODEL or manufacture OpenAI environment state.
+/// Model preferences are provider-scoped; selecting DeepSeek or Fireworks must
+/// not consume an unrelated OPENAI_MODEL or manufacture OpenAI environment state.
 pub fn providerModel(provider: *const registry.Provider, env: *const std.process.Environ.Map, explicit: ?[]const u8, remembered: ?[]const u8) ?[]const u8 {
     if (explicit) |name| return name;
-    const native_deepseek = std.mem.eql(u8, provider.id, deepseek.id);
-    if (env.get(if (native_deepseek) deepseek.model_env else openai.model_env)) |name| return name;
+    const native = serviceFor(provider.id);
+    if (env.get(if (native) |service| service.model_env else openai.model_env)) |name| return name;
     if (remembered) |name| if (!std.mem.eql(u8, name, "unconfigured")) return name;
-    if (native_deepseek) {
-        const name = deepseek.default_model.?;
+    if (native) |service| {
+        const name = service.default_model orelse return null;
         if (provider.find(name) != null) return name;
     }
     return null;

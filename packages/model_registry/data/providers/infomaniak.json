@@ -1,0 +1,146 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "infomaniak",
+      "name": "Infomaniak",
+      "base_url": "https://api.infomaniak.com/2/ai/${INFOMANIAK_PRODUCT_ID}/openai/v1",
+      "api_key_env": "INFOMANIAK_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "Qwen/Qwen3.5-122B-A10B-FP8",
+          "name": "Qwen3.5 122B-A10B FP8",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.5,
+            "output": 3.97
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3.5-397B-A17B-FP8",
+          "name": "Qwen3.5 397B-A17B FP8",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.99,
+            "output": 4.46
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "bge_multilingual_gemma2",
+          "name": "BGE Multilingual Gemma2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8000,
+          "max_output_tokens": 3584,
+          "pricing": {
+            "input": 0.08,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "google/gemma-4-31B-it",
+          "name": "Gemma 4 31B IT",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 100000,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.25,
+            "output": 0.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mini_lm_l12_v2",
+          "name": "All-MiniLM-L12-v2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128,
+          "max_output_tokens": 384,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mistralai/Ministral-3-14B-Instruct-2512",
+          "name": "Ministral 3 14B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 100000,
+          "max_output_tokens": 25600,
+          "pricing": {
+            "input": 0.37,
+            "output": 0.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mistralai/Mistral-Small-4-119B-2603",
+          "name": "Mistral Small 4",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 256000,
+          "pricing": {
+            "input": 0.25,
+            "output": 0.93
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "moonshotai/Kimi-K2.6",
+          "name": "Kimi K2.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 256000,
+          "pricing": {
+            "input": 0.74,
+            "output": 3.72
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-FP8",
+          "name": "Nemotron 3 Nano 30B A3B FP8",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 0.06,
+            "output": 0.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "swiss-ai/Apertus-v1.5-70B",
+          "name": "Apertus v1.5 70B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 100000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.87,
+            "output": 3.1
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

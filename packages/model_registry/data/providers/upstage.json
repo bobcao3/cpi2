@@ -1,0 +1,83 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "upstage",
+      "name": "Upstage",
+      "base_url": "https://api.upstage.ai/v1/solar",
+      "api_key_env": "UPSTAGE_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "solar-mini",
+          "name": "solar-mini",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 32768,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.15
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "solar-mini4",
+          "name": "Solar Mini 4",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 524288,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.4,
+            "cache_read": 0.01
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "solar-pro2",
+          "name": "solar-pro2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 65536,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.25,
+            "output": 0.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "solar-pro3",
+          "name": "solar-pro3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.25,
+            "output": 0.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "solar-pro4",
+          "name": "Solar Pro 4",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 524288,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.3,
+            "output": 1.2,
+            "cache_read": 0.06
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

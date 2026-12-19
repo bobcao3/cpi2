@@ -1,0 +1,68 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "perplexity",
+      "name": "Perplexity",
+      "base_url": "",
+      "api_key_env": "PERPLEXITY_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "sonar",
+          "name": "Sonar",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 1,
+            "output": 1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "sonar-deep-research",
+          "name": "Perplexity Sonar Deep Research",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 2,
+            "output": 8
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "sonar-pro",
+          "name": "Sonar Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 3,
+            "output": 15
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "sonar-reasoning-pro",
+          "name": "Sonar Reasoning Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 2,
+            "output": 8
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

@@ -16,6 +16,21 @@ const Event = @import("../../session.zig").Controller.Event;
 const JsonDocument = @import("agent").JsonDocument;
 const Allocator = std.mem.Allocator;
 
+const path_aliases = [_][]const u8{ "path", "file_path", "filePath", "filename", "file", "absolute_path" };
+const command_aliases = [_][]const u8{ "command", "cmd", "script" };
+const content_aliases = [_][]const u8{ "content", "contents", "text", "data" };
+const offset_aliases = [_][]const u8{ "offset", "start_line", "line" };
+const limit_aliases = [_][]const u8{ "limit", "lines", "max_lines" };
+const timeout_aliases = [_][]const u8{ "timeout", "timeout_seconds", "timeoutSeconds", "timeout_sec" };
+
+fn argAlias(args: j.Value, comptime names: []const []const u8) j.Value {
+    inline for (names) |name| {
+        const value = j.get(args, name);
+        if (value != .null) return value;
+    }
+    return .null;
+}
+
 fn bold(style: tui.Style) tui.Style {
     var result = style;
     result.bold = true;
@@ -71,14 +86,13 @@ pub fn render(a: Allocator, event: Event, tool: UiPresentation.Tool, display: Di
         .tool_end => event.arguments,
         else => if (tool == .other) j.parse(a, event.text) catch .null else try fields.preview(a, event.text),
     };
-    const file_path = j.get(args, "file_path");
-    const path = stringArgument(if (file_path == .null) j.get(args, "path") else file_path);
+    const path = stringArgument(argAlias(args, &path_aliases));
     const details = j.get(event.data, "details");
     var body: std.ArrayList(tui.Node) = .empty;
     const heading = switch (tool) {
         .read => try readTitle(a, path, args, expanded, location, palette, expand_key),
         .write, .edit => try ordinaryFileTitle(a, name, path, "", location, palette),
-        .bash => try shellTitle(a, stringArgument(j.get(args, "command")), args, palette),
+        .bash => try shellTitle(a, stringArgument(argAlias(args, &command_aliases)), args, palette),
         .grep, .find, .ls => try searchTitle(a, name, search.?, args, location, palette),
         .execute_lua => title: {
             var code: [96]u8 = undefined;
@@ -108,7 +122,7 @@ pub fn render(a: Allocator, event: Event, tool: UiPresentation.Tool, display: Di
         switch (section.component) {
             .result, .content => {
                 const content = section.component == .content;
-                const text = if (content) stringArgument(j.get(args, "content")) else if (search != null)
+                const text = if (content) stringArgument(argAlias(args, &content_aliases)) else if (search != null)
                     std.mem.trim(u8, event.text, " \t\r\n")
                 else if (display.images == null) try outputWithImages(a, event) else event.text;
                 if (text) |bytes| {
@@ -149,8 +163,16 @@ pub fn render(a: Allocator, event: Event, tool: UiPresentation.Tool, display: Di
                     try ShellInput.appendOutput(a, &body, output, columns -| (2 * display.output_padding), limit, palette, expand_key);
             },
             .shell_warning => {
-                try appendResult(a, &body, j.text(j.get(details, "warning")), palette.style(.warning));
+                const warning = j.text(j.get(details, "warning"));
+                try appendResult(a, &body, warning, palette.style(.warning));
                 try appendResult(a, &body, j.text(j.get(details, "status")), palette.style(.toolOutput));
+                if (warning.len == 0) {
+                    const full = j.text(j.get(details, "fullOutputPath"));
+                    if (full.len != 0) {
+                        try body.append(a, .{ .spacer = 1 });
+                        try body.append(a, colored(try std.fmt.allocPrint(a, "[Full output: {s}]", .{try md.clean(a, full)}), palette.style(.warning)));
+                    }
+                }
             },
             .duration => {
                 const duration = j.get(details, "durationMs");
@@ -390,8 +412,8 @@ fn printLineNumber(a: Allocator, number: f64) ![]const u8 {
 }
 
 pub fn readRange(a: Allocator, args: j.Value) ![]const u8 {
-    const offset = j.get(args, "offset");
-    const limit = j.get(args, "limit");
+    const offset = argAlias(args, &offset_aliases);
+    const limit = argAlias(args, &limit_aliases);
     if (offset == .null and limit == .null) return "";
     const start = if (offset == .null) 1 else lineNumber(offset) orelse return "";
     const last = if (limit == .null) 0 else start + (lineNumber(limit) orelse return "") - 1;
@@ -533,7 +555,7 @@ fn shellTitle(a: Allocator, command: ?[]const u8, args: j.Value, palette: *const
     var title_code: [96]u8 = undefined;
     var command_code: [96]u8 = undefined;
     var output_code: [96]u8 = undefined;
-    const timeout = j.get(args, "timeout");
+    const timeout = argAlias(args, &timeout_aliases);
     const suffix = switch (timeout) {
         .null => "",
         .bool => if (timeout.bool) " (timeout trues)" else "",

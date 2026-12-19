@@ -56,7 +56,15 @@ local function captureLuaScript(source, discovery, parentId)
             calls[index] = record
             publish(index, record)
             local callStarted = agent.now()
-            local reply = table.pack(pcall(tool, ...))
+            local function invoke(...)
+                if parameters[name] then
+                    if not encoded then error(arguments, 0) end
+                    local metadata = agent.toolMetadata(name)
+                    if metadata then return tool(prepareArguments(name, args, metadata.parameters)) end
+                end
+                return tool(...)
+            end
+            local reply = table.pack(pcall(invoke, ...))
             local value = reply[2]
             local finished = agent.now()
             record.durationMs = math.max(0, finished - callStarted)

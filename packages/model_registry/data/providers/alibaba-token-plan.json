@@ -1,0 +1,425 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "alibaba-token-plan",
+      "name": "Alibaba Token Plan",
+      "base_url": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1",
+      "api_key_env": "ALIBABA_TOKEN_PLAN_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "MiniMax-M2.5",
+          "name": "MiniMax-M2.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 196608,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v3.2",
+          "name": "DeepSeek V3.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4-flash",
+          "name": "DeepSeek V4 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4-flash-0731",
+          "name": "DeepSeek V4 Flash 0731",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4-pro",
+          "name": "DeepSeek V4 Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4-pro-0813",
+          "name": "DeepSeek V4 Pro 0813",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4.1-flash",
+          "name": "DeepSeek V4.1 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4.1-flash-1017",
+          "name": "DeepSeek V4.1 Flash 1017",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5",
+          "name": "GLM-5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 202752,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.1",
+          "name": "GLM-5.1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 202752,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.2",
+          "name": "GLM-5.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.3",
+          "name": "GLM-5.3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "happyhorse-1.1-i2v",
+          "name": "HappyHorse 1.1 Image-to-Video",
+          "transports": [],
+          "reasoning_efforts": [],
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "happyhorse-1.1-r2v",
+          "name": "HappyHorse 1.1 Reference-to-Video",
+          "transports": [],
+          "reasoning_efforts": [],
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "happyhorse-1.1-t2v",
+          "name": "HappyHorse 1.1 Text-to-Video",
+          "transports": [],
+          "reasoning_efforts": [],
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k2.5",
+          "name": "Kimi K2.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 98304,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k2.6",
+          "name": "Kimi K2.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k2.7-code",
+          "name": "Kimi K2.7 Code",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen-image-2.0",
+          "name": "Qwen Image 2.0",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen-image-2.0-pro",
+          "name": "Qwen Image 2.0 Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.6-flash",
+          "name": "Qwen3.6 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.6-plus",
+          "name": "Qwen3.6 Plus",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.7-max",
+          "name": "Qwen3.7 Max",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.7-plus",
+          "name": "Qwen3.7 Plus",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.8-flash",
+          "name": "Qwen3.8 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.8-max",
+          "name": "Qwen3.8 Max",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.8-max-preview",
+          "name": "Qwen3.8 Max Preview",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "wan2.7-image",
+          "name": "Wan2.7 Image",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "wan2.7-image-pro",
+          "name": "Wan2.7 Image Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

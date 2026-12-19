@@ -45,6 +45,10 @@ override turns it into a generic compatible provider. Native DeepSeek
 credentials/model preferences use `DEEPSEEK_API_KEY`/`DEEPSEEK_MODEL` or its
 saved profile, not OpenAI settings.
 
+`/models` is an alias for `/model`. Both trigger asynchronous registry provider
+refresh; completed updates live-update the picker and Tab completion, while
+reference/model-selection metadata on top of the registry updates in place.
+
 `/model` consistently lists credentialed routes: environment, saved profiles,
 and the current route. An endpoint-bound generic `OPENAI_API_KEY` remains bound
 to its original URL/model when switching to a saved route; it does not become a
@@ -57,11 +61,11 @@ Startup, session and queue resume, turn completion, and model Tab completion
 schedule or reuse asynchronous discovery. Requests are coalesced per credential
 and endpoint; an open TUI refreshes successful lists after five minutes and
 retries failures after 30 seconds. `/model`, `/model <id>`, and Tab use the same
-snapshots. While a route has no result, Tab can use reference choices; the
-picker waits for the initial listing or fallback without blocking the editor. A
-successful empty list stays empty. Selecting a live model applies its reported
-metadata to that selection; background updates do not change an in-progress turn
-or the reference catalog.
+snapshots. While a route has no result, the picker shows the current registry/reference
+choices and updates when the listing, fallback, or registry refresh completes;
+Tab can use the same choices. A successful empty list stays empty. Selecting a
+live model applies its reported metadata to that selection; background updates
+do not change an in-progress turn, but update registry metadata and model menus.
 
 Filter only selects listed rows. Enter with no matches reports “No matching
 models”; it never silently treats search text as an ID. Ctrl+N opens an explicit

@@ -1,0 +1,1045 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "qiniu-ai",
+      "name": "Qiniu",
+      "base_url": "https://api.qnaigc.com/v1",
+      "api_key_env": "QINIU_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "MiniMax-M1",
+          "name": "MiniMax M1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 80000,
+          "pricing": {
+            "input": 0.57971014,
+            "output": 2.31884058
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-3.5-haiku",
+          "name": "Claude 3.5 Haiku",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 8192,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-3.5-sonnet",
+          "name": "Claude 3.5 Sonnet",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 8192,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-3.7-sonnet",
+          "name": "Claude 3.7 Sonnet",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 128000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-4.0-opus",
+          "name": "Claude 4.0 Opus",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 32000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-4.0-sonnet",
+          "name": "Claude 4.0 Sonnet",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-4.1-opus",
+          "name": "Claude 4.1 Opus",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 32000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-4.5-haiku",
+          "name": "Claude 4.5 Haiku",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-4.5-opus",
+          "name": "Claude 4.5 Opus",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 200000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-4.5-sonnet",
+          "name": "Claude 4.5 Sonnet",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-r1",
+          "name": "DeepSeek-R1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.57971014,
+            "output": 2.31884058
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-r1-0528",
+          "name": "DeepSeek-R1-0528",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.57971014,
+            "output": 2.31884058
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v3",
+          "name": "DeepSeek-V3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16000,
+          "pricing": {
+            "input": 0.28985507,
+            "output": 1.15942029
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v3.1",
+          "name": "DeepSeek-V3.1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.57971014,
+            "output": 1.73913043
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek/deepseek-math-v2",
+          "name": "Deepseek/Deepseek-Math-V2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 160000,
+          "max_output_tokens": 160000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek/deepseek-v3.1-terminus",
+          "name": "DeepSeek/DeepSeek-V3.1-Terminus",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.57971014,
+            "output": 1.73913043
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek/deepseek-v3.1-terminus-thinking",
+          "name": "DeepSeek/DeepSeek-V3.1-Terminus-Thinking",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.57971014,
+            "output": 1.73913043
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek/deepseek-v3.2-251201",
+          "name": "Deepseek/DeepSeek-V3.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.28985507,
+            "output": 0.43478261,
+            "cache_read": 0.02898551
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek/deepseek-v3.2-exp",
+          "name": "DeepSeek/DeepSeek-V3.2-Exp",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.28985507,
+            "output": 0.43478261
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek/deepseek-v3.2-exp-thinking",
+          "name": "DeepSeek/DeepSeek-V3.2-Exp-Thinking",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.28985507,
+            "output": 0.43478261
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-1.5-pro-32k",
+          "name": "Doubao 1.5 Pro 32k",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 12000,
+          "pricing": {
+            "input": 0.11594203,
+            "output": 0.28985507
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-1.5-thinking-pro",
+          "name": "Doubao 1.5 Thinking Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16000,
+          "pricing": {
+            "input": 0.57971014,
+            "output": 2.31884058
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-1.5-vision-pro",
+          "name": "Doubao 1.5 Vision Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16000,
+          "pricing": {
+            "input": 0.43478261,
+            "output": 1.30434783
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-1.6",
+          "name": "Doubao-Seed 1.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.11594203,
+            "output": 1.15942029
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-1.6-flash",
+          "name": "Doubao-Seed 1.6 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.02173913,
+            "output": 0.2173913
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-1.6-thinking",
+          "name": "Doubao-Seed 1.6 Thinking",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.11594203,
+            "output": 1.15942029
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-2.0-code",
+          "name": "Doubao Seed 2.0 Code",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.46376812,
+            "output": 2.31884058,
+            "cache_read": 0.09275362
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-2.0-lite",
+          "name": "Doubao Seed 2.0 Lite",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.08695652,
+            "output": 0.52173913,
+            "cache_read": 0.0173913
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-2.0-mini",
+          "name": "Doubao Seed 2.0 Mini",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.02898551,
+            "output": 0.28985507,
+            "cache_read": 0.0057971
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-2.0-pro",
+          "name": "Doubao Seed 2.0 Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.46376812,
+            "output": 2.31884058,
+            "cache_read": 0.09275362
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini-2.0-flash",
+          "name": "Gemini 2.0 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 8192,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini-2.0-flash-lite",
+          "name": "Gemini 2.0 Flash Lite",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 8192,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini-2.5-flash",
+          "name": "Gemini 2.5 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 64000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini-2.5-flash-image",
+          "name": "Gemini 2.5 Flash Image",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 32768,
+          "max_output_tokens": 8192,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini-2.5-flash-lite",
+          "name": "Gemini 2.5 Flash Lite",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 64000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini-2.5-pro",
+          "name": "Gemini 2.5 Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 65536,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini-3.0-flash-preview",
+          "name": "Gemini 3.0 Flash Preview",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 64000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini-3.0-pro-image-preview",
+          "name": "Gemini 3.0 Pro Image Preview",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 32768,
+          "max_output_tokens": 8192,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini-3.0-pro-preview",
+          "name": "Gemini 3.0 Pro Preview",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 64000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-4.5",
+          "name": "GLM 4.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 98304,
+          "pricing": {
+            "input": 0.57971014,
+            "output": 2.31884058
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-4.5-air",
+          "name": "GLM 4.5 Air",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131000,
+          "max_output_tokens": 4096,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-oss-20b",
+          "name": "gpt-oss-20b",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k2",
+          "name": "Kimi K2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.57971014,
+            "output": 2.31884058
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kling-v2-6",
+          "name": "Kling-V2 6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 99999999,
+          "max_output_tokens": 99999999,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "meituan/longcat-flash-chat",
+          "name": "Meituan/Longcat-Flash-Chat",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 131072,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "meituan/longcat-flash-lite",
+          "name": "Meituan/Longcat-Flash-Lite",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 320000,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mimo-v2-flash",
+          "name": "Mimo-V2-Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 256000,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.3,
+            "cache_read": 0.01
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "minimax/minimax-m2",
+          "name": "Minimax/Minimax-M2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.30434783,
+            "output": 1.2173913
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "minimax/minimax-m2.1",
+          "name": "Minimax/Minimax-M2.1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 204800,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.30434783,
+            "output": 1.2173913
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "minimax/minimax-m2.5",
+          "name": "Minimax/Minimax-M2.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 204800,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.30434783,
+            "output": 1.2173913
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "minimax/minimax-m2.5-highspeed",
+          "name": "Minimax/Minimax-M2.5 Highspeed",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 204800,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.60869565,
+            "output": 2.43478261
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "moonshotai/kimi-k2-0905",
+          "name": "Kimi K2 0905",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 100000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "moonshotai/kimi-k2-thinking",
+          "name": "Kimi K2 Thinking",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 0.57971014,
+            "output": 2.31884058
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "moonshotai/kimi-k2.5",
+          "name": "Moonshotai/Kimi-K2.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 256000,
+          "pricing": {
+            "input": 0.57971014,
+            "output": 3.04347826
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai/gpt-5",
+          "name": "OpenAI/GPT-5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai/gpt-5.2",
+          "name": "OpenAI/GPT-5.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen-max-2025-01-25",
+          "name": "Qwen2.5-Max-2025-01-25",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.34782609,
+            "output": 1.39130435
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen-turbo",
+          "name": "Qwen-Turbo",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.04347826,
+            "output": 0.08695652
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen-vl-max-2025-01-25",
+          "name": "Qwen VL-MAX-2025-01-25",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.43478261,
+            "output": 1.30434783
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen2.5-vl-72b-instruct",
+          "name": "Qwen 2.5 VL 72B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 2.31884058,
+            "output": 6.95652174
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3-235b-a22b",
+          "name": "Qwen 3 235B A22B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.28985507,
+            "output": 1.15942029
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3-235b-a22b-instruct-2507",
+          "name": "Qwen3 235b A22B Instruct 2507",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0.28985507,
+            "output": 1.15942029
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3-235b-a22b-thinking-2507",
+          "name": "Qwen3 235B A22B Thinking 2507",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.28985507,
+            "output": 2.89855072
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3-30b-a3b",
+          "name": "Qwen3 30B A3B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 40000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.10869565,
+            "output": 0.43478261
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3-30b-a3b-instruct-2507",
+          "name": "Qwen3 30b A3b Instruct 2507",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.10869565,
+            "output": 0.43478261
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3-30b-a3b-thinking-2507",
+          "name": "Qwen3 30b A3b Thinking 2507",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 126000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.10869565,
+            "output": 1.08695652
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3-32b",
+          "name": "Qwen3 32B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 40000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.28985507,
+            "output": 1.15942029
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3-coder-480b-a35b-instruct",
+          "name": "Qwen3 Coder 480B A35B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.86956522,
+            "output": 3.47826087
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3-max",
+          "name": "Qwen3 Max",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.86956522,
+            "output": 3.47826087
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3-max-preview",
+          "name": "Qwen3 Max Preview",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0.86956522,
+            "output": 3.47826087
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3-next-80b-a3b-instruct",
+          "name": "Qwen3 Next 80B A3B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.14492754,
+            "output": 0.57971014
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3-next-80b-a3b-thinking",
+          "name": "Qwen3 Next 80B A3B Thinking",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.14492754,
+            "output": 1.44927536
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3-vl-30b-a3b-thinking",
+          "name": "Qwen3-Vl 30b A3b Thinking",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.10869565,
+            "output": 1.08695652
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.5-397b-a17b",
+          "name": "Qwen3.5 397B A17B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0.17391304,
+            "output": 1.04347826
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "stepfun-ai/gelab-zero-4b-preview",
+          "name": "Stepfun-Ai/Gelab Zero 4b Preview",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "max_output_tokens": 4096,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "stepfun/step-3.5-flash",
+          "name": "Stepfun/Step-3.5 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 64000,
+          "max_output_tokens": 4096,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "x-ai/grok-4-fast",
+          "name": "x-AI/Grok-4-Fast",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 2000000,
+          "max_output_tokens": 2000000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "x-ai/grok-4-fast-non-reasoning",
+          "name": "X-Ai/Grok-4-Fast-Non-Reasoning",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 2000000,
+          "max_output_tokens": 2000000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "x-ai/grok-4-fast-reasoning",
+          "name": "X-Ai/Grok-4-Fast-Reasoning",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 2000000,
+          "max_output_tokens": 2000000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "x-ai/grok-4.1-fast",
+          "name": "x-AI/Grok-4.1-Fast",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 2000000,
+          "max_output_tokens": 2000000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "x-ai/grok-4.1-fast-non-reasoning",
+          "name": "X-Ai/Grok 4.1 Fast Non Reasoning",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 2000000,
+          "max_output_tokens": 2000000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "x-ai/grok-4.1-fast-reasoning",
+          "name": "X-Ai/Grok 4.1 Fast Reasoning",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 20000000,
+          "max_output_tokens": 2000000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "x-ai/grok-code-fast-1",
+          "name": "x-AI/Grok-Code-Fast 1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 10000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "z-ai/autoglm-phone-9b",
+          "name": "Z-Ai/Autoglm Phone 9b",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 12800,
+          "max_output_tokens": 4096,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "z-ai/glm-4.6",
+          "name": "Z-AI/GLM 4.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 200000,
+          "pricing": {
+            "input": 1.04347826,
+            "output": 1.82608696
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "z-ai/glm-4.7",
+          "name": "Z-Ai/GLM 4.7",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 200000,
+          "pricing": {
+            "input": 0.45913043,
+            "output": 1.81565217
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "z-ai/glm-5",
+          "name": "Z-Ai/GLM 5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.57971014,
+            "output": 2.60869565
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

@@ -1,0 +1,81 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "atomic-chat",
+      "name": "Atomic Chat",
+      "base_url": "http://127.0.0.1:1337/v1",
+      "api_key_env": "ATOMIC_CHAT_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "Meta-Llama-3_1-8B-Instruct-GGUF",
+          "name": "Meta Llama 3.1 8B Instruct (GGUF)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen3_5-9B-MLX-4bit",
+          "name": "Qwen 3.5 9B (MLX 4-bit)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 32768,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen3_5-9B-Q4_K_M",
+          "name": "Qwen 3.5 9B (Q4_K_M)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 32768,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemma-4-E4B-it-IQ4_XS",
+          "name": "Gemma 4 E4B Instruct (IQ4_XS)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 32768,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemma-4-E4B-it-MLX-4bit",
+          "name": "Gemma 4 E4B Instruct (MLX 4-bit)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 32768,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

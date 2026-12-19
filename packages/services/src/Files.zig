@@ -125,6 +125,7 @@ fn readBytes(self: *Self, c: root.Context, requested: []const u8, resolved: []co
     const file = if (self.confined_read_only) try self.openConfined(c.io, requested) else std.Io.File{ .handle = try std.posix.openat(std.posix.AT.FDCWD, resolved, .{ .ACCMODE = .RDONLY, .NONBLOCK = true, .CLOEXEC = true }, 0), .flags = .{ .nonblocking = true } };
     defer file.close(c.io);
     const stat = try file.stat(c.io);
+    if (stat.kind == .directory) return error.IsDir;
     if (stat.kind != .file) return error.InvalidArguments;
     if (self.read_size_limit) |limit| if (stat.size > limit) return error.FileTooBig;
     c.warnSize("files.read", "file bytes", stat.size, max_bytes);

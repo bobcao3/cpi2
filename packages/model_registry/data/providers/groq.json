@@ -1,0 +1,190 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "groq",
+      "name": "Groq",
+      "base_url": "",
+      "api_key_env": "GROQ_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "allam-2-7b",
+          "name": "ALLaM-2-7b",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 4096,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "canopylabs/orpheus-arabic-saudi",
+          "name": "Canopy Labs Orpheus Arabic Saudi",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 4000,
+          "max_output_tokens": 50000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "canopylabs/orpheus-v1-english",
+          "name": "Canopy Labs Orpheus V1 English",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 4000,
+          "max_output_tokens": 50000,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "llama-3.1-8b-instant",
+          "name": "Llama 3.1 8B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.05,
+            "output": 0.08
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "llama-3.3-70b-versatile",
+          "name": "Llama 3.3 70B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.59,
+            "output": 0.79
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "meta-llama/llama-prompt-guard-2-22m",
+          "name": "Llama Prompt Guard 2 22M",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 512,
+          "max_output_tokens": 512,
+          "pricing": {
+            "input": 0.03,
+            "output": 0.03
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "meta-llama/llama-prompt-guard-2-86m",
+          "name": "Prompt Guard 2 86M",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 512,
+          "max_output_tokens": 512,
+          "pricing": {
+            "input": 0.04,
+            "output": 0.04
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai/gpt-oss-120b",
+          "name": "GPT OSS 120B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.6,
+            "cache_read": 0.075
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai/gpt-oss-20b",
+          "name": "GPT OSS 20B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.075,
+            "output": 0.3,
+            "cache_read": 0.0375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai/gpt-oss-safeguard-20b",
+          "name": "Safety GPT OSS 20B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.075,
+            "output": 0.3,
+            "cache_read": 0.0375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen/qwen3.6-27b",
+          "name": "Qwen3.6 27B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.6,
+            "output": 3,
+            "cache_read": 0.3
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen/qwen3.8-27b",
+          "name": "Qwen3.8 27B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.8,
+            "output": 4
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "whisper-large-v3",
+          "name": "Whisper",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 448,
+          "max_output_tokens": 448,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "whisper-large-v3-turbo",
+          "name": "Whisper Large V3 Turbo",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 448,
+          "max_output_tokens": 448,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

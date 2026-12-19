@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "kosmik",
+      "name": "Kosmik Compute",
+      "base_url": "https://api.koscompute.com/v1",
+      "api_key_env": "KOSMIK_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "qwen/qwen3.8-27b",
+          "name": "Qwen3.8 27B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.35,
+            "output": 2.2,
+            "cache_read": 0.09
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

@@ -1,0 +1,100 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "sensenova",
+      "name": "SenseNova (China)",
+      "base_url": "https://token.sensenova.cn/v1",
+      "api_key_env": "SENSENOVA_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "deepseek-v4-flash",
+          "name": "DeepSeek V4 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4-pro",
+          "name": "DeepSeek V4 Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4.1-flash",
+          "name": "DeepSeek V4.1 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.2",
+          "name": "GLM-5.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k3",
+          "name": "Kimi K3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "sensenova-6.8-flash-lite",
+          "name": "SenseNova 6.8 Flash Lite",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

@@ -1,4 +1,5 @@
 const std = @import("std");
+const TaskScope = @import("../../session.zig").WorkspaceSession.TaskScope;
 const kit = @import("kit");
 const UiPresentation = @import("../UiPresentation.zig");
 const Skills = @import("../../skills.zig");
@@ -131,7 +132,7 @@ fn select(items: []const Item, m: Match) List {
 pub const Lookup = struct {
     io: std.Io,
     notification: Notification,
-    future: std.Io.Future(anyerror!void) = undefined,
+    future: TaskScope.Future(anyerror!void) = undefined,
     done: std.Io.Event = .unset,
     menu: Self,
     draft: []const u8,
@@ -141,7 +142,7 @@ pub const Lookup = struct {
     explicit_tab: bool,
     pending_keys: std.ArrayList(kit.terminal.keys.Key) = .empty,
 
-    pub fn start(a: A, io: std.Io, notification: Notification, m: Match, draft: []const u8, cursor: usize, workspace: []const u8, home: []const u8, explicit_tab: bool) !*Lookup {
+    pub fn start(a: A, tasks: *TaskScope, io: std.Io, notification: Notification, m: Match, draft: []const u8, cursor: usize, workspace: []const u8, home: []const u8, explicit_tab: bool) !*Lookup {
         const lookup = try a.create(Lookup);
         errdefer a.destroy(lookup);
         var arena: std.heap.ArenaAllocator = .init(a);
@@ -160,7 +161,7 @@ pub const Lookup = struct {
             .home = owned_home,
             .explicit_tab = explicit_tab,
         };
-        lookup.future = try io.concurrent(run, .{lookup});
+        try tasks.spawn(&lookup.future, run, .{lookup});
         return lookup;
     }
 

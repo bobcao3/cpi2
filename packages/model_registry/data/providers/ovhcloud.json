@@ -1,0 +1,159 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "ovhcloud",
+      "name": "OVHcloud AI Endpoints",
+      "base_url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+      "api_key_env": "OVHCLOUD_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "gpt-oss-120b",
+          "name": "gpt-oss-120b",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.09,
+            "output": 0.47
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-oss-20b",
+          "name": "gpt-oss-20b",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.05,
+            "output": 0.18
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "meta-llama-3_3-70b-instruct",
+          "name": "Meta-Llama-3_3-70B-Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.74,
+            "output": 0.74
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mistral-small-3.2-24b-instruct-2506",
+          "name": "Mistral-Small-3.2-24B-Instruct-2506",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.31
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen2.5-vl-72b-instruct",
+          "name": "Qwen2.5-VL-72B-Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 32768,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 1.01,
+            "output": 1.01
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.5-397b-a17b",
+          "name": "Qwen3.5-397B-A17B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 0.71,
+            "output": 4.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.5-9b",
+          "name": "Qwen3.5-9B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 0.12,
+            "output": 0.18
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.6-27b",
+          "name": "Qwen3.6-27B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 0.47,
+            "output": 3.19
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.8-27b",
+          "name": "Qwen3.8-27B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 0.47,
+            "output": 3.19
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3guard-gen-0.6b",
+          "name": "Qwen3Guard-Gen-0.6B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 32768,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3guard-gen-8b",
+          "name": "Qwen3Guard-Gen-8B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 32768,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

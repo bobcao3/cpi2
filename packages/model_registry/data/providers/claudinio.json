@@ -1,0 +1,44 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "claudinio",
+      "name": "Claudinio",
+      "base_url": "https://api.claudin.io/v1",
+      "api_key_env": "CLAUDINIO_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "claudinio",
+          "name": "Claudinio",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0.5,
+            "output": 2,
+            "cache_read": 0.15
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claudius",
+          "name": "Claudius",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 3,
+            "output": 8,
+            "cache_read": 0.9
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

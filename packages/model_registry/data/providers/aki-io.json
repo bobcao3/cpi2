@@ -1,0 +1,110 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "aki-io",
+      "name": "AKI.IO",
+      "base_url": "https://aki.io/v1",
+      "api_key_env": "AKI_IO_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "deepseek-v4.1-flash-552b",
+          "name": "DeepSeek V4.1 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 81920,
+          "pricing": {
+            "input": 0.280375,
+            "output": 1.1215,
+            "cache_read": 0.11215
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemma4-26b",
+          "name": "Gemma 4 26B A4B IT",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.11215,
+            "output": 0.56075
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm5.3-754b",
+          "name": "GLM-5.3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 524288,
+          "max_output_tokens": 81920,
+          "pricing": {
+            "input": 1.1215,
+            "output": 3.92525,
+            "cache_read": 0.280375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-oss-120b",
+          "name": "GPT OSS 120B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.168225,
+            "output": 0.616825
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mistral4-119b",
+          "name": "Mistral Small 4",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 81920,
+          "pricing": {
+            "input": 0.2243,
+            "output": 0.6729
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.6-35b",
+          "name": "Qwen3.6 35B-A3B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.168225,
+            "output": 0.56075
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.8-27b",
+          "name": "Qwen3.8 27B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.33645,
+            "output": 2.4673,
+            "cache_read": 0.11215
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

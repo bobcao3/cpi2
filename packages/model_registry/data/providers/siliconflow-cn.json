@@ -1,0 +1,619 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "siliconflow-cn",
+      "name": "SiliconFlow (China)",
+      "base_url": "https://api.siliconflow.cn/v1",
+      "api_key_env": "SILICONFLOW_CN_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "ByteDance-Seed/Seed-OSS-36B-Instruct",
+          "name": "ByteDance-Seed/Seed-OSS-36B-Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262000,
+          "max_output_tokens": 262000,
+          "pricing": {
+            "input": 0.22417122,
+            "output": 0.59778991
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "PaddlePaddle/PaddleOCR-VL-1.5",
+          "name": "PaddlePaddle/PaddleOCR-VL-1.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 16384,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Pro/deepseek-ai/DeepSeek-R1",
+          "name": "Pro/deepseek-ai/DeepSeek-R1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 164000,
+          "max_output_tokens": 164000,
+          "pricing": {
+            "input": 0.59778991,
+            "output": 2.39115964,
+            "cache_read": 0.05977899
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Pro/deepseek-ai/DeepSeek-V3",
+          "name": "Pro/deepseek-ai/DeepSeek-V3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 164000,
+          "max_output_tokens": 164000,
+          "pricing": {
+            "input": 0.29889496,
+            "output": 1.19557982,
+            "cache_read": 0.0298895
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Pro/deepseek-ai/DeepSeek-V3.1-Terminus",
+          "name": "Pro/deepseek-ai/DeepSeek-V3.1-Terminus",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 164000,
+          "max_output_tokens": 164000,
+          "pricing": {
+            "input": 0.59778991,
+            "output": 1.79336973,
+            "cache_read": 0.05977899
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Pro/deepseek-ai/DeepSeek-V3.2",
+          "name": "Pro/deepseek-ai/DeepSeek-V3.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 164000,
+          "max_output_tokens": 164000,
+          "pricing": {
+            "input": 0.59778991,
+            "output": 0.89668487,
+            "cache_read": 0.05977899
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Pro/moonshotai/Kimi-K2.5",
+          "name": "Pro/moonshotai/Kimi-K2.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262000,
+          "max_output_tokens": 262000,
+          "pricing": {
+            "input": 0.45,
+            "output": 2.25,
+            "cache_read": 0.07
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Pro/moonshotai/Kimi-K2.6",
+          "name": "Pro/moonshotai/Kimi-K2.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262000,
+          "max_output_tokens": 262000,
+          "pricing": {
+            "input": 0.97140861,
+            "output": 4.0350819,
+            "cache_read": 0.16439223
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Pro/zai-org/GLM-5",
+          "name": "Pro/zai-org/GLM-5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 205000,
+          "max_output_tokens": 205000,
+          "pricing": {
+            "input": 1,
+            "output": 3.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Pro/zai-org/GLM-5.1",
+          "name": "Pro/zai-org/GLM-5.1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 205000,
+          "max_output_tokens": 205000,
+          "pricing": {
+            "input": 0.89668487,
+            "output": 3.58673947,
+            "cache_read": 0.19428172,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen2.5-72B-Instruct",
+          "name": "Qwen/Qwen2.5-72B-Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 33000,
+          "max_output_tokens": 4000,
+          "pricing": {
+            "input": 0.61721808,
+            "output": 0.61721808
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen2.5-7B-Instruct",
+          "name": "Qwen/Qwen2.5-7B-Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 33000,
+          "max_output_tokens": 4000,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3-14B",
+          "name": "Qwen/Qwen3-14B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131000,
+          "max_output_tokens": 131000,
+          "pricing": {
+            "input": 0.07472374,
+            "output": 0.29889496
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+          "name": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262000,
+          "max_output_tokens": 262000,
+          "pricing": {
+            "input": 0.10461323,
+            "output": 0.41845294
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3-32B",
+          "name": "Qwen/Qwen3-32B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131000,
+          "max_output_tokens": 131000,
+          "pricing": {
+            "input": 0.14944748,
+            "output": 0.59778991
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3-8B",
+          "name": "Qwen/Qwen3-8B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131000,
+          "max_output_tokens": 131000,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3-Coder-30B-A3B-Instruct",
+          "name": "Qwen/Qwen3-Coder-30B-A3B-Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262000,
+          "max_output_tokens": 262000,
+          "pricing": {
+            "input": 0.10461323,
+            "output": 0.41845294
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3-VL-30B-A3B-Instruct",
+          "name": "Qwen/Qwen3-VL-30B-A3B-Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262000,
+          "max_output_tokens": 262000,
+          "pricing": {
+            "input": 0.10461323,
+            "output": 0.41845294
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3-VL-30B-A3B-Thinking",
+          "name": "Qwen/Qwen3-VL-30B-A3B-Thinking",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262000,
+          "max_output_tokens": 262000,
+          "pricing": {
+            "input": 0.10461323,
+            "output": 0.41845294
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3-VL-32B-Instruct",
+          "name": "Qwen/Qwen3-VL-32B-Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262000,
+          "max_output_tokens": 262000,
+          "pricing": {
+            "input": 0.14944748,
+            "output": 0.59778991
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3-VL-32B-Thinking",
+          "name": "Qwen/Qwen3-VL-32B-Thinking",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262000,
+          "max_output_tokens": 262000,
+          "pricing": {
+            "input": 0.14944748,
+            "output": 1.49447478
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3-VL-8B-Instruct",
+          "name": "Qwen/Qwen3-VL-8B-Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262000,
+          "max_output_tokens": 262000,
+          "pricing": {
+            "input": 0.07472374,
+            "output": 0.29889496
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3.5-122B-A10B",
+          "name": "Qwen/Qwen3.5-122B-A10B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.11955798,
+            "output": 0.95646386
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3.5-27B",
+          "name": "Qwen/Qwen3.5-27B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.08966849,
+            "output": 0.71734789
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3.5-35B-A3B",
+          "name": "Qwen/Qwen3.5-35B-A3B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.05977899,
+            "output": 0.47823193
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3.5-4B",
+          "name": "Qwen/Qwen3.5-4B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3.5-9B",
+          "name": "Qwen/Qwen3.5-9B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.07472374,
+            "output": 0.59778991
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3.6-27B",
+          "name": "Qwen3.6 27B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.44980438,
+            "output": 2.69882628
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3.6-35B-A3B",
+          "name": "Qwen/Qwen3.6-35B-A3B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.26900546,
+            "output": 1.61403276
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3.8-27B",
+          "name": "Qwen3.8 27B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.44980438,
+            "output": 1.79921752
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-OCR",
+          "name": "deepseek-ai/DeepSeek-OCR",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-R1",
+          "name": "deepseek-ai/DeepSeek-R1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 164000,
+          "max_output_tokens": 164000,
+          "pricing": {
+            "input": 0.59778991,
+            "output": 2.39115964,
+            "cache_read": 0.05977899
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V3",
+          "name": "deepseek-ai/DeepSeek-V3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 164000,
+          "max_output_tokens": 164000,
+          "pricing": {
+            "input": 0.29889496,
+            "output": 1.19557982,
+            "cache_read": 0.0298895
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V3.1-Terminus",
+          "name": "deepseek-ai/DeepSeek-V3.1-Terminus",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 164000,
+          "max_output_tokens": 164000,
+          "pricing": {
+            "input": 0.59778991,
+            "output": 1.79336973,
+            "cache_read": 0.05977899
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V3.2",
+          "name": "deepseek-ai/DeepSeek-V3.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 164000,
+          "max_output_tokens": 164000,
+          "pricing": {
+            "input": 0.59778991,
+            "output": 0.89668487,
+            "cache_read": 0.05977899
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V4-Flash",
+          "name": "DeepSeek V4 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 0.44834243,
+            "output": 1.3450273,
+            "cache_read": 0.04483424
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V4-Pro",
+          "name": "deepseek-ai/DeepSeek-V4-Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1049000,
+          "max_output_tokens": 393000,
+          "pricing": {
+            "input": 1.79336973,
+            "output": 3.58673947,
+            "cache_read": 0.14944748
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "inclusionAI/Ling-flash-2.0",
+          "name": "inclusionAI/Ling-flash-2.0",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131000,
+          "max_output_tokens": 131000,
+          "pricing": {
+            "input": 0.14944748,
+            "output": 0.59778991
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "stepfun-ai/Step-3.5-Flash",
+          "name": "stepfun-ai/Step-3.5-Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262000,
+          "max_output_tokens": 262000,
+          "pricing": {
+            "input": 0.10461323,
+            "output": 0.3138397
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "tencent/Hunyuan-A13B-Instruct",
+          "name": "tencent/Hunyuan-A13B-Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131000,
+          "max_output_tokens": 131000,
+          "pricing": {
+            "input": 0.14944748,
+            "output": 0.59778991
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/GLM-4.5-Air",
+          "name": "zai-org/GLM-4.5-Air",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131000,
+          "max_output_tokens": 131000,
+          "pricing": {
+            "input": 0.14944748,
+            "output": 0.89668487
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/GLM-4.5V",
+          "name": "GLM-4.5V",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 65536,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.14993479,
+            "output": 0.89960876
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/GLM-5.2",
+          "name": "GLM-5.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1049000,
+          "max_output_tokens": 262000,
+          "pricing": {
+            "input": 1.19557982,
+            "output": 4.18452938,
+            "cache_read": 0.29889496,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/GLM-5.3",
+          "name": "GLM-5.3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 1.19947835,
+            "output": 4.19817421,
+            "cache_read": 0.29986959
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/GLM-5.3-Flash",
+          "name": "GLM-5.3-Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.11994783,
+            "output": 0.41981742,
+            "cache_read": 0.034485
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

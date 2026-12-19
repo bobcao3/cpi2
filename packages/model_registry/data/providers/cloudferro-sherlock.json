@@ -1,0 +1,81 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "cloudferro-sherlock",
+      "name": "CloudFerro Sherlock",
+      "base_url": "https://api-sherlock.cloudferro.com/openai/v1/",
+      "api_key_env": "CLOUDFERRO_SHERLOCK_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "MiniMaxAI/MiniMax-M2.5",
+          "name": "MiniMax-M2.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 196000,
+          "max_output_tokens": 16000,
+          "pricing": {
+            "input": 0.3,
+            "output": 1.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "meta-llama/Llama-3.3-70B-Instruct",
+          "name": "Llama 3.3 70B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 70000,
+          "max_output_tokens": 70000,
+          "pricing": {
+            "input": 2.92,
+            "output": 2.92
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai/gpt-oss-120b",
+          "name": "OpenAI GPT OSS 120B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131000,
+          "max_output_tokens": 131000,
+          "pricing": {
+            "input": 2.92,
+            "output": 2.92
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "speakleash/Bielik-11B-v3.0-Instruct",
+          "name": "Bielik 11B v3.0 Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 32000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.67,
+            "output": 0.67
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/GLM-5.3",
+          "name": "GLM-5.3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.34,
+            "output": 4.48
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

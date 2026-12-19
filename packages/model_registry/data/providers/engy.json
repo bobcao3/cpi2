@@ -1,0 +1,142 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "engy",
+      "name": "engy",
+      "base_url": "https://api.engy.ai/v1",
+      "api_key_env": "ENGY_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "deepseek-v4-flash-0731",
+          "name": "DeepSeek V4 Flash 0731",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.045,
+            "output": 0.09,
+            "cache_read": 0.009
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4.1-flash",
+          "name": "DeepSeek V4.1 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.03,
+            "output": 0.12,
+            "cache_read": 0.006
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4.1-flash-1017",
+          "name": "DeepSeek V4.1 Flash 1017",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.03,
+            "output": 0.12,
+            "cache_read": 0.006
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.2",
+          "name": "GLM-5.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.68,
+            "output": 1.5,
+            "cache_read": 0.18
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.3",
+          "name": "GLM-5.3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 327680,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.98,
+            "output": 3.08,
+            "cache_read": 0.18
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.3-flash",
+          "name": "GLM-5.3-Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 327680,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.135,
+            "output": 0.45,
+            "cache_read": 0.027
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k3",
+          "name": "Kimi K3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1113088,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 1.95,
+            "output": 9.75,
+            "cache_read": 0.195
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.6-35b-a3b",
+          "name": "Qwen3.6 35B-A3B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 208192,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.045,
+            "output": 0.3,
+            "cache_read": 0.015
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.8-27b",
+          "name": "Qwen3.8 27B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1001536,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.045,
+            "output": 0.32,
+            "cache_read": 0.015
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

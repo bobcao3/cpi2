@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "nova",
+      "name": "Nova",
+      "base_url": "https://api.nova.amazon.com/v1",
+      "api_key_env": "NOVA_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "nova-2-lite-v1",
+          "name": "Nova 2 Lite",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "nova-2-pro-v1",
+          "name": "Nova 2 Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

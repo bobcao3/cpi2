@@ -1,0 +1,40 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "sarvam",
+      "name": "Sarvam AI",
+      "base_url": "https://api.sarvam.ai/v1",
+      "api_key_env": "SARVAM_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "sarvam-105b",
+          "name": "Sarvam-105B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.15790269,
+            "output": 0.63161075,
+            "cache_read": 0.05263423
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "sarvam-30b",
+          "name": "Sarvam-30B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 65536,
+          "max_output_tokens": 65536,
+          "pricing": {},
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

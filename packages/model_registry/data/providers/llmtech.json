@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "llmtech",
+      "name": "LLM Tech",
+      "base_url": "https://api.llmtech.eu/v1",
+      "api_key_env": "LLMTECH_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "nvidia/Qwen3.8-27B-NVFP4",
+          "name": "Qwen3.8 27B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.25,
+            "output": 2.09,
+            "cache_read": 0.04
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

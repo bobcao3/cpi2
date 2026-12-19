@@ -1,0 +1,240 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "volcengine",
+      "name": "Volcengine Ark",
+      "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+      "api_key_env": "ARK_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "deepseek-v4-flash-ga-260731",
+          "name": "DeepSeek V4 Flash 0731",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 0.4453,
+            "output": 1.3359,
+            "cache_read": 0.01484
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4-pro-ga-260813",
+          "name": "DeepSeek V4 Pro 0813",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 1.3359,
+            "output": 4.00771,
+            "cache_read": 0.04453
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-1-6-251015",
+          "name": "Seed 1.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0.11875,
+            "output": 1.18747,
+            "cache_read": 0.02375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-1-6-flash-250828",
+          "name": "Seed 1.6 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.02227,
+            "output": 0.22265,
+            "cache_read": 0.00445
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-1-6-vision-250815",
+          "name": "Seed 1.6 Vision",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.11875,
+            "output": 1.18747,
+            "cache_read": 0.02375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-1-8-251228",
+          "name": "Seed 1.8",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0.11875,
+            "output": 1.18747,
+            "cache_read": 0.02375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-2-0-code-preview-260215",
+          "name": "Seed 2.0 Code",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.47499,
+            "output": 2.37494,
+            "cache_read": 0.095
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-2-0-lite-260428",
+          "name": "Seed 2.0 Lite",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.08906,
+            "output": 0.53436,
+            "cache_read": 0.01781
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-2-0-mini-260428",
+          "name": "Seed 2.0 Mini",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.02969,
+            "output": 0.29687,
+            "cache_read": 0.00594
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-2-0-pro-260215",
+          "name": "Seed 2.0 Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.47499,
+            "output": 2.37494,
+            "cache_read": 0.095
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-2-1-pro-260628",
+          "name": "Seed 2.1 Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 256000,
+          "pricing": {
+            "input": 0.8906,
+            "output": 4.45301,
+            "cache_read": 0.17812
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-2-1-turbo-260628",
+          "name": "Seed 2.1 Turbo",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 256000,
+          "pricing": {
+            "input": 0.4453,
+            "output": 2.22651,
+            "cache_read": 0.08906
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-character-260628",
+          "name": "Seed Character",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 256000,
+          "pricing": {
+            "input": 0.11875,
+            "output": 0.29687,
+            "cache_read": 0.02375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "doubao-seed-evolving",
+          "name": "Seed Evolving",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 256000,
+          "pricing": {
+            "input": 0.8906,
+            "output": 4.45301,
+            "cache_read": 0.17812
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5-2-260617",
+          "name": "GLM-5.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 1.18747,
+            "output": 4.15615,
+            "cache_read": 0.29687
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5-3-flash-260828",
+          "name": "GLM-5.3-Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.11875,
+            "output": 0.41563,
+            "cache_read": 0.03414
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

@@ -14,6 +14,7 @@ const Transport = @FieldType(Provider.Options, "transport");
 
 id: []const u8,
 source: Source,
+profile_kind: ?Auth.Kind = null,
 provider_ref: ?[]const u8 = null,
 kind: Kind,
 base_url: []const u8,
@@ -24,10 +25,11 @@ model: []const u8,
 reasoning_effort: ?[]const u8,
 thinking_level: []const u8,
 
-pub fn capture(a: std.mem.Allocator, id: []const u8, provider: *const Provider, source: Source, effort: ?[]const u8, label: []const u8) !Self {
+pub fn capture(a: std.mem.Allocator, id: []const u8, provider: *const Provider, profile_kind: ?Auth.Kind, effort: ?[]const u8, label: []const u8) !Self {
     return .{
         .id = id,
-        .source = source,
+        .source = if (profile_kind != null) .saved else .environment,
+        .profile_kind = profile_kind,
         .kind = provider.kind,
         .base_url = std.mem.trimEnd(u8, provider.base_url, "/"),
         .protocol = provider.protocol,
@@ -49,7 +51,7 @@ pub fn effective(context: std.json.Value) std.json.Value {
 }
 
 pub fn sameChoice(self: Self, other: Self) bool {
-    return self.source == other.source and self.kind == other.kind and self.protocol == other.protocol and
+    return self.source == other.source and self.profile_kind == other.profile_kind and self.kind == other.kind and self.protocol == other.protocol and
         self.transport == other.transport and eql(self.base_url, other.base_url) and eql(self.model, other.model) and
         eql(self.thinking_level, other.thinking_level) and
         eql(self.account_ref orelse "", other.account_ref orelse "") and
@@ -80,6 +82,7 @@ fn matches(self: Self, candidate: Provider.Options) bool {
 }
 
 pub fn matchesRecord(self: Self, record: Auth.Record) bool {
+    if (self.profile_kind) |kind| if (kind != record.kind) return false;
     return self.matches(Auth.providerOptions(record));
 }
 
@@ -105,6 +108,7 @@ pub fn credential(self: Self, a: std.mem.Allocator) ![]const u8 {
         .transport = self.transport,
         .account_ref = self.account_ref,
     });
+    if (self.profile_kind) |kind| try reference.object.put(a, "profile_kind", j.string(@tagName(kind)));
     if (self.provider_ref) |id| try reference.object.put(a, "provider_ref", j.string(id));
     const identity = try j.encode(a, reference);
     defer a.free(identity);
@@ -115,11 +119,25 @@ fn load(self: Self, a: std.mem.Allocator, candidate: Provider.Options, override_
     if (!self.matches(candidate)) return null;
     var options = candidate;
     options.model = override_model orelse self.model;
-    options.transport = self.transport;
+    const fireworks = eql(std.mem.trimEnd(u8, options.base_url, "/"), registry.selection.fireworks.base_url) or
+        eql(self.provider_ref orelse "", registry.selection.fireworks.id);
+    options.transport = if (fireworks) .http else self.transport;
     const provider = try a.create(Provider);
     errdefer a.destroy(provider);
     provider.* = try Provider.initOptions(a, options);
     return provider;
+}
+
+pub fn savedRecord(self: Self, auth: *const Auth.Store) ?Auth.Record {
+    if (self.source != .saved) return null;
+    var match: ?Auth.Record = null;
+    for (auth.document.profiles) |record| {
+        if (!self.matchesRecord(record)) continue;
+        // Old selections without a profile kind cannot disambiguate shared endpoints.
+        if (match != null) return null;
+        match = record;
+    }
+    return match;
 }
 
 pub fn resolve(self: Self, a: std.mem.Allocator, auth: *const Auth.Store, catalog: *const registry.Registry, override_model: ?[]const u8) !?*Provider {
@@ -128,11 +146,7 @@ pub fn resolve(self: Self, a: std.mem.Allocator, auth: *const Auth.Store, catalo
 
 pub fn resolveProviders(self: Self, a: std.mem.Allocator, auth: *const Auth.Store, providers: []const registry.Provider, override_model: ?[]const u8) !?*Provider {
     if (self.source == .saved) {
-        const record = auth.find(switch (self.kind) {
-            .compatible => .compatible,
-            .deepseek => .deepseek,
-            .openai_subscription => .openai,
-        }) orelse return null;
+        const record = self.savedRecord(auth) orelse return null;
         var settings = Auth.providerOptions(record);
         if (record.kind == .openai) {
             if (auth.environment) |env| settings.transport = try Provider.environmentTransport(env, .@"websocket-cached");

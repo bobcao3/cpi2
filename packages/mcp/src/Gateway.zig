@@ -402,6 +402,22 @@ pub const Gateway = struct {
         return out.toOwnedSlice(a);
     }
 
+    /// Snapshot only public discovery metadata, without connecting to any server.
+    pub fn exposedDescriptions(self: *Gateway, a: Allocator) !Value {
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        var servers = Json.array(a);
+        for (self.entries) |*entry| {
+            const server = entry.client.server;
+            if (!server.enabled or !server.expose) continue;
+            const configured = std.mem.trim(u8, server.description, " \t\r\n");
+            const text = if (configured.len > 0) configured else entry.snapshot.instructions;
+            const summary = text[0 .. std.mem.indexOfAny(u8, text, "\r\n") orelse text.len];
+            try servers.array.append(try Json.value(a, .{ .name = server.name, .description = summary }));
+        }
+        return servers;
+    }
+
     pub fn promptSection(self: *Gateway, a: Allocator) ![]u8 {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);

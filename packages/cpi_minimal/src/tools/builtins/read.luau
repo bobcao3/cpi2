@@ -7,7 +7,7 @@ local function execute(args)
     if type(file.mime_type)=='string' then
         if #file.base64>0 then output.image({mime_type=file.mime_type,data_base64=file.base64}) end
         local note=if type(file.image_note)=='string' and #file.image_note>0 then '\n' .. file.image_note else ''
-        return result('Read image file [' .. file.mime_type .. ']' .. note,nil,false)
+        return result('Image ' .. args.path .. ' [' .. file.mime_type .. ']' .. note,nil,false)
     end
     local selection=file.lines
     local total=selection.total
@@ -52,3 +52,11 @@ local function execute(args)
     end
     return result(text,details,false)
 end
+
+return define('read',
+    'Read a text file (up to 2000 lines or 50KB per call; use offset/limit for more) or an image (jpg, png, gif, webp, bmp), which is returned with its path.',
+    {type='object', required={'path'}, properties={
+        path={type='string', description='Path to the file to read (relative or absolute)'},
+        offset={type='number', description='Line number to start reading from (1-indexed)'},
+        limit={type='number', description='Maximum number of lines to read'},
+    }}, {'files.read'}, execute, 'retry_safe')

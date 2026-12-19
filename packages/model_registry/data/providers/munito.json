@@ -1,0 +1,86 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "munito",
+      "name": "Munito AI",
+      "base_url": "https://api.munito.ai/inference/v1",
+      "api_key_env": "MUNITO_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "aleph-alpha/kolibri-1",
+          "name": "Kolibri 1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 943718,
+          "pricing": {
+            "input": 0.13,
+            "output": 0.51,
+            "cache_read": 0.078
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/deepseek-v4-flash",
+          "name": "DeepSeek V4 Flash 0731",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 943718,
+          "pricing": {
+            "input": 0.099,
+            "output": 0.25,
+            "cache_read": 0.019
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/deepseek-v4.1-flash-1017",
+          "name": "DeepSeek V4.1 Flash 1017",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 943718,
+          "pricing": {
+            "input": 0.27,
+            "output": 1,
+            "cache_read": 0.0054
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen/qwen3.8-27b",
+          "name": "Qwen3.8 27B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 235929,
+          "pricing": {
+            "input": 0.18,
+            "output": 2.4,
+            "cache_read": 0.05
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/glm-5.3-flash",
+          "name": "GLM-5.3-Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 943718,
+          "pricing": {
+            "input": 0.13,
+            "output": 0.45,
+            "cache_read": 0.027
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

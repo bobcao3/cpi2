@@ -1,0 +1,55 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "drun",
+      "name": "D.Run (China)",
+      "base_url": "https://chat.d.run/v1",
+      "api_key_env": "DRUN_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "public/deepseek-r1",
+          "name": "DeepSeek R1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.55,
+            "output": 2.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "public/deepseek-v3",
+          "name": "DeepSeek V3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.28,
+            "output": 1.1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "public/minimax-m25",
+          "name": "MiniMax M2.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 204800,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.29,
+            "output": 1.16
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

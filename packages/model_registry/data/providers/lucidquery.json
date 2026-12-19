@@ -1,0 +1,68 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "lucidquery",
+      "name": "LucidQuery",
+      "base_url": "https://api.lucidquery.com/v1",
+      "api_key_env": "LUCIDQUERY_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "lucidnova-rf1-100b",
+          "name": "LucidNova RF1 100B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 120000,
+          "max_output_tokens": 8000,
+          "pricing": {
+            "input": 2,
+            "output": 5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "lucidquery-agi-01-frontier",
+          "name": "AGI-01 Frontier",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 300000,
+          "max_output_tokens": 120000,
+          "pricing": {
+            "input": 5.04675,
+            "output": 24.673
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "lucidquery-agi-01-swift",
+          "name": "AGI-01 Swift",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 300000,
+          "max_output_tokens": 120000,
+          "pricing": {
+            "input": 2.80375,
+            "output": 16.8225
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "lucidquery-nexus-coder",
+          "name": "LucidQuery Nexus Coder",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 250000,
+          "max_output_tokens": 60000,
+          "pricing": {
+            "input": 2,
+            "output": 5
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

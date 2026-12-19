@@ -148,6 +148,8 @@ fn usage() void {
             "DeepSeek: --provider deepseek; DEEPSEEK_API_KEY or /login deepseek.\n" ++
             "DEEPSEEK_MODEL selects its model (default deepseek-flash); --model overrides.\n" ++
             "Named DeepSeek settings do not consume OpenAI keys, model, or transport.\n" ++
+            "Fireworks: --provider fireworks; FIREWORKS_API_KEY or /login fireworks.\n" ++
+            "FIREWORKS_MODEL selects the model. Fireworks always uses HTTP Responses.\n" ++
             "OpenAI-compatible servers use OPENAI_API_KEY and OPENAI_MODEL.\n" ++
             "OPENAI_BASE_URL defaults to\n" ++
             "https://api.openai.com/v1. OPENAI_TRANSPORT selects http, websocket,\n" ++
@@ -156,7 +158,8 @@ fn usage() void {
             "OPENAI_ACCESS_TOKEN and CHATGPT_ACCOUNT_ID instead of OPENAI_API_KEY.\n" ++
             "Loads .env from the launch directory unless --no-env or --env-file is given.\n" ++
             "Loads external model metadata from --model-registry, CPI_MODEL_REGISTRY,\n" ++
-            "the per-user ~/.cpi-minimal/models.json, or the installed share/cpi/models.json.\n",
+            "the per-user ~/.cpi-minimal/models.json, ~/.cpi-minimal/models_by_provider/*.json,\n" ++
+            "or the installed share/cpi/models.json.\n",
         .{},
     );
 }
@@ -457,19 +460,59 @@ fn configSelection(a: std.mem.Allocator, args: []const []const u8, env: *const s
     return .{ .path = try paths.configPath() };
 }
 
+fn registryLayerExists(io: std.Io, path: []const u8) !bool {
+    _ = std.Io.Dir.cwd().statFile(io, path, .{}) catch |err| switch (err) {
+        error.FileNotFound => return false,
+        else => return err,
+    };
+    return true;
+}
+
 fn loadRegistry(a: std.mem.Allocator, io: std.Io, paths: Paths, configured: ?[]const u8, size_warnings: registry.SizeSink) !registry.Registry {
     if (configured) |path| return registry.Registry.loadObserved(a, io, path, size_warnings);
-    const user_path = try paths.modelsPath();
-    if (registry.Registry.loadObserved(a, io, user_path, size_warnings)) |catalog| return catalog else |err| switch (err) {
-        error.FileNotFound => {},
-        else => return err,
+    var layers: std.ArrayList([]const u8) = .empty;
+    defer layers.deinit(a);
+    var owned_paths: std.ArrayList([]const u8) = .empty;
+    defer {
+        for (owned_paths.items) |path| a.free(path);
+        owned_paths.deinit(a);
     }
     const executable_dir = try std.process.executableDirPathAlloc(io, a);
     defer a.free(executable_dir);
     const installed_path = try std.fs.path.resolve(a, &.{ executable_dir, "..", "share", "cpi", "models.json" });
     defer a.free(installed_path);
-    return registry.Registry.loadObserved(a, io, installed_path, size_warnings) catch |err| {
-        std.debug.print("Cannot load model registry {s}: {s}. Use --model-registry PATH or CPI_MODEL_REGISTRY.\n", .{ installed_path, @errorName(err) });
+    const include_embedded = !try registryLayerExists(io, installed_path);
+    if (!include_embedded) try layers.append(a, installed_path);
+    const provider_dir = try paths.modelsByProviderPath();
+    defer paths.a.free(provider_dir);
+    if (std.Io.Dir.cwd().openDir(io, provider_dir, .{ .iterate = true })) |dir_value| {
+        var dir = dir_value;
+        defer dir.close(io);
+        var iterator = dir.iterate();
+        while (try iterator.next(io)) |entry| {
+            if (entry.kind == .directory or !std.mem.endsWith(u8, entry.name, ".json")) continue;
+            const path = try std.fs.path.join(a, &.{ provider_dir, entry.name });
+            errdefer a.free(path);
+            try owned_paths.append(a, path);
+        }
+        std.mem.sort([]const u8, owned_paths.items, {}, struct {
+            fn lessThan(_: void, left: []const u8, right: []const u8) bool {
+                return std.mem.order(u8, left, right) == .lt;
+            }
+        }.lessThan);
+        try layers.appendSlice(a, owned_paths.items);
+    } else |err| switch (err) {
+        error.FileNotFound => {},
+        else => return err,
+    }
+    const user_path = try paths.modelsPath();
+    defer paths.a.free(user_path);
+    if (try registryLayerExists(io, user_path)) try layers.append(a, user_path);
+    if (layers.items.len == 0 and include_embedded) {
+        return registry.Registry.bundled(a);
+    }
+    return registry.Registry.loadLayersObserved(a, io, layers.items, include_embedded, size_warnings) catch |err| {
+        std.debug.print("Cannot load model registry: {s}. Use --model-registry PATH or CPI_MODEL_REGISTRY.\n", .{@errorName(err)});
         return err;
     };
 }
@@ -844,7 +887,7 @@ pub fn main(init: std.process.Init) !void {
         try std.Io.File.stdout().writeStreamingAll(init.io, "\n");
         return;
     }
-    var saved_route = false;
+    var saved_profile: ?Auth.Kind = null;
     var saved_credential: ?Auth.Record = null;
     if (loaded.get("OPENAI_API_KEY") == null and loaded.get("OPENAI_ACCESS_TOKEN") == null and loaded.get("CPI_PROVIDER") == null and opt.provider == null and selected == null) {
         if (auth.active()) |saved| {
@@ -852,7 +895,6 @@ pub fn main(init: std.process.Init) !void {
             // credential to a different origin.
             if (opt.base_url == null or ModelRoutes.sameEndpoint(opt.base_url.?, saved.base_url)) {
                 saved_credential = saved;
-                saved_route = true;
             }
         }
     }
@@ -861,22 +903,24 @@ pub fn main(init: std.process.Init) !void {
     const provider = if (restoring) blk: {
         const saved = preference.?;
         if (try saved.resolve(a, &auth, &models, opt.model)) |resolved| {
-            saved_route = saved.source == .saved;
+            if (saved.savedRecord(&auth)) |record| saved_profile = record.kind;
             break :blk resolved;
         }
         break :blk try Controller.unconfiguredProvider(a);
     } else defaults: {
         const provider = try a.create(Controller.Provider);
         provider.* = if (saved_credential) |saved| blk: {
+            saved_profile = saved.kind;
             var options_value = Auth.providerOptions(saved);
-            options_value.model = opt.model orelse loaded.get(if (saved.kind == .deepseek) registry.selection.deepseek.model_env else "OPENAI_MODEL") orelse saved.model;
+            options_value.model = opt.model orelse loaded.get(if (saved.kind == .deepseek) registry.selection.deepseek.model_env else if (saved.kind == .fireworks) registry.selection.fireworks.model_env else "OPENAI_MODEL") orelse saved.model;
             options_value.base_url = opt.base_url orelse saved.base_url;
             if (saved.kind == .openai) options_value.transport = try Controller.Provider.environmentTransport(&loaded, .@"websocket-cached");
             break :blk try Controller.Provider.initOptions(a, options_value);
         } else if (selected) |entry| blk: {
             const base = ModelRoutes.selectedEndpoint(&auth, entry.*);
             const native_deepseek = std.mem.eql(u8, entry.id, registry.selection.deepseek.id);
-            const saved_kind: Auth.Kind = if (native_deepseek) .deepseek else if (std.mem.eql(u8, entry.id, "openai-codex")) .openai else .compatible;
+            const native_fireworks = std.mem.eql(u8, entry.id, registry.selection.fireworks.id);
+            const saved_kind: Auth.Kind = if (native_deepseek) .deepseek else if (native_fireworks) .fireworks else if (std.mem.eql(u8, entry.id, "openai-codex")) .openai else .compatible;
             const saved = if (auth.find(saved_kind)) |record| (if (ModelRoutes.sameEndpoint(record.base_url, base)) record else null) else null;
             const name = registry.selection.providerModel(entry, &loaded, opt.model, if (saved) |record| record.model else null) orelse {
                 if (interactive) break :defaults try Controller.unconfiguredProvider(a);
@@ -887,9 +931,9 @@ pub fn main(init: std.process.Init) !void {
                 if (interactive) break :defaults try Controller.unconfiguredProvider(a);
                 return error.MissingCredential;
             });
-            if (environment_key == null) saved_route = true;
+            if (environment_key == null) saved_profile = saved_kind;
             const model_entry = entry.find(name);
-            const subscription = saved_kind == .openai or (if (model_entry) |known| !known.supports("openai-responses") and known.supports("openai-codex-responses") else false);
+            const subscription = saved_kind == .openai or (!native_fireworks and if (model_entry) |known| !known.supports("openai-responses") and known.supports("openai-codex-responses") else false);
             if (model_entry) |known| {
                 if (!known.supports(if (subscription) "openai-codex-responses" else "openai-responses")) return error.UnsupportedRegistryApi;
             }
@@ -899,12 +943,17 @@ pub fn main(init: std.process.Init) !void {
                 .base_url = base,
                 .api_key = key,
                 .protocol = if (subscription) .codex else .responses,
-                .transport = if (native_deepseek) .http else try Controller.Provider.environmentTransport(&loaded, if (subscription) .@"websocket-cached" else .http),
+                .transport = if (native_deepseek or native_fireworks or ModelRoutes.sameEndpoint(base, registry.selection.fireworks.base_url)) .http else try Controller.Provider.environmentTransport(&loaded, if (subscription) .@"websocket-cached" else .http),
                 .account_id = if (environment_key != null) loaded.get("CHATGPT_ACCOUNT_ID") else if (saved) |record| record.account_id else null,
             });
         } else blk: {
             if (opt.model) |name| try loaded.put("OPENAI_MODEL", name);
             if (opt.base_url) |url| try loaded.put("OPENAI_BASE_URL", url);
+            if (loaded.get("OPENAI_BASE_URL")) |base| {
+                if (ModelRoutes.sameEndpoint(base, registry.selection.fireworks.base_url) and std.mem.eql(u8, loaded.get("OPENAI_PROTOCOL") orelse "responses", "responses")) {
+                    try loaded.put("OPENAI_TRANSPORT", "http");
+                }
+            }
             break :blk Controller.Provider.initWithCodexTransportDefault(a, &loaded, .@"websocket-cached") catch |err| switch (err) {
                 error.MissingCredential, error.MissingModel, error.MissingAccountId => if (interactive)
                     try Controller.Provider.initOptions(a, .{ .base_url = "http://127.0.0.1:1/v1", .model = "unconfigured", .api_key = "unconfigured" })
@@ -926,7 +975,7 @@ pub fn main(init: std.process.Init) !void {
     const metadata = if (metadata_provider) |entry| entry.find(if (unavailable) |missing| missing.model else provider.model) else null;
     const limits = registry.selection.limits(metadata, .{ .context_window = opt.context_window, .max_output_tokens = opt.max_output_tokens }, .{});
     auth.configured = !std.mem.eql(u8, provider.api_key, "unconfigured");
-    if (auth.configured and !saved_route) auth.environment_route = try Auth.cloneRecord(a, .{
+    if (auth.configured and saved_profile == null) auth.environment_route = try Auth.cloneRecord(a, .{
         .kind = Auth.kindFor(provider),
         .base_url = provider.base_url,
         .model = provider.model,
@@ -951,7 +1000,7 @@ pub fn main(init: std.process.Init) !void {
     } };
     var codex_sessions: agent.provider.CodexSessions = .{ .allocator = gpa, .io = init.io };
     defer codex_sessions.deinit();
-    const configured_transport = if (loaded.get("OPENAI_TRANSPORT")) |name|
+    const configured_transport = if (credential_environment.get("OPENAI_TRANSPORT")) |name|
         std.meta.stringToEnum(agent.provider.Transport, name)
     else
         null;
@@ -997,7 +1046,7 @@ pub fn main(init: std.process.Init) !void {
         .codex_transport_pinned = codex_transport_override != null,
         .auth_path = auth.path,
         .auth_legacy_path = auth.legacy_path,
-        .refresh_saved_auth = saved_route,
+        .saved_profile = saved_profile,
         .auth_store = &auth,
         .startup_size_warnings = startup_warnings.values.items,
         .model_override = opt.model,

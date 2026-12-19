@@ -1,0 +1,74 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "tencent-tokenhub",
+      "name": "Tencent TokenHub",
+      "base_url": "https://tokenhub.tencentmaas.com/v1",
+      "api_key_env": "TENCENT_TOKENHUB_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "hy3",
+          "name": "Hy3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "hy3-preview",
+          "name": "Hy3 preview",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "hy4",
+          "name": "Hy4",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.834,
+            "output": 2.501,
+            "cache_read": 0.042
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "hy4-preview",
+          "name": "Hy4 preview",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1024000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0.834,
+            "output": 2.501,
+            "cache_read": 0.042
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

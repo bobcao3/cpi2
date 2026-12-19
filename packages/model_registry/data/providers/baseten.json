@@ -1,0 +1,226 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "baseten",
+      "name": "Baseten",
+      "base_url": "https://inference.baseten.co/v1",
+      "api_key_env": "BASETEN_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "deepseek-ai/DeepSeek-V4-Flash-0731",
+          "name": "DeepSeek V4 Flash 0731",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 384000,
+          "pricing": {
+            "input": 0.13,
+            "output": 0.26,
+            "cache_read": 0.028
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V4-Pro-0813",
+          "name": "DeepSeek V4 Pro 0813",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 1.32,
+            "output": 3.96,
+            "cache_read": 0.132
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V4.1-Flash",
+          "name": "DeepSeek V4.1 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.3,
+            "output": 1.2,
+            "cache_read": 0.007
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          "name": "DeepSeek V4.1 Flash 1017",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 0.3,
+            "output": 1.2,
+            "cache_read": 0.007
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast",
+          "name": "DeepSeek V4.1 Flash 1017 Fast",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.4,
+            "cache_read": 0.014
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V4.1-Flash-Fast",
+          "name": "DeepSeek V4.1 Flash Fast",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.4,
+            "cache_read": 0.014
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "moonshotai/Kimi-K3",
+          "name": "Kimi K3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 3,
+            "output": 15,
+            "cache_read": 0.3
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "moonshotai/Kimi-K3.1-Pro",
+          "name": "Kimi K3.1 Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 2,
+            "output": 10,
+            "cache_read": 0.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B",
+          "name": "Nemotron 3 Ultra",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 202800,
+          "max_output_tokens": 202800,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.4,
+            "cache_read": 0.12
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai/gpt-oss-120b",
+          "name": "OpenAI GPT 120B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128072,
+          "max_output_tokens": 128072,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.5,
+            "cache_read": 0.1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/GLM-5.2",
+          "name": "GLM 5.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 1.4,
+            "output": 4.4,
+            "cache_read": 0.14
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/GLM-5.2-Fast",
+          "name": "GLM 5.2 Fast",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 2.1,
+            "output": 6.6,
+            "cache_read": 0.21
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/GLM-5.3",
+          "name": "GLM 5.3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 1.4,
+            "output": 4.4,
+            "cache_read": 0.14
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/GLM-5.3-Fast",
+          "name": "GLM 5.3 Fast",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 2.1,
+            "output": 6.6,
+            "cache_read": 0.21
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/GLM-5.3-Flash",
+          "name": "GLM 5.3 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.5,
+            "cache_read": 0.03
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

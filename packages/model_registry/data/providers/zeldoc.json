@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "zeldoc",
+      "name": "Zeldoc",
+      "base_url": "https://api.zeldoc.ai/v1",
+      "api_key_env": "ZELDOC_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "zdev",
+          "name": "ZDev",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

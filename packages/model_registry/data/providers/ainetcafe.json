@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "ainetcafe",
+      "name": "ainetcafe",
+      "base_url": "https://microquickjs.com/v1",
+      "api_key_env": "AINETCAFE_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "Kimi-K3",
+          "name": "Kimi K3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 2.1,
+            "output": 10.5,
+            "cache_read": 0.3
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

@@ -1,0 +1,338 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "neuralwatt",
+      "name": "Neuralwatt",
+      "base_url": "https://api.neuralwatt.com/v1",
+      "api_key_env": "NEURALWATT_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "deepseek-v4-flash",
+          "name": "DeepSeek V4 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048560,
+          "max_output_tokens": 393216,
+          "pricing": {
+            "input": 0.14,
+            "output": 0.28,
+            "cache_read": 0.028
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4-flash-flex",
+          "name": "DeepSeek V4 Flash Flex",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048560,
+          "max_output_tokens": 393216,
+          "pricing": {
+            "input": 0.091,
+            "output": 0.182,
+            "cache_read": 0.0182
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4-flash-speed",
+          "name": "DeepSeek V4 Flash (Speed)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048560,
+          "max_output_tokens": 393216,
+          "pricing": {
+            "input": 0.14,
+            "output": 0.28,
+            "cache_read": 0.028
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4.1-flash",
+          "name": "DeepSeek V4.1 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048560,
+          "max_output_tokens": 393216,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.6,
+            "cache_read": 0.015
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-v4.1-flash-flex",
+          "name": "DeepSeek V4.1 Flash Flex",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048560,
+          "max_output_tokens": 393216,
+          "pricing": {
+            "input": 0.0975,
+            "output": 0.39,
+            "cache_read": 0.00975
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemma-4-31b",
+          "name": "Gemma 4 31B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262128,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.144,
+            "output": 0.42,
+            "cache_read": 0.0144
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.3",
+          "name": "GLM 5.3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048560,
+          "max_output_tokens": 1048560,
+          "pricing": {
+            "input": 1.45,
+            "output": 4.5,
+            "cache_read": 0.145
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.3-flash",
+          "name": "GLM-5.3 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048560,
+          "max_output_tokens": 1048560,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.5,
+            "cache_read": 0.03
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.3-flash-flex",
+          "name": "GLM-5.3 Flash Flex",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048560,
+          "max_output_tokens": 1048560,
+          "pricing": {
+            "input": 0.0975,
+            "output": 0.325,
+            "cache_read": 0.0195
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.3-flex",
+          "name": "GLM 5.3 Flex",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048560,
+          "max_output_tokens": 1048560,
+          "pricing": {
+            "input": 0.9425,
+            "output": 2.925,
+            "cache_read": 0.09425
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k2.7-code",
+          "name": "Kimi K2.7 Code",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262128,
+          "max_output_tokens": 262128,
+          "pricing": {
+            "input": 0.95,
+            "output": 4,
+            "cache_read": 0.095
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k2.7-code-fast",
+          "name": "Kimi K2.7 Code Fast",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262128,
+          "max_output_tokens": 262128,
+          "pricing": {
+            "input": 0.95,
+            "output": 4,
+            "cache_read": 0.095
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k2.7-code-flex",
+          "name": "Kimi K2.7 Code Flex",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262128,
+          "max_output_tokens": 262128,
+          "pricing": {
+            "input": 0.6175,
+            "output": 2.6,
+            "cache_read": 0.06175
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k3",
+          "name": "Kimi K3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048560,
+          "max_output_tokens": 1048560,
+          "pricing": {
+            "input": 3,
+            "output": 15,
+            "cache_read": 0.3
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k3-fast",
+          "name": "Kimi K3 Fast",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048560,
+          "max_output_tokens": 1048560,
+          "pricing": {
+            "input": 3,
+            "output": 15,
+            "cache_read": 0.3
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "kimi-k3-flex",
+          "name": "Kimi K3 Flex",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048560,
+          "max_output_tokens": 1048560,
+          "pricing": {
+            "input": 1.95,
+            "output": 9.75,
+            "cache_read": 0.195
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mimo-v2.6-pro",
+          "name": "MiMo-V2.6-Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048560,
+          "max_output_tokens": 393216,
+          "pricing": {
+            "input": 0.87,
+            "output": 1.74,
+            "cache_read": 0.036
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mimo-v2.6-pro-flex",
+          "name": "MiMo-V2.6-Pro Flex",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048560,
+          "max_output_tokens": 393216,
+          "pricing": {
+            "input": 0.5655,
+            "output": 1.131,
+            "cache_read": 0.0234
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen-3.8-27b",
+          "name": "Qwen3.8 27B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262128,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.45,
+            "output": 3.2,
+            "cache_read": 0.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen-3.8-27b-flex",
+          "name": "Qwen3.8 27B Flex",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262128,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.2925,
+            "output": 2.08,
+            "cache_read": 0.1625
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.6-35b",
+          "name": "Qwen3.6 35B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131056,
+          "max_output_tokens": 131056,
+          "pricing": {
+            "input": 0.29,
+            "output": 1.15,
+            "cache_read": 0.029
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.6-35b-fast",
+          "name": "Qwen3.6 35B Fast",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131056,
+          "max_output_tokens": 131056,
+          "pricing": {
+            "input": 0.29,
+            "output": 1.15,
+            "cache_read": 0.029
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen3.6-35b-flex",
+          "name": "Qwen3.6 35B Flex",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131056,
+          "max_output_tokens": 131056,
+          "pricing": {
+            "input": 0.1885,
+            "output": 0.7475,
+            "cache_read": 0.01885
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "ai21",
+      "name": "AI21 Labs",
+      "base_url": "https://api.ai21.com/studio/v1",
+      "api_key_env": "AI21_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "jamba-large",
+          "name": "Jamba Large",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 2,
+            "output": 8
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "jamba-mini",
+          "name": "Jamba Mini",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.2,
+            "output": 0.4
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

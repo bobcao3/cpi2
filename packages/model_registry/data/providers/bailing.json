@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "bailing",
+      "name": "Bailing",
+      "base_url": "https://api.tbox.cn/api/llm/v1",
+      "api_key_env": "BAILING_API_TOKEN",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "Ling-1T",
+          "name": "Ling-1T",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.57,
+            "output": 2.29
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Ring-1T",
+          "name": "Ring-1T",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.57,
+            "output": 2.29
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

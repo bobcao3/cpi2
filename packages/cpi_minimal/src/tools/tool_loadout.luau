@@ -1,9 +1,97 @@
+local defaults = {'read', 'bash', 'edit', 'write'}
+local directTools = table.clone(defaults)
+for _, name in ipairs({'grep', 'find', 'ls'}) do table.insert(directTools, name) end
+
+local function matchesAny(patterns, name)
+    for _, pattern in ipairs(patterns) do
+        local offset, at = 1, 1
+        while true do
+            local star = string.find(pattern, '*', at, true)
+            local part = string.sub(pattern, at, if star then star - 1 else #pattern)
+            if not star then
+                if at == 1 then
+                    if name == part then return true end
+                elseif #name - #part + 1 >= offset and string.sub(name, #name - #part + 1) == part then return true end
+                break
+            end
+            local pos = if part == '' then offset else string.find(name, part, offset, true)
+            if not pos or (at == 1 and pos ~= 1) then break end
+            offset, at = pos + #part, star + 1
+        end
+    end
+    return false
+end
+
+local function modifier(entry)
+    local sign = string.sub(entry, 1, 1)
+    return sign == '+' or sign == '-'
+end
+
+local function modify(names, entries, catalog)
+    for _, entry in ipairs(entries) do
+        if modifier(entry) then
+            local name = string.sub(entry, 2)
+            local index = table.find(names, name)
+            if string.sub(entry, 1, 1) == '+' then
+                if not index and (not catalog or table.find(catalog, name)) then table.insert(names, name) end
+            elseif index then table.remove(names, index) end
+        end
+    end
+end
+
+local function launchPolicy(input)
+    local catalog = table.clone(directTools)
+    table.insert(catalog, scriptTool.name)
+    local initial, allowed = {}, {}
+    local function add(name)
+        if table.find(catalog, name) and not table.find(initial, name) then table.insert(initial, name) end
+    end
+    local configured = input.configured
+    if input.disabled == 'none' then
+        if configured == jsonNull then initial = table.clone(defaults)
+        else
+            local modifiersOnly = #configured > 0
+            for _, entry in ipairs(configured) do
+                if not modifier(entry) then modifiersOnly = false; add(entry) end
+            end
+            if modifiersOnly then initial = table.clone(defaults) end
+            modify(initial, configured, catalog)
+        end
+    end
+    local selection = input.selection
+    local allowlist = selection ~= jsonNull and (#selection == 0 or not modifier(selection[1]))
+    local modifiers = if not allowlist and selection ~= jsonNull then selection else {}
+    if allowlist then
+        initial = {}
+        for _, name in ipairs(selection) do add(name) end
+        for _, name in ipairs(catalog) do if matchesAny(selection, name) then add(name) end end
+    else modify(initial, modifiers, catalog) end
+    local auto = input.disabled ~= 'all' and not allowlist and #options.mcp_servers > 0
+        and not matchesAny(input.excluded, scriptTool.name)
+    if auto then add(scriptTool.name) end
+    for _, name in ipairs(catalog) do
+        if not matchesAny(input.excluded, name) and (if allowlist then matchesAny(selection, name)
+            else input.disabled ~= 'all' or table.find(initial, name)) then table.insert(allowed, name) end
+    end
+    local filtered = {}
+    for _, name in ipairs(initial) do
+        if table.find(allowed, name) then table.insert(filtered, name) end
+    end
+    initial = filtered
+    return {id=input.id, initial=initial, allowed=allowed, modifiers=modifiers, auto_script=auto,
+        restore_at_launch=input.disabled == 'none' and not allowlist}
+end
+
 -- Launch constraints come from the current worker. The active names follow
 -- the conversation, and recovered calls use the descriptors on their response.
 local function toolLoadout(session)
-    local policy = options.tool_policy
+    local policy = launchPolicy(options.tool_policy)
     local catalog = {}
-    for _, descriptor in ipairs(options.tool_catalog) do catalog[descriptor.name] = descriptor end
+    for _, name in ipairs(directTools) do
+        local tool = agent.toolMetadata(name)
+        if tool then catalog[name] = {type='function', name=name, description=tool.description, parameters=tool.parameters} end
+    end
+    catalog[scriptTool.name] = scriptTool
     local descriptors
 
     local function selectNames(names, wanted)
@@ -33,7 +121,7 @@ local function toolLoadout(session)
         end
         local names = {}
         for _, descriptor in ipairs(snapshot.tools) do
-            if not legacy or descriptor.name ~= 'execute_lua' then table.insert(names, descriptor.name) end
+            if not legacy or descriptor.name ~= scriptTool.name then table.insert(names, descriptor.name) end
         end
         return names
     end
@@ -46,16 +134,8 @@ local function toolLoadout(session)
             return
         end
         if launch then
-            for _, modifier in ipairs(policy.modifiers) do
-                local name = string.sub(modifier, 2)
-                local index = table.find(restored, name)
-                if string.sub(modifier, 1, 1) == '+' then
-                    if index == nil then table.insert(restored, name) end
-                elseif index ~= nil then
-                    table.remove(restored, index)
-                end
-            end
-            if policy.auto_script and not table.find(restored, 'execute_lua') then table.insert(restored, 'execute_lua') end
+            modify(restored, policy.modifiers, policy.allowed)
+            if policy.auto_script and not table.find(restored, scriptTool.name) then table.insert(restored, scriptTool.name) end
         end
         selectNames(if launch then {} else current, restored)
     end
@@ -69,31 +149,7 @@ local function toolLoadout(session)
     end
 
     local function instructions(resources)
-        local text = options.tool_prompt
-        local names = ctx.tool_names
-        local bash = table.find(names, 'bash') ~= nil
-        local read = table.find(names, 'read') ~= nil
-        local script = table.find(names, 'execute_lua') ~= nil
-        local parts = {text.preamble, '\n\n<tools>\n'}
-        if #names == 0 then table.insert(parts, '(none)\n') end
-        for _, name in ipairs(names) do table.insert(parts, '- ' .. name .. ': ' .. text.snippets[name] .. '\n') end
-        table.insert(parts, '\nAdditional tools may be available.\n</tools>\n\n<rules>\n')
-        if bash then
-            local hasSearch = false
-            for _, name in ipairs(text.bash_files.unless) do
-                if table.find(names, name) then hasSearch = true; break end
-            end
-            if not hasSearch then table.insert(parts, text.bash_files.rule) end
-        end
-        for _, name in ipairs(names) do
-            if name ~= 'read' or bash then table.insert(parts, text.rules[name]) end
-        end
-        table.insert(parts, text.general_rules .. '</rules>\n\n')
-        local skills = if read then resources.read_skills elseif bash then resources.bash_skills else ''
-        if skills ~= '' then table.insert(parts, '<skills>\n' .. skills .. '\n</skills>\n\n') end
-        table.insert(parts, '<cwd>\n' .. resources.cwd .. '\n</cwd>\n\n')
-        if script and resources.mcp ~= '' then table.insert(parts, '<mcp_servers>\n' .. resources.mcp .. '\n</mcp_servers>\n\n') end
-        return table.concat(parts)
+        return systemInstructions(ctx.tool_names, resources, scriptTool.name)
     end
 
     return {restore=restore, tools=toolsForRequest, instructions=instructions}

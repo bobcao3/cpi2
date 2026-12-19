@@ -1,0 +1,106 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "bee",
+      "name": "Bee by HEOSSI",
+      "base_url": "https://api.bee.heossi.com/bee",
+      "api_key_env": "BEE_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "bee-brood",
+          "name": "Bee Brood 1.0",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.4,
+            "cache_read": 0.06,
+            "cache_write": 0.72
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "bee-buzz",
+          "name": "Bee Buzz 1.0",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 24576,
+          "pricing": {
+            "input": 2.5,
+            "output": 10,
+            "cache_read": 0.25,
+            "cache_write": 3
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "bee-cell",
+          "name": "Bee Cell 1.0",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.3,
+            "output": 1.2,
+            "cache_read": 0.03,
+            "cache_write": 0.36
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "bee-comb",
+          "name": "Bee Comb 2.0",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 1.25,
+            "output": 5,
+            "cache_read": 0.125,
+            "cache_write": 1.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "bee-hive",
+          "name": "Bee Hive 1.0",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 5,
+            "output": 20,
+            "cache_read": 0.5,
+            "cache_write": 6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "bee-swarm",
+          "name": "Bee Swarm 1.0",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 25,
+            "output": 150,
+            "cache_read": 2.5,
+            "cache_write": 30
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "reflection",
+      "name": "Reflection",
+      "base_url": "https://api.reflection.ai/openai/v1",
+      "api_key_env": "REFLECTION_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "Beam-1.0-501B-A23B",
+          "name": "Beam 1.0 501B A23B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

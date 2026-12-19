@@ -1,7 +1,16 @@
 const std = @import("std");
 const j = @import("../json.zig");
 
-pub const application_source = @embedFile("../session/session.luau") ++ "\n" ++ @embedFile("tool_loadout.luau") ++ "\n" ++ @embedFile("tool_search.luau") ++ "\n" ++ @embedFile("deferred_tools.luau") ++ "\n" ++ @embedFile("script_tool.luau") ++ "\n" ++ @embedFile("application.luau");
+pub const application_source = @embedFile("../session/session.luau") ++ "\n" ++
+    @embedFile("script_definition.luau") ++ "\n" ++
+    @embedFile("builtins/bash_output.luau") ++ "\n" ++
+    @embedFile("arguments.luau") ++ "\n" ++
+    @embedFile("../session/instructions.luau") ++ "\n" ++
+    @embedFile("tool_loadout.luau") ++ "\n" ++
+    @embedFile("tool_search.luau") ++ "\n" ++
+    @embedFile("deferred_tools.luau") ++ "\n" ++
+    @embedFile("script_tool.luau") ++ "\n" ++
+    @embedFile("application.luau");
 
 pub const Definition = struct {
     name: []const u8,

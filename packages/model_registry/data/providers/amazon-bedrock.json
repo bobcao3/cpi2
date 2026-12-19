@@ -1,0 +1,2929 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "amazon-bedrock",
+      "name": "Amazon Bedrock",
+      "base_url": "",
+      "api_key_env": "AWS_ACCESS_KEY_ID",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "amazon.nova-2-lite-v1:0",
+          "name": "Nova 2 Lite",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 65535,
+          "pricing": {
+            "input": 0.33,
+            "output": 2.75,
+            "cache_read": 0.0825,
+            "cache_write": 0.33
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "amazon.nova-lite-v1:0",
+          "name": "Nova Lite",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 300000,
+          "max_output_tokens": 10000,
+          "pricing": {
+            "input": 0.06,
+            "output": 0.24,
+            "cache_read": 0.015,
+            "cache_write": 0.06
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "amazon.nova-micro-v1:0",
+          "name": "Nova Micro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 10000,
+          "pricing": {
+            "input": 0.035,
+            "output": 0.14,
+            "cache_read": 0.00875,
+            "cache_write": 0.035
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "amazon.nova-pro-v1:0",
+          "name": "Nova Pro",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 300000,
+          "max_output_tokens": 10000,
+          "pricing": {
+            "input": 0.8,
+            "output": 3.2,
+            "cache_read": 0.2,
+            "cache_write": 0.8
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic.claude-fable-5",
+          "name": "Claude Fable 5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 10,
+            "output": 50,
+            "cache_read": 1,
+            "cache_write": 12.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic.claude-fable-5-1",
+          "name": "Claude Fable 5.1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 10,
+            "output": 50,
+            "cache_read": 0.25,
+            "cache_write": 12.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic.claude-haiku-4-5-20251001-v1:0",
+          "name": "Claude Haiku 4.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 1,
+            "output": 5,
+            "cache_read": 0.1,
+            "cache_write": 1.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic.claude-haiku-5-5",
+          "name": "Claude Haiku 5.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.5,
+            "cache_read": 0.01,
+            "cache_write": 0.125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic.claude-opus-4-1-20250805-v1:0",
+          "name": "Claude Opus 4.1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 15,
+            "output": 75,
+            "cache_read": 1.5,
+            "cache_write": 18.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic.claude-opus-4-5-20251101-v1:0",
+          "name": "Claude Opus 4.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 5,
+            "output": 25,
+            "cache_read": 0.5,
+            "cache_write": 6.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic.claude-opus-4-6-v1",
+          "name": "Claude Opus 4.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic.claude-opus-4-7",
+          "name": "Claude Opus 4.7",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 25,
+            "cache_read": 0.5,
+            "cache_write": 6.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic.claude-opus-4-8",
+          "name": "Claude Opus 4.8",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 25,
+            "cache_read": 0.5,
+            "cache_write": 6.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic.claude-opus-5",
+          "name": "Claude Opus 5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 25,
+            "cache_read": 0.5,
+            "cache_write": 6.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic.claude-opus-5-5",
+          "name": "Claude Opus 5.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 4,
+            "output": 20,
+            "cache_read": 0.2,
+            "cache_write": 5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic.claude-sonnet-4-5-20250929-v1:0",
+          "name": "Claude Sonnet 4.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 3,
+            "output": 15,
+            "cache_read": 0.3,
+            "cache_write": 3.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic.claude-sonnet-4-6",
+          "name": "Claude Sonnet 4.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 3.3,
+            "output": 16.5,
+            "cache_read": 0.33,
+            "cache_write": 4.125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic.claude-sonnet-5",
+          "name": "Claude Sonnet 5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2,
+            "output": 10,
+            "cache_read": 0.2,
+            "cache_write": 2.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "anthropic.claude-sonnet-5-5",
+          "name": "Claude Sonnet 5.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2,
+            "output": 10,
+            "cache_read": 0.1,
+            "cache_write": 2.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "apac.amazon.nova-lite-v1:0",
+          "name": "Nova Lite (APAC)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 300000,
+          "max_output_tokens": 10000,
+          "pricing": {
+            "input": 0.063,
+            "output": 0.252,
+            "cache_read": 0.01575,
+            "cache_write": 0.063
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "apac.amazon.nova-micro-v1:0",
+          "name": "Nova Micro (APAC)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 10000,
+          "pricing": {
+            "input": 0.037,
+            "output": 0.148,
+            "cache_read": 0.00925,
+            "cache_write": 0.037
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "apac.amazon.nova-pro-v1:0",
+          "name": "Nova Pro (APAC)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 300000,
+          "max_output_tokens": 10000,
+          "pricing": {
+            "input": 0.84,
+            "output": 3.36,
+            "cache_read": 0.21,
+            "cache_write": 0.84
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "apac.anthropic.claude-sonnet-4-20250514-v1:0",
+          "name": "Claude Sonnet 4 (APAC)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 3,
+            "output": 15,
+            "cache_read": 0.3,
+            "cache_write": 3.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "au.anthropic.claude-haiku-4-5-20251001-v1:0",
+          "name": "Claude Haiku 4.5 (AU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 1.1,
+            "output": 5.5,
+            "cache_read": 0.11,
+            "cache_write": 1.375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "au.anthropic.claude-haiku-5-5",
+          "name": "Claude Haiku 5.5 (AU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.11,
+            "output": 0.55,
+            "cache_read": 0.011,
+            "cache_write": 0.1375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "au.anthropic.claude-opus-4-6-v1",
+          "name": "AU Anthropic Claude Opus 4.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "au.anthropic.claude-opus-4-7",
+          "name": "Claude Opus 4.7 (AU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "au.anthropic.claude-opus-4-8",
+          "name": "Claude Opus 4.8 (AU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "au.anthropic.claude-opus-5",
+          "name": "Claude Opus 5 (AU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "au.anthropic.claude-opus-5-5",
+          "name": "Claude Opus 5.5 (AU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 4.4,
+            "output": 22,
+            "cache_read": 0.22,
+            "cache_write": 5.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "au.anthropic.claude-sonnet-4-5-20250929-v1:0",
+          "name": "Claude Sonnet 4.5 (AU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 3.3,
+            "output": 16.5,
+            "cache_read": 0.33,
+            "cache_write": 4.125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "au.anthropic.claude-sonnet-4-6",
+          "name": "AU Anthropic Claude Sonnet 4.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 3.3,
+            "output": 16.5,
+            "cache_read": 0.33,
+            "cache_write": 4.125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "au.anthropic.claude-sonnet-5",
+          "name": "Claude Sonnet 5 (AU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.2,
+            "output": 11,
+            "cache_read": 0.22,
+            "cache_write": 2.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "au.anthropic.claude-sonnet-5-5",
+          "name": "Claude Sonnet 5.5 (AU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.2,
+            "output": 11,
+            "cache_read": 0.11,
+            "cache_write": 2.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "ca.amazon.nova-lite-v1:0",
+          "name": "Nova Lite (CA)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 300000,
+          "max_output_tokens": 10000,
+          "pricing": {
+            "input": 0.064,
+            "output": 0.256,
+            "cache_read": 0.016,
+            "cache_write": 0.064
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek.r1-v1:0",
+          "name": "DeepSeek-R1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 1.35,
+            "output": 5.4
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek.v3-v1:0",
+          "name": "DeepSeek-V3.1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 163840,
+          "max_output_tokens": 81920,
+          "pricing": {
+            "input": 0.58,
+            "output": 1.68
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek.v3.2",
+          "name": "DeepSeek V3.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 163840,
+          "max_output_tokens": 81920,
+          "pricing": {
+            "input": 0.62,
+            "output": 1.85
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.amazon.nova-2-lite-v1:0",
+          "name": "Nova 2 Lite (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 65535,
+          "pricing": {
+            "input": 0.374,
+            "output": 3.157,
+            "cache_read": 0.0935,
+            "cache_write": 0.374
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.amazon.nova-lite-v1:0",
+          "name": "Nova Lite (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 300000,
+          "max_output_tokens": 10000,
+          "pricing": {
+            "input": 0.069,
+            "output": 0.276,
+            "cache_read": 0.01725,
+            "cache_write": 0.069
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.amazon.nova-micro-v1:0",
+          "name": "Nova Micro (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 10000,
+          "pricing": {
+            "input": 0.04,
+            "output": 0.16,
+            "cache_read": 0.01,
+            "cache_write": 0.04
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.amazon.nova-pro-v1:0",
+          "name": "Nova Pro (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 300000,
+          "max_output_tokens": 10000,
+          "pricing": {
+            "input": 0.92,
+            "output": 3.68,
+            "cache_read": 0.23,
+            "cache_write": 0.92
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.anthropic.claude-fable-5",
+          "name": "Claude Fable 5 (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 11,
+            "output": 55,
+            "cache_read": 1.1,
+            "cache_write": 13.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.anthropic.claude-haiku-4-5-20251001-v1:0",
+          "name": "Claude Haiku 4.5 (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 1.1,
+            "output": 5.5,
+            "cache_read": 0.11,
+            "cache_write": 1.375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.anthropic.claude-haiku-5-5",
+          "name": "Claude Haiku 5.5 (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.11,
+            "output": 0.55,
+            "cache_read": 0.011,
+            "cache_write": 0.1375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.anthropic.claude-opus-4-5-20251101-v1:0",
+          "name": "Claude Opus 4.5 (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.anthropic.claude-opus-4-6-v1",
+          "name": "Claude Opus 4.6 (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.anthropic.claude-opus-4-7",
+          "name": "Claude Opus 4.7 (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.anthropic.claude-opus-4-8",
+          "name": "Claude Opus 4.8 (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.anthropic.claude-opus-5",
+          "name": "Claude Opus 5 (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.anthropic.claude-opus-5-5",
+          "name": "Claude Opus 5.5 (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 4.4,
+            "output": 22,
+            "cache_read": 0.22,
+            "cache_write": 5.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.anthropic.claude-sonnet-4-20250514-v1:0",
+          "name": "Claude Sonnet 4 (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 3,
+            "output": 15,
+            "cache_read": 0.3,
+            "cache_write": 3.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.anthropic.claude-sonnet-4-5-20250929-v1:0",
+          "name": "Claude Sonnet 4.5 (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 3.3,
+            "output": 16.5,
+            "cache_read": 0.33,
+            "cache_write": 4.125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.anthropic.claude-sonnet-4-6",
+          "name": "Claude Sonnet 4.6 (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 3.3,
+            "output": 16.5,
+            "cache_read": 0.33,
+            "cache_write": 4.125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.anthropic.claude-sonnet-5",
+          "name": "Claude Sonnet 5 (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.2,
+            "output": 11,
+            "cache_read": 0.22,
+            "cache_write": 2.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.anthropic.claude-sonnet-5-5",
+          "name": "Claude Sonnet 5.5 (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.2,
+            "output": 11,
+            "cache_read": 0.11,
+            "cache_write": 2.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "eu.mistral.pixtral-large-2502-v1:0",
+          "name": "Pixtral Large (25.02) (EU)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 2,
+            "output": 6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.amazon.nova-2-lite-v1:0",
+          "name": "Nova 2 Lite (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 65535,
+          "pricing": {
+            "input": 0.3,
+            "output": 2.5,
+            "cache_read": 0.075,
+            "cache_write": 0.3
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.anthropic.claude-fable-5",
+          "name": "Claude Fable 5 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 10,
+            "output": 50,
+            "cache_read": 1,
+            "cache_write": 12.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.anthropic.claude-fable-5-1",
+          "name": "Claude Fable 5.1 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 10,
+            "output": 50,
+            "cache_read": 0.25,
+            "cache_write": 12.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+          "name": "Claude Haiku 4.5 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 1,
+            "output": 5,
+            "cache_read": 0.1,
+            "cache_write": 1.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.anthropic.claude-haiku-5-5",
+          "name": "Claude Haiku 5.5 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.5,
+            "cache_read": 0.01,
+            "cache_write": 0.125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.anthropic.claude-opus-4-5-20251101-v1:0",
+          "name": "Claude Opus 4.5 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 5,
+            "output": 25,
+            "cache_read": 0.5,
+            "cache_write": 6.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.anthropic.claude-opus-4-6-v1",
+          "name": "Claude Opus 4.6 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 25,
+            "cache_read": 0.5,
+            "cache_write": 6.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.anthropic.claude-opus-4-7",
+          "name": "Claude Opus 4.7 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 25,
+            "cache_read": 0.5,
+            "cache_write": 6.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.anthropic.claude-opus-4-8",
+          "name": "Claude Opus 4.8 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 25,
+            "cache_read": 0.5,
+            "cache_write": 6.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.anthropic.claude-opus-5",
+          "name": "Claude Opus 5 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 25,
+            "cache_read": 0.5,
+            "cache_write": 6.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.anthropic.claude-opus-5-5",
+          "name": "Claude Opus 5.5 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 4,
+            "output": 20,
+            "cache_read": 0.2,
+            "cache_write": 5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.anthropic.claude-sonnet-4-20250514-v1:0",
+          "name": "Claude Sonnet 4 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 3,
+            "output": 15,
+            "cache_read": 0.3,
+            "cache_write": 3.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.anthropic.claude-sonnet-4-5-20250929-v1:0",
+          "name": "Claude Sonnet 4.5 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 3,
+            "output": 15,
+            "cache_read": 0.3,
+            "cache_write": 3.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.anthropic.claude-sonnet-4-6",
+          "name": "Claude Sonnet 4.6 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 3,
+            "output": 15,
+            "cache_read": 0.3,
+            "cache_write": 3.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.anthropic.claude-sonnet-5",
+          "name": "Claude Sonnet 5 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2,
+            "output": 10,
+            "cache_read": 0.2,
+            "cache_write": 2.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.anthropic.claude-sonnet-5-5",
+          "name": "Claude Sonnet 5.5 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2,
+            "output": 10,
+            "cache_read": 0.1,
+            "cache_write": 2.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.moonshotai.kimi-k3",
+          "name": "Kimi K3 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 3,
+            "output": 15,
+            "cache_read": 0.3,
+            "cache_write": 3.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.openai.gpt-5.6-luna",
+          "name": "GPT-5.6 Luna (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.2,
+            "output": 1.2,
+            "cache_read": 0.02,
+            "cache_write": 0.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.openai.gpt-5.6-sol",
+          "name": "GPT-5.6 Sol (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 4,
+            "output": 20,
+            "cache_read": 0.4,
+            "cache_write": 5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.openai.gpt-5.6-terra",
+          "name": "GPT-5.6 Terra (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2,
+            "output": 12,
+            "cache_read": 0.2,
+            "cache_write": 2.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.openai.gpt-6-astra",
+          "name": "GPT-6 Astra (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 10,
+            "output": 50,
+            "cache_read": 1,
+            "cache_write": 12.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.openai.gpt-6-luna",
+          "name": "GPT-6 Luna (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.5,
+            "cache_read": 0.01,
+            "cache_write": 0.125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.openai.gpt-6-sol",
+          "name": "GPT-6 Sol (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2,
+            "output": 10,
+            "cache_read": 0.2,
+            "cache_write": 2.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.openai.gpt-6.1-sol",
+          "name": "GPT-6.1 Sol (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2,
+            "output": 10,
+            "cache_read": 0.1,
+            "cache_write": 2.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.openai.gpt-6.1-terra",
+          "name": "GPT-6.1 Terra (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1,
+            "output": 5,
+            "cache_read": 0.05,
+            "cache_write": 1.25
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.xai.grok-4.6",
+          "name": "Grok 4.6 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 500000,
+          "max_output_tokens": 500000,
+          "pricing": {
+            "input": 2,
+            "output": 6,
+            "cache_read": 0.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.xai.grok-4.7",
+          "name": "Grok 4.7 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 500000,
+          "max_output_tokens": 500000,
+          "pricing": {
+            "input": 2,
+            "output": 6,
+            "cache_read": 0.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "global.zai.glm-5.3",
+          "name": "GLM-5.3 (Global)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.68,
+            "output": 5.28,
+            "cache_read": 0.312,
+            "cache_write": 2.1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "google.gemma-3-12b-it",
+          "name": "Gemma 3 12B IT",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.09,
+            "output": 0.29
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "google.gemma-3-27b-it",
+          "name": "Gemma 3 27B IT",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.23,
+            "output": 0.38
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "google.gemma-3-4b-it",
+          "name": "Gemma 3 4B IT",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.04,
+            "output": 0.08
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "google.gemma-4-26b-a4b",
+          "name": "Gemma 4 26B A4B IT",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.13,
+            "output": 0.4
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "google.gemma-4-31b",
+          "name": "Gemma 4 31B IT",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.14,
+            "output": 0.4
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "google.gemma-4-e2b",
+          "name": "Gemma 4 E2B IT",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.04,
+            "output": 0.08
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "in.anthropic.claude-haiku-4-5-20251001-v1:0",
+          "name": "Claude Haiku 4.5 (India)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 1.1,
+            "output": 5.5,
+            "cache_read": 0.11,
+            "cache_write": 1.375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "in.anthropic.claude-opus-5",
+          "name": "Claude Opus 5 (India)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "in.anthropic.claude-sonnet-5",
+          "name": "Claude Sonnet 5 (India)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.2,
+            "output": 11,
+            "cache_read": 0.22,
+            "cache_write": 2.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "in.openai.gpt-5.6-luna",
+          "name": "GPT-5.6 Luna (India)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.22,
+            "output": 1.32,
+            "cache_read": 0.022,
+            "cache_write": 0.275
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "in.openai.gpt-5.6-terra",
+          "name": "GPT-5.6 Terra (India)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.2,
+            "output": 13.2,
+            "cache_read": 0.22,
+            "cache_write": 2.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "jp.amazon.nova-2-lite-v1:0",
+          "name": "Nova 2 Lite (JP)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 65535,
+          "pricing": {
+            "input": 0.396,
+            "output": 3.311,
+            "cache_read": 0.099,
+            "cache_write": 0.396
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "jp.anthropic.claude-haiku-4-5-20251001-v1:0",
+          "name": "Claude Haiku 4.5 (JP)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 1.1,
+            "output": 5.5,
+            "cache_read": 0.11,
+            "cache_write": 1.375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "jp.anthropic.claude-haiku-5-5",
+          "name": "Claude Haiku 5.5 (JP)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.11,
+            "output": 0.55,
+            "cache_read": 0.011,
+            "cache_write": 0.1375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "jp.anthropic.claude-opus-4-7",
+          "name": "Claude Opus 4.7 (JP)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "jp.anthropic.claude-opus-4-8",
+          "name": "Claude Opus 4.8 (JP)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "jp.anthropic.claude-opus-5",
+          "name": "Claude Opus 5 (JP)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "jp.anthropic.claude-opus-5-5",
+          "name": "Claude Opus 5.5 (JP)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 4.4,
+            "output": 22,
+            "cache_read": 0.22,
+            "cache_write": 5.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "jp.anthropic.claude-sonnet-4-5-20250929-v1:0",
+          "name": "Claude Sonnet 4.5 (JP)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 3.3,
+            "output": 16.5,
+            "cache_read": 0.33,
+            "cache_write": 4.125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "jp.anthropic.claude-sonnet-4-6",
+          "name": "Claude Sonnet 4.6 (JP)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 3.3,
+            "output": 16.5,
+            "cache_read": 0.33,
+            "cache_write": 4.125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "jp.anthropic.claude-sonnet-5",
+          "name": "Claude Sonnet 5 (JP)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.2,
+            "output": 11,
+            "cache_read": 0.22,
+            "cache_write": 2.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "meta.llama3-1-70b-instruct-v1:0",
+          "name": "Llama 3.1 70B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.72,
+            "output": 0.72
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "meta.llama3-1-8b-instruct-v1:0",
+          "name": "Llama 3.1 8B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.22,
+            "output": 0.22
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "meta.llama3-3-70b-instruct-v1:0",
+          "name": "Llama 3.3 70B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.72,
+            "output": 0.72
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "meta.llama4-maverick-17b-instruct-v1:0",
+          "name": "Llama 4 Maverick 17B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.24,
+            "output": 0.97
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "meta.llama4-scout-17b-instruct-v1:0",
+          "name": "Llama 4 Scout 17B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 10000000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.17,
+            "output": 0.66
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "minimax.minimax-m2",
+          "name": "MiniMax-M2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 204608,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.3,
+            "output": 1.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "minimax.minimax-m2.1",
+          "name": "MiniMax-M2.1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 196608,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.3,
+            "output": 1.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "minimax.minimax-m2.5",
+          "name": "MiniMax-M2.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 196608,
+          "max_output_tokens": 98304,
+          "pricing": {
+            "input": 0.3,
+            "output": 1.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mistral.devstral-2-123b",
+          "name": "Devstral 2 123B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.4,
+            "output": 2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mistral.magistral-small-2509",
+          "name": "Magistral Small 1.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 40000,
+          "pricing": {
+            "input": 0.5,
+            "output": 1.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mistral.ministral-3-14b-instruct",
+          "name": "Ministral 14B 3.0",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.2,
+            "output": 0.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mistral.ministral-3-3b-instruct",
+          "name": "Ministral 3 3B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 256000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mistral.ministral-3-8b-instruct",
+          "name": "Ministral 3 8B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.15
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mistral.mistral-large-3-675b-instruct",
+          "name": "Mistral Large 3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.5,
+            "output": 1.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mistral.pixtral-large-2502-v1:0",
+          "name": "Pixtral Large (25.02)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 2,
+            "output": 6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mistral.voxtral-mini-3b-2507",
+          "name": "Voxtral Mini 3B 2507",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 32768,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.04,
+            "output": 0.04
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mistral.voxtral-small-24b-2507",
+          "name": "Voxtral Small 24B 2507",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 32768,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.3
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "moonshot.kimi-k2-thinking",
+          "name": "Kimi K2 Thinking",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 16000,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "moonshotai.kimi-k2.5",
+          "name": "Kimi K2.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.6,
+            "output": 3
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "nvidia.nemotron-nano-12b-v2",
+          "name": "NVIDIA Nemotron Nano 12B v2 VL BF16",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.2,
+            "output": 0.6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "nvidia.nemotron-nano-3-30b",
+          "name": "NVIDIA Nemotron Nano 3 30B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.06,
+            "output": 0.24
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "nvidia.nemotron-nano-9b-v2",
+          "name": "NVIDIA Nemotron Nano 9B v2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.06,
+            "output": 0.23
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "nvidia.nemotron-super-3-120b",
+          "name": "NVIDIA Nemotron 3 Super 120B A12B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.65
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai.gpt-5.4",
+          "name": "GPT-5.4",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.75,
+            "output": 16.5,
+            "cache_read": 0.275
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai.gpt-5.5",
+          "name": "GPT-5.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 33,
+            "cache_read": 0.55
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai.gpt-5.6-luna",
+          "name": "GPT-5.6 Luna",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.22,
+            "output": 1.32,
+            "cache_read": 0.022,
+            "cache_write": 0.275
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai.gpt-5.6-sol",
+          "name": "GPT-5.6 Sol",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 4.4,
+            "output": 22,
+            "cache_read": 0.44,
+            "cache_write": 5.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai.gpt-5.6-terra",
+          "name": "GPT-5.6 Terra",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.2,
+            "output": 13.2,
+            "cache_read": 0.22,
+            "cache_write": 2.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai.gpt-6-astra",
+          "name": "GPT-6 Astra",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 11,
+            "output": 55,
+            "cache_read": 1.1,
+            "cache_write": 13.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai.gpt-6-luna",
+          "name": "GPT-6 Luna",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.11,
+            "output": 0.55,
+            "cache_read": 0.011,
+            "cache_write": 0.1375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai.gpt-6-sol",
+          "name": "GPT-6 Sol",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.2,
+            "output": 11,
+            "cache_read": 0.22,
+            "cache_write": 2.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai.gpt-6.1-sol",
+          "name": "GPT-6.1 Sol",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.2,
+            "output": 11,
+            "cache_read": 0.11,
+            "cache_write": 2.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai.gpt-6.1-terra",
+          "name": "GPT-6.1 Terra",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.1,
+            "output": 5.5,
+            "cache_read": 0.055,
+            "cache_write": 1.375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai.gpt-oss-120b",
+          "name": "gpt-oss-120b",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai.gpt-oss-120b-1:0",
+          "name": "gpt-oss-120b",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai.gpt-oss-20b",
+          "name": "gpt-oss-20b",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.07,
+            "output": 0.3
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai.gpt-oss-20b-1:0",
+          "name": "gpt-oss-20b",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.07,
+            "output": 0.3
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai.gpt-oss-safeguard-120b",
+          "name": "GPT OSS Safeguard 120B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "openai.gpt-oss-safeguard-20b",
+          "name": "GPT OSS Safeguard 20B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.07,
+            "output": 0.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen.qwen3-235b-a22b-2507-v1:0",
+          "name": "Qwen3 235B-A22B Instruct 2507",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.22,
+            "output": 0.88
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen.qwen3-32b-v1:0",
+          "name": "Qwen3 32B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 32768,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen.qwen3-coder-30b-a3b-v1:0",
+          "name": "Qwen3-Coder 30B-A3B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen.qwen3-coder-480b-a35b-v1:0",
+          "name": "Qwen3-Coder 480B-A35B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.45,
+            "output": 1.8
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen.qwen3-coder-next",
+          "name": "Qwen3 Coder Next",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.5,
+            "output": 1.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen.qwen3-next-80b-a3b",
+          "name": "Qwen3-Next 80B-A3B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 262000,
+          "pricing": {
+            "input": 0.15,
+            "output": 1.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "qwen.qwen3-vl-235b-a22b",
+          "name": "Qwen3 VL 235B A22B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 262000,
+          "pricing": {
+            "input": 0.53,
+            "output": 2.66
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us-gov.openai.gpt-oss-120b-1:0",
+          "name": "gpt-oss-120b (GovCloud)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.18,
+            "output": 0.72
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us-gov.openai.gpt-oss-20b-1:0",
+          "name": "gpt-oss-20b (GovCloud)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.084,
+            "output": 0.36
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.amazon.nova-2-lite-v1:0",
+          "name": "Nova 2 Lite (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 65535,
+          "pricing": {
+            "input": 0.33,
+            "output": 2.75,
+            "cache_read": 0.0825,
+            "cache_write": 0.33
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.amazon.nova-lite-v1:0",
+          "name": "Nova Lite (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 300000,
+          "max_output_tokens": 10000,
+          "pricing": {
+            "input": 0.06,
+            "output": 0.24,
+            "cache_read": 0.015,
+            "cache_write": 0.06
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.amazon.nova-micro-v1:0",
+          "name": "Nova Micro (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 10000,
+          "pricing": {
+            "input": 0.035,
+            "output": 0.14,
+            "cache_read": 0.00875,
+            "cache_write": 0.035
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.amazon.nova-premier-v1:0",
+          "name": "Nova Premier (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 10000,
+          "pricing": {
+            "input": 2.5,
+            "output": 12.5,
+            "cache_read": 0.625,
+            "cache_write": 2.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.amazon.nova-pro-v1:0",
+          "name": "Nova Pro (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 300000,
+          "max_output_tokens": 10000,
+          "pricing": {
+            "input": 0.8,
+            "output": 3.2,
+            "cache_read": 0.2,
+            "cache_write": 0.8
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.anthropic.claude-fable-5",
+          "name": "Claude Fable 5 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 11,
+            "output": 55,
+            "cache_read": 1.1,
+            "cache_write": 13.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.anthropic.claude-fable-5-1",
+          "name": "Claude Fable 5.1 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 11,
+            "output": 55,
+            "cache_read": 0.275,
+            "cache_write": 13.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+          "name": "Claude Haiku 4.5 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 1.1,
+            "output": 5.5,
+            "cache_read": 0.11,
+            "cache_write": 1.375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.anthropic.claude-haiku-5-5",
+          "name": "Claude Haiku 5.5 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.11,
+            "output": 0.55,
+            "cache_read": 0.011,
+            "cache_write": 0.1375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.anthropic.claude-opus-4-1-20250805-v1:0",
+          "name": "Claude Opus 4.1 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 15,
+            "output": 75,
+            "cache_read": 1.5,
+            "cache_write": 18.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.anthropic.claude-opus-4-5-20251101-v1:0",
+          "name": "Claude Opus 4.5 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.anthropic.claude-opus-4-6-v1",
+          "name": "Claude Opus 4.6 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.anthropic.claude-opus-4-7",
+          "name": "Claude Opus 4.7 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.anthropic.claude-opus-4-8",
+          "name": "Claude Opus 4.8 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.anthropic.claude-opus-5",
+          "name": "Claude Opus 5 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5.5,
+            "output": 27.5,
+            "cache_read": 0.55,
+            "cache_write": 6.875
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.anthropic.claude-opus-5-5",
+          "name": "Claude Opus 5.5 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 4.4,
+            "output": 22,
+            "cache_read": 0.22,
+            "cache_write": 5.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.anthropic.claude-sonnet-4-20250514-v1:0",
+          "name": "Claude Sonnet 4 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 3,
+            "output": 15,
+            "cache_read": 0.3,
+            "cache_write": 3.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
+          "name": "Claude Sonnet 4.5 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 3.3,
+            "output": 16.5,
+            "cache_read": 0.33,
+            "cache_write": 4.125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.anthropic.claude-sonnet-4-6",
+          "name": "Claude Sonnet 4.6 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 3.3,
+            "output": 16.5,
+            "cache_read": 0.33,
+            "cache_write": 4.125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.anthropic.claude-sonnet-5",
+          "name": "Claude Sonnet 5 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.2,
+            "output": 11,
+            "cache_read": 0.22,
+            "cache_write": 2.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.anthropic.claude-sonnet-5-5",
+          "name": "Claude Sonnet 5.5 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.2,
+            "output": 11,
+            "cache_read": 0.11,
+            "cache_write": 2.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.deepseek.r1-v1:0",
+          "name": "DeepSeek-R1 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 1.35,
+            "output": 5.4
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.meta.llama3-1-70b-instruct-v1:0",
+          "name": "Llama 3.1 70B Instruct (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.72,
+            "output": 0.72
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.meta.llama3-1-8b-instruct-v1:0",
+          "name": "Llama 3.1 8B Instruct (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.22,
+            "output": 0.22
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.meta.llama3-3-70b-instruct-v1:0",
+          "name": "Llama 3.3 70B Instruct (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.72,
+            "output": 0.72
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.meta.llama4-maverick-17b-instruct-v1:0",
+          "name": "Llama 4 Maverick 17B Instruct (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.24,
+            "output": 0.97
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.meta.llama4-scout-17b-instruct-v1:0",
+          "name": "Llama 4 Scout 17B Instruct (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 10000000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.17,
+            "output": 0.66
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.mistral.pixtral-large-2502-v1:0",
+          "name": "Pixtral Large (25.02) (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 2,
+            "output": 6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.moonshotai.kimi-k3",
+          "name": "Kimi K3 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 3.3,
+            "output": 16.5,
+            "cache_read": 0.33,
+            "cache_write": 4.125
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.openai.gpt-5.6-luna",
+          "name": "GPT-5.6 Luna (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.22,
+            "output": 1.32,
+            "cache_read": 0.022,
+            "cache_write": 0.275
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.openai.gpt-5.6-sol",
+          "name": "GPT-5.6 Sol (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 4.4,
+            "output": 22,
+            "cache_read": 0.44,
+            "cache_write": 5.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.openai.gpt-5.6-terra",
+          "name": "GPT-5.6 Terra (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.2,
+            "output": 13.2,
+            "cache_read": 0.22,
+            "cache_write": 2.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.openai.gpt-6-astra",
+          "name": "GPT-6 Astra (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 11,
+            "output": 55,
+            "cache_read": 1.1,
+            "cache_write": 13.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.openai.gpt-6-luna",
+          "name": "GPT-6 Luna (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.11,
+            "output": 0.55,
+            "cache_read": 0.011,
+            "cache_write": 0.1375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.openai.gpt-6-sol",
+          "name": "GPT-6 Sol (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.2,
+            "output": 11,
+            "cache_read": 0.22,
+            "cache_write": 2.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.openai.gpt-6.1-sol",
+          "name": "GPT-6.1 Sol (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.2,
+            "output": 11,
+            "cache_read": 0.11,
+            "cache_write": 2.75
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.openai.gpt-6.1-terra",
+          "name": "GPT-6.1 Terra (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.1,
+            "output": 5.5,
+            "cache_read": 0.055,
+            "cache_write": 1.375
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.writer.palmyra-x4-v1:0",
+          "name": "Palmyra X4 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 122880,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.writer.palmyra-x5-v1:0",
+          "name": "Palmyra X5 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1040000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.6,
+            "output": 6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.xai.grok-4.6",
+          "name": "Grok 4.6 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 500000,
+          "max_output_tokens": 500000,
+          "pricing": {
+            "input": 2.2,
+            "output": 6.6,
+            "cache_read": 0.55
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.xai.grok-4.7",
+          "name": "Grok 4.7 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 500000,
+          "max_output_tokens": 500000,
+          "pricing": {
+            "input": 2.2,
+            "output": 6.6,
+            "cache_read": 0.55
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "us.zai.glm-5.3",
+          "name": "GLM-5.3 (US)",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.848,
+            "output": 5.808,
+            "cache_read": 0.3432,
+            "cache_write": 2.31
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "writer.palmyra-x4-v1:0",
+          "name": "Palmyra X4",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 122880,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "writer.palmyra-x5-v1:0",
+          "name": "Palmyra X5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1040000,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0.6,
+            "output": 6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "xai.grok-4.3",
+          "name": "Grok 4.3",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 1.25,
+            "output": 2.5,
+            "cache_read": 0.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "xai.grok-4.6",
+          "name": "Grok 4.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 500000,
+          "max_output_tokens": 500000,
+          "pricing": {
+            "input": 2.2,
+            "output": 6.6,
+            "cache_read": 0.55
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai.glm-4.7",
+          "name": "GLM-4.7",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 202752,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai.glm-4.7-flash",
+          "name": "GLM-4.7-Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 202752,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.07,
+            "output": 0.4
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai.glm-5",
+          "name": "GLM-5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 202752,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 1,
+            "output": 3.2
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

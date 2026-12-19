@@ -16,6 +16,7 @@ pub const DeferredRoute = struct {
 workspace: []const u8,
 retry: transport.Retry,
 providers: []const registry.Provider,
+catalog: ?*const registry.Registry = null,
 auth_path: ?[]const u8,
 legacy_path: ?[]const u8,
 environment: ?*const std.process.Environ.Map,
@@ -24,6 +25,11 @@ base_url_override: ?[]const u8,
 size_warnings: Auth.SizeSink,
 auth_revision: *std.atomic.Value(u64),
 deferred_routes: []const DeferredRoute = &.{},
+
+pub fn providersNow(self: *const Routes) []const registry.Provider {
+    if (self.catalog) |catalog| return catalog.providers();
+    return self.providers;
+}
 
 pub fn deferredFor(self: *const Routes, provider: *const transport.Provider) ?transport.DeferredAdapter {
     for (self.deferred_routes) |route| {
@@ -78,7 +84,7 @@ pub fn resolve(self: *const Routes, a: std.mem.Allocator, io: std.Io, selection:
         if (self.auth_path == null) return null;
         try credentials.reload();
     }
-    const provider = (try selection.resolveProviders(a, &credentials, self.providers, null)) orelse return null;
+    const provider = (try selection.resolveProviders(a, &credentials, self.providersNow(), null)) orelse return null;
     const credential = try selection.credential(a);
     var effects = transport.Effects.initLive(self.workspace, provider);
     effects.credential_override = credential;

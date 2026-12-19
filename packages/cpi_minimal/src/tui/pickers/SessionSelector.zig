@@ -1,4 +1,5 @@
 const std = @import("std");
+const TaskScope = @import("../../session.zig").WorkspaceSession.TaskScope;
 const kit = @import("kit");
 const tui = kit.tui;
 const Theme = @import("../style.zig").Theme;
@@ -19,6 +20,7 @@ const page = 10;
 const measure = kit.terminal.span_display_width.measure;
 
 a: Allocator,
+tasks: *TaskScope,
 io: Io,
 notification: Notification,
 source: Index.Source,
@@ -74,13 +76,13 @@ const Mutation = struct {
     target: Controller.SavedSession,
     name: ?[]const u8,
     arena: std.heap.ArenaAllocator,
-    future: Io.Future(void) = undefined,
+    future: TaskScope.Future(void) = undefined,
     done: Io.Event = .unset,
     result: anyerror!Outcome = undefined,
 
     const Outcome = enum { renamed, trash, unlink };
 
-    fn start(a: Allocator, io: Io, target: Controller.SavedSession, name: ?[]const u8, notification: Notification) !*Mutation {
+    fn start(a: Allocator, tasks: *TaskScope, io: Io, target: Controller.SavedSession, name: ?[]const u8, notification: Notification) !*Mutation {
         const mutation = try a.create(Mutation);
         errdefer a.destroy(mutation);
         var arena: std.heap.ArenaAllocator = .init(a);
@@ -94,7 +96,7 @@ const Mutation = struct {
             .name = if (name) |value| try own.dupe(u8, value) else null,
             .arena = arena,
         };
-        mutation.future = try io.concurrent(run, .{mutation});
+        try tasks.spawn(&mutation.future, run, .{mutation});
         return mutation;
     }
 
@@ -128,7 +130,7 @@ const Load = struct {
     source: Index.Source,
     scope: Index.Scope,
     notification: Notification,
-    future: Io.Future(void) = undefined,
+    future: TaskScope.Future(void) = undefined,
     done: Io.Event = .unset,
     loaded: std.atomic.Value(usize) = .init(0),
     total: std.atomic.Value(usize) = .init(0),
@@ -138,12 +140,12 @@ const Load = struct {
     applied: ?usize = null,
     applied_done: bool = false,
 
-    fn start(a: Allocator, io: Io, source: Index.Source, scope: Index.Scope, notify: Notification) !*Load {
+    fn start(a: Allocator, tasks: *TaskScope, io: Io, source: Index.Source, scope: Index.Scope, notify: Notification) !*Load {
         const load = try a.create(Load);
         errdefer a.destroy(load);
         load.* = .{ .arena = .init(a), .gpa = a, .io = io, .source = source, .scope = scope, .notification = notify };
         errdefer load.arena.deinit();
-        load.future = try io.concurrent(run, .{load});
+        try tasks.spawn(&load.future, run, .{load});
         return load;
     }
 
@@ -178,8 +180,9 @@ const Load = struct {
     }
 };
 
-pub fn open(a: Allocator, io: Io, source: Index.Source, notification: Notification) !Self {
+pub fn open(a: Allocator, tasks: *TaskScope, io: Io, source: Index.Source, notification: Notification) !Self {
     var self: Self = .{
+        .tasks = tasks,
         .a = a,
         .io = io,
         .notification = notification,
@@ -211,7 +214,7 @@ pub fn deinit(self: *Self) void {
 
 fn begin(self: *Self) !void {
     const slot = self.loads.getPtr(self.scope);
-    if (slot.* == null) slot.* = try Load.start(self.a, self.io, self.source, self.scope, self.notification);
+    if (slot.* == null) slot.* = try Load.start(self.a, self.tasks, self.io, self.source, self.scope, self.notification);
 }
 
 pub fn advance(self: *Self) !void {
@@ -308,7 +311,7 @@ pub fn reload(self: *Self, removed: ?[]const u8) !void {
 }
 
 pub fn mutate(self: *Self, session: *const Index.Session, name: ?[]const u8) !void {
-    self.mutation = try Mutation.start(self.a, self.io, session.target(), name, self.notification);
+    self.mutation = try Mutation.start(self.a, self.tasks, self.io, session.target(), name, self.notification);
     if (name == null) self.mode = .list;
 }
 

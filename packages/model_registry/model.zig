@@ -59,7 +59,17 @@ pub const Provider = struct {
     }
 };
 
+pub const OverrideScope = enum { model, provider };
+
 pub const Config = struct {
     version: u32,
-    providers: []const Provider,
+    /// How this document overrides lower-priority documents. `model` replaces
+    /// matching models by ID while preserving unmentioned models; `provider`
+    /// replaces each matching provider record and its complete model list.
+    override_scope: []const u8 = "model",
+    providers: []Provider,
+
+    pub fn scope(self: Config) !OverrideScope {
+        return std.meta.stringToEnum(OverrideScope, self.override_scope) orelse error.InvalidOverrideScope;
+    }
 };

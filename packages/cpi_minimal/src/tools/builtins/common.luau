@@ -26,7 +26,9 @@ local function trimNewline(text)
     return string.sub(text,-1)=='\n' and string.sub(text,1,-2) or text
 end
 local function path(input)
-    assert(type(input)=='string' and not string.find(input, '\000', 1, true), 'PathContainsNul')
+    if string.find(input, '\000', 1, true) then
+        error('Invalid path: contains null byte.', 0)
+    end
     local parts = {}
     for _, cp in utf8.codes(input) do
         table.insert(parts, (cp==0xa0 or (cp>=0x2000 and cp<=0x200a) or cp==0x202f or cp==0x205f or cp==0x3000) and ' ' or utf8.char(cp))
@@ -55,7 +57,9 @@ local function path(input)
             else table.insert(decoded,string.sub(p,at,at)); at+=1 end
         end
         p=table.concat(decoded)
-        assert(not string.find(p,'\000',1,true), 'PathContainsNul')
+        if string.find(p, '\000', 1, true) then
+            error('Invalid path: contains null byte.', 0)
+        end
     end
     if string.sub(p,1,1)~='/' then p=WORKSPACE .. '/' .. p end
     local segments={}
@@ -89,6 +93,15 @@ local function guarded(name, execute, args)
     -- Translate known filesystem errors at the tool boundary. Leave unknown
     -- service faults intact rather than misreporting them as missing files.
     local message=tostring(value)
+    if string.find(message, 'Invalid path: ', 1, true) == 1 then return result(message, nil, true) end
+    if name == 'bash' and string.find(message, 'host process.exec failed: ', 1, true) == 1 then
+        if string.find(message, '"code":"FileNotFound"', 1, true) then
+            return result('Working directory does not exist: ' .. WORKSPACE, nil, true)
+        end
+        if string.find(message, '"code":"ArgumentListTooLong"', 1, true) then
+            return result('Command exceeds OS argument limit (E2BIG).', nil, true)
+        end
+    end
     local read=string.find(message,'host files.read failed: ',1,true)==1
     if args.path and (read or string.find(message,'host files.write failed: ',1,true)==1) then
         local errno
@@ -96,7 +109,8 @@ local function guarded(name, execute, args)
             if string.find(message,'"code":"' .. code .. '"',1,true) then errno=mapped; break end
         end
         if errno then
-            if name=='edit' and read and errno~='EISDIR' then
+            if read and errno=='EISDIR' then return result('EISDIR: illegal operation on a directory, read', nil, true) end
+            if name=='edit' and (read or errno=='EACCES') then
                 return result('Could not edit file: ' .. args.path .. '. Error code: ' .. errno .. '.',nil,true)
             end
             local reason=({ENOENT='no such file or directory',EACCES='permission denied',ENOTDIR='not a directory',EISDIR='illegal operation on a directory'})[errno]
@@ -105,4 +119,12 @@ local function guarded(name, execute, args)
         end
     end
     return result(name .. ': ' .. tostring(value) .. (args.path and (' at ' .. args.path) or ''), nil, true)
+end
+
+local function define(name, description, parameters, endpoints, execute, recovery)
+    return {
+        version=1, name=name, description=description, parameters=parameters,
+        endpoints=endpoints, recovery=recovery or 'never',
+        execute=function(args) return guarded(name, execute, args) end,
+    }
 end

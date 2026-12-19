@@ -191,6 +191,7 @@ if __name__ == "__main__":
     parser.add_argument("--acquire", action="store_true", help="download first-party docs instead of replaying captured inputs")
     parser.add_argument("--input", type=Path, default=RAW)
     parser.add_argument("--auth", type=Path, help="explicitly authorize first-party model-list GETs with a Pi auth file")
+    parser.add_argument("--providers-dir", type=Path, help="write per-provider version 2 documents for the first-party providers")
     args = parser.parse_args()
     bundle = acquire() if args.acquire else json.loads(args.input.read_text())
     if args.auth:
@@ -200,4 +201,9 @@ if __name__ == "__main__":
     catalog = model_registry.validate(convert(bundle))
     if args.acquire or args.auth:
         model_registry.write_text_atomic(args.input, json.dumps(bundle, ensure_ascii=False, indent=2) + "\n")
+    if args.providers_dir is not None:
+        args.providers_dir.mkdir(parents=True, exist_ok=True)
+        for provider in catalog["providers"]:
+            document = {"version": 2, "override_scope": "provider", "providers": [provider]}
+            model_registry.write_atomic(args.providers_dir / f"{provider['id']}.json", document)
     print(json.dumps(catalog, ensure_ascii=False, indent=2))

@@ -1,0 +1,270 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "meganova",
+      "name": "Meganova",
+      "base_url": "https://api.meganova.ai/v1",
+      "api_key_env": "MEGANOVA_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "MiniMaxAI/MiniMax-M2.1",
+          "name": "MiniMax M2.1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 196608,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.28,
+            "output": 1.2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "MiniMaxAI/MiniMax-M2.5",
+          "name": "MiniMax M2.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 204800,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.3,
+            "output": 1.2,
+            "cache_read": 0.15
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen2.5-VL-32B-Instruct",
+          "name": "Qwen2.5 VL 32B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 16384,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.2,
+            "output": 0.6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3-235B-A22B-Instruct-2507",
+          "name": "Qwen3 235B A22B Instruct 2507",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262000,
+          "max_output_tokens": 262000,
+          "pricing": {
+            "input": 0.09,
+            "output": 0.1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen/Qwen3.5-Plus",
+          "name": "Qwen3.5 Plus",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.4,
+            "output": 2.4
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "XiaomiMiMo/MiMo-V2-Flash",
+          "name": "MiMo V2 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.3
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-R1-0528",
+          "name": "DeepSeek R1 0528",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 163840,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0.5,
+            "output": 2.15,
+            "cache_read": 0.4
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V3-0324",
+          "name": "DeepSeek V3 0324",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 163840,
+          "max_output_tokens": 163840,
+          "pricing": {
+            "input": 0.275,
+            "output": 1.1
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V3.1",
+          "name": "DeepSeek V3.1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 164000,
+          "max_output_tokens": 164000,
+          "pricing": {
+            "input": 0.19,
+            "output": 0.79
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V3.2",
+          "name": "DeepSeek V3.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 164000,
+          "max_output_tokens": 164000,
+          "pricing": {
+            "input": 0.26,
+            "output": 0.38,
+            "cache_read": 0.13
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "deepseek-ai/DeepSeek-V3.2-Exp",
+          "name": "DeepSeek V3.2 Exp",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 164000,
+          "max_output_tokens": 164000,
+          "pricing": {
+            "input": 0.26,
+            "output": 0.38,
+            "cache_read": 0.13
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "meta-llama/Llama-3.3-70B-Instruct",
+          "name": "Llama 3.3 70B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.3
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mistralai/Mistral-Nemo-Instruct-2407",
+          "name": "Mistral Nemo Instruct 2407",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.02,
+            "output": 0.04
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+          "name": "Mistral Small 3.2 24B Instruct",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 32768,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 0,
+            "output": 0
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "moonshotai/Kimi-K2-Thinking",
+          "name": "Kimi K2 Thinking",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.6
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "moonshotai/Kimi-K2.5",
+          "name": "Kimi K2.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 262144,
+          "pricing": {
+            "input": 0.45,
+            "output": 2.25,
+            "cache_read": 0.07
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/GLM-4.6",
+          "name": "GLM-4.6",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 202752,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.45,
+            "output": 1.9
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/GLM-4.7",
+          "name": "GLM-4.7",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 202752,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.4,
+            "output": 1.75,
+            "cache_read": 0.08
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "zai-org/GLM-5",
+          "name": "GLM-5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 202752,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.8,
+            "output": 2.56,
+            "cache_read": 0.2
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

@@ -1,0 +1,72 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "scx-ai",
+      "name": "SCX.ai",
+      "base_url": "https://api.scx.ai/v1",
+      "api_key_env": "SCX_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "GLM-5.2",
+          "name": "GLM-5.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.55,
+            "output": 1.784,
+            "cache_read": 0.111
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "MiniMax-M2.7",
+          "name": "MiniMax-M2.7",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 196608,
+          "max_output_tokens": 196608,
+          "pricing": {
+            "input": 0.48,
+            "output": 1.79,
+            "cache_read": 0.05
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "Qwen3.8-Max",
+          "name": "Qwen3.8 Max",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 1.815,
+            "output": 5.4461,
+            "cache_read": 0.17,
+            "cache_write": 2.5
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-oss-120b",
+          "name": "GPT OSS 120B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 131072,
+          "pricing": {
+            "input": 0.17,
+            "output": 0.55
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

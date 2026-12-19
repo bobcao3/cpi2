@@ -1,0 +1,133 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "qihang-ai",
+      "name": "QiHang",
+      "base_url": "https://api.qhaigc.net/v1",
+      "api_key_env": "QIHANG_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "claude-haiku-4-5-20251001",
+          "name": "Claude Haiku 4.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0.14,
+            "output": 0.71
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-opus-4-5-20251101",
+          "name": "Claude Opus 4.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.71,
+            "output": 3.57
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "claude-sonnet-4-5-20250929",
+          "name": "Claude Sonnet 4.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0.43,
+            "output": 2.14
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini-2.5-flash",
+          "name": "Gemini 2.5 Flash",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.09,
+            "output": 0.71
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini-3-flash-preview",
+          "name": "Gemini 3 Flash Preview",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1048576,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 0.07,
+            "output": 0.43
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gemini-3-pro-preview",
+          "name": "Gemini 3 Pro Preview",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 65000,
+          "pricing": {
+            "input": 0.57,
+            "output": 3.43
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-5-mini",
+          "name": "GPT-5-Mini",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 64000,
+          "pricing": {
+            "input": 0.04,
+            "output": 0.29
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-5.2",
+          "name": "GPT-5.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.25,
+            "output": 2
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-5.2-codex",
+          "name": "GPT-5.2 Codex",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.14,
+            "output": 1.14
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

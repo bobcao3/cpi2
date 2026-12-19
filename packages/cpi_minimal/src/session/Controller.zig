@@ -12,7 +12,6 @@ const Usage = @import("Usage.zig");
 const coding_tools = @import("../tools.zig").builtins;
 const compaction = @import("compaction.zig");
 const AssistantContent = @import("AssistantContent.zig");
-const prompts = @import("prompts.zig");
 const Skills = @import("../skills.zig");
 const Auth = @import("../providers.zig").Auth;
 const mcp = @import("mcp");
@@ -236,9 +235,10 @@ pub const Settings = struct {
     max_output_tokens: u32 = 16384,
     /// Borrows the provider and its models for the controller lifetime.
     registry_provider: ?*const registry.Provider = null,
-    registry: ?*const registry.Registry = null,
+    registry: ?*registry.Registry = null,
     // Live metadata applies only to this explicit selection, never to the catalog.
     selected_metadata: ?registry.Model = null,
+    selected_metadata_live: bool = false,
     strict_registry: bool = false,
     registry_context: bool = false,
     registry_output: bool = false,
@@ -269,7 +269,7 @@ pub const Settings = struct {
     codex_transport_pinned: bool = false,
     auth_path: ?[]const u8 = null,
     auth_legacy_path: ?[]const u8 = null,
-    refresh_saved_auth: bool = false,
+    saved_profile: ?Auth.Kind = null,
     auth_store: ?*const Auth.Store = null,
     startup_size_warnings: []const services.SizeWarning = &.{},
     model_override: ?[]const u8 = null,
@@ -330,7 +330,6 @@ a: std.mem.Allocator,
 gpa: std.mem.Allocator,
 io: std.Io,
 settings: Settings,
-active_tools: []const ToolLoadout.Tool,
 tool_launch: [32]u8,
 run_policy: std.atomic.Value(u8),
 read_auto_resize_images: std.atomic.Value(bool),
@@ -361,7 +360,7 @@ exec: services.Exec,
 files: services.Files,
 search_tools: SearchTools,
 shell_environment: std.process.Environ.Map,
-system_prompt: []const u8,
+templates: Value,
 skills: Skills,
 skill_options: Skills.Options,
 mcp_gateway: *mcp.Gateway,
@@ -427,21 +426,15 @@ pub fn create(a: std.mem.Allocator, gpa: std.mem.Allocator, io: std.Io, settings
         .size_warnings = .{ .context = self, .notify = mcpSizeWarning },
     });
     errdefer mcp_gateway.deinit();
-    const active_tools = try settings.tool_loadout.resolve(a, settings.default_tools, (try exposedMcpNames(a, mcp_gateway)).len != 0);
     var tool_nonce: [16]u8 = undefined;
     io.random(&tool_nonce);
-    const system_prompt = blk: {
-        var scope = kit.tracing.begin("cpi.controller.prompt");
-        defer _ = scope.end();
-        const mcp_prompt = if (std.mem.indexOfScalar(ToolLoadout.Tool, active_tools, .execute_lua) != null) try mcp_gateway.promptSection(a) else "";
-        break :blk try prompts.system(gpa, settings.workspace, active_tools, try skills.prompt(a, ToolLoadout.reader(active_tools)), mcp_prompt);
-    };
+    const templates = try registry.parseLuaValue(a, @embedFile("templates.luau"));
+    defer templates.deinit();
     self.* = .{
         .a = a,
         .gpa = gpa,
         .io = io,
         .settings = settings,
-        .active_tools = active_tools,
         .tool_launch = std.fmt.bytesToHex(tool_nonce, .lower),
         .run_policy = .init(@bitCast(settings.run_policy)),
         .read_auto_resize_images = .init(settings.run_policy.auto_resize_images),
@@ -451,6 +444,7 @@ pub fn create(a: std.mem.Allocator, gpa: std.mem.Allocator, io: std.Io, settings
             .workspace = settings.workspace,
             .retry = settings.provider_retry,
             .providers = if (settings.registry) |catalog| catalog.providers() else if (settings.registry_provider) |offer| @as(*const [1]registry.Provider, offer)[0..] else &.{},
+            .catalog = settings.registry,
             .auth_path = settings.auth_path,
             .legacy_path = settings.auth_legacy_path,
             .environment = if (settings.auth_store) |auth| auth.environment else null,
@@ -474,12 +468,11 @@ pub fn create(a: std.mem.Allocator, gpa: std.mem.Allocator, io: std.Io, settings
         },
         .shell_environment = .init(gpa),
         .search_tools = .{ .environment = &self.shell_environment },
-        .system_prompt = system_prompt,
+        .templates = try j.copy(a, templates.value),
         .skills = skills,
         .skill_options = skill_options,
         .mcp_gateway = mcp_gateway,
     };
-    errdefer gpa.free(system_prompt);
     if (settings.registry_context and settings.registry == null) {
         if (settings.registry_provider) |offer| if (offer.find(provider.model)) |entry| {
             self.settings.context_window = entry.context_window orelse settings.context_window;
@@ -512,7 +505,13 @@ pub fn create(a: std.mem.Allocator, gpa: std.mem.Allocator, io: std.Io, settings
     errdefer self.shell_environment.deinit();
     var env = environ.iterator();
     while (env.next()) |entry| try self.shell_environment.put(entry.key_ptr.*, entry.value_ptr.*);
-    self.exec = .{ .directory = output, .environment = &self.shell_environment, .observation_allocator = gpa };
+    const snapshots = self.shell_environment.get("OPPI_OUTPUT_DIR") orelse "";
+    self.exec = .{
+        .directory = output,
+        .snapshot_directory = if (snapshots.len == 0) "/tmp/oppi-output" else try std.fs.path.resolve(a, &.{ settings.workspace, snapshots }),
+        .environment = &self.shell_environment,
+        .observation_allocator = gpa,
+    };
     errdefer self.exec.deinit(io, .terminate);
     self.gateway = try self.openGateway();
     errdefer self.gateway.close();
@@ -624,7 +623,6 @@ pub fn close(self: *Self) void {
     self.view_arena.deinit();
     self.shell_environment.deinit();
     self.skills.deinit();
-    self.gpa.free(self.system_prompt);
     var completed = self.delivered.keyIterator();
     while (completed.next()) |id| self.gpa.free(id.*);
     self.delivered.deinit(self.gpa);
@@ -948,7 +946,7 @@ pub fn setSink(self: *Self, sink: ?Sink) void {
 }
 
 pub fn prepare(self: *Self, a: std.mem.Allocator, text: []const u8) !Prepared {
-    const expanded = try self.skills.expand(a, self.io, text);
+    const expanded = try self.skills.expand(a, self.io, text, j.get(self.templates, "skill"));
     if (expanded.diagnostic) |diagnostic| try self.emit(.{ .kind = .notice, .text = try std.fmt.allocPrint(a, "{s}: {s}", .{ diagnostic.path, diagnostic.message }) });
     return .{ .text = expanded.input.text, .original = expanded.input.original };
 }
@@ -1353,8 +1351,6 @@ pub fn reloadSkills(self: *Self) !void {
     const a = temporary.allocator();
     var next = try Skills.load(self.gpa, self.io, self.skill_options);
     errdefer next.deinit();
-    const system_prompt = try self.buildPrompt(a, &next);
-    errdefer self.gpa.free(system_prompt);
     try self.invoke(try j.value(a, .{
         .command = "configure",
         .config = try self.configuration(a),
@@ -1362,8 +1358,6 @@ pub fn reloadSkills(self: *Self) !void {
     }));
     self.skills.deinit();
     self.skills = next;
-    self.gpa.free(self.system_prompt);
-    self.system_prompt = system_prompt;
     self.read_auto_resize_images.store(self.runPolicy().auto_resize_images, .monotonic);
 }
 
@@ -2458,7 +2452,7 @@ fn advanceConversationCompaction(self: *Self, invocation: TaskScheduler.Invocati
     };
     var body = try j.value(a, .{
         .model = selection.model,
-        .instructions = prompts.summary_system,
+        .instructions = j.text(j.get(self.templates, "summary_system")),
         .input = .{.{ .role = "user", .content = if (summarize_history) history.string else turn.string }},
         .tools = j.array(a),
         .max_output_tokens = limit,
@@ -3415,7 +3409,7 @@ fn generateBranchSummary(self: *Self, a: std.mem.Allocator, worker: agent.Worker
     };
     var body = try j.value(a, .{
         .model = selection.model,
-        .instructions = prompts.summary_system,
+        .instructions = j.text(j.get(self.templates, "summary_system")),
         .input = .{.{ .role = "user", .content = prompt }},
         .tools = j.array(a),
         .max_output_tokens = binding.model.max_output_tokens,
@@ -3551,7 +3545,6 @@ fn configuration(self: *Self, a: std.mem.Allocator) !Value {
     return j.value(a, .{
         .model = if (missing) |selection| selection.model else self.modelName(),
         .workspace = self.settings.saved_workspace orelse self.settings.workspace,
-        .instructions = self.system_prompt,
         .max_output_tokens = self.settings.max_output_tokens,
         .reasoning_effort = if (missing) |selection| selection.reasoning_effort else self.settings.reasoning_effort,
         .thinking_level = if (missing) |selection| selection.thinking_level else self.effortLabel(),
@@ -3587,8 +3580,8 @@ fn modelSelection(self: *Self, a: std.mem.Allocator) !?ModelSelection {
 }
 
 fn captureModelSelection(self: *Self, a: std.mem.Allocator, id: []const u8) !ModelSelection {
-    var selection = try ModelSelection.capture(a, id, self.provider, if (self.settings.refresh_saved_auth) .saved else .environment, self.settings.reasoning_effort, self.effortLabel());
-    if (self.settings.auth_store) |auth| selection.provider_ref = selection.environmentReference(self.provider, auth, self.scoped_routes.providers);
+    var selection = try ModelSelection.capture(a, id, self.provider, self.settings.saved_profile, self.settings.reasoning_effort, self.effortLabel());
+    if (self.settings.auth_store) |auth| selection.provider_ref = selection.environmentReference(self.provider, auth, self.scoped_routes.providersNow());
     return selection;
 }
 
@@ -3666,10 +3659,11 @@ pub fn resolveSavedSessionRoute(a: std.mem.Allocator, settings: *Settings, previ
     const auth = settings.auth_store orelse return null;
     const catalog = settings.registry orelse return null;
     const provider = (try saved.resolve(a, auth, catalog, settings.model_override)) orelse try unconfiguredProvider(a);
-    settings.refresh_saved_auth = saved.source == .saved;
+    settings.saved_profile = if (saved.savedRecord(auth)) |record| record.kind else null;
     settings.strict_registry = false;
     settings.registry_provider = null;
     settings.selected_metadata = null;
+    settings.selected_metadata_live = false;
     const entry = if (std.mem.eql(u8, provider.api_key, "unconfigured"))
         selectedModelMetadata(catalog.providers(), saved)
     else if (providerMetadata(catalog, provider, provider.model)) |reference|
@@ -3786,7 +3780,42 @@ fn applyModelLimits(self: *Self, entry: ?*const registry.Model) void {
     self.settings.max_output_tokens = limits.max_output_tokens;
 }
 
-pub fn setProvider(self: *Self, next: *Provider, source: ModelSelection.Source, observed: ?registry.Model) !void {
+/// Recompute the selected model's registry-derived metadata at an idle turn
+/// boundary after a live catalog snapshot changed. Never interrupts a running
+/// request and never changes the selected model or route.
+pub fn refreshRegistryMetadata(self: *Self) !bool {
+    if (self.active_request != null) return false;
+    if (!self.foreground_mutex.tryLock()) return false;
+    defer self.foreground_mutex.unlock(self.io);
+    const catalog = self.settings.registry orelse return true;
+    if (self.settings.selected_metadata_live) return true;
+    const provider = (if (self.settings.strict_registry) blk: {
+        if (self.settings.registry_provider) |reference| {
+            if (catalog.find(reference.id)) |fresh| break :blk fresh;
+        }
+        break :blk providerMetadata(catalog, self.provider, self.provider.model);
+    } else providerMetadata(catalog, self.provider, self.provider.model)) orelse return true;
+    const entry = provider.find(self.provider.model) orelse return true;
+    self.settings.selected_metadata = try registry.cloneModel(self.a, entry.*);
+    const limits = registry.selection.limits(entry, .{
+        .context_window = if (self.settings.registry_context) null else self.settings.context_window,
+        .max_output_tokens = if (self.settings.registry_output) null else self.settings.max_output_tokens,
+    }, .{});
+    if (limits.context_window > self.settings.reserve_tokens and limits.max_output_tokens > 0) {
+        self.settings.context_window = limits.context_window;
+        self.settings.max_output_tokens = limits.max_output_tokens;
+    }
+    if (try self.thinkingProfile()) |profile| {
+        if (self.selected_effort) |level| {
+            const clamped = try profile.clamp(level);
+            self.selected_effort = clamped;
+            self.settings.reasoning_effort = try profile.wire(clamped);
+        } else try self.resolveEffort(null);
+    }
+    return true;
+}
+
+pub fn setProvider(self: *Self, next: *Provider, saved_profile: ?Auth.Kind, observed: ?registry.Model) !void {
     if (!self.foreground_mutex.tryLock()) return error.ControllerBusy;
     defer self.foreground_mutex.unlock(self.io);
     if (!self.session_change_mutex.tryLock()) return error.ControllerBusy;
@@ -3800,9 +3829,10 @@ pub fn setProvider(self: *Self, next: *Provider, source: ModelSelection.Source, 
     const old_level = self.selected_effort;
     const old_unavailable_model = self.unavailable_model;
     self.settings.selected_metadata = if (observed) |entry| try registry.cloneModel(self.a, entry) else null;
+    self.settings.selected_metadata_live = observed != null;
     self.provider = next;
     self.unavailable_model = null;
-    self.settings.refresh_saved_auth = source == .saved;
+    self.settings.saved_profile = saved_profile;
     self.settings.strict_registry = false;
     self.settings.registry_provider = null;
     const old_override = self.effort_override;
@@ -3909,6 +3939,7 @@ pub fn setModel(self: *Self, name: []const u8, observed: ?registry.Model) !void 
         self.selected_effort = old_level;
     }
     self.settings.selected_metadata = if (observed) |entry| try registry.cloneModel(self.a, entry) else null;
+    self.settings.selected_metadata_live = observed != null;
     const entry = self.modelMetadata(name);
     if (self.settings.strict_registry) if (entry) |model_entry| {
         if (!(observed != null and model_entry.transports.len == 0) and !model_entry.supports(if (self.provider.protocol == .codex) "openai-codex-responses" else "openai-responses")) return error.UnsupportedRegistryApi;
@@ -3967,7 +3998,7 @@ fn requestId(self: *Self, a: std.mem.Allocator) ![]const u8 {
 }
 
 fn model(self: *Self) agent.Model {
-    var config = self.provider.modelConfig(self.system_prompt);
+    var config = self.provider.modelConfig("");
     config.max_output_tokens = self.settings.max_output_tokens;
     config.reasoning_effort = self.settings.reasoning_effort;
     return config;
@@ -3975,7 +4006,7 @@ fn model(self: *Self) agent.Model {
 
 fn canRefreshSaved(raw: ?*anyopaque) bool {
     const self: *Self = @ptrCast(@alignCast(raw.?));
-    return self.settings.refresh_saved_auth and self.settings.auth_path != null and self.provider.protocol == .codex;
+    return self.settings.saved_profile == .openai and self.settings.auth_path != null and self.provider.protocol == .codex;
 }
 
 fn prepareProvider(raw: ?*anyopaque, io: std.Io, force: bool) !void {
@@ -4160,7 +4191,7 @@ fn openWorker(self: *Self, gateway: *agent.Controller, path: ?[]const u8, openin
     const tools = blk: {
         var tools_scope = kit.tracing.begin("cpi.controller.worker.tools");
         defer _ = tools_scope.end();
-        break :blk try coding_tools.definitions(a, self.settings.workspace, self.shell_environment.get("HOME") orelse "");
+        break :blk try coding_tools.definitions(a, self.settings.workspace, &self.shell_environment);
     };
     const catalog = try self.a.alloc(agent.CatalogCapability, tools.len);
     for (tools, catalog) |capability, *entry| entry.* = .{ .name = capability.source_name, .capability = capability };
@@ -4206,18 +4237,17 @@ fn openWorker(self: *Self, gateway: *agent.Controller, path: ?[]const u8, openin
                 .mutable = true,
                 .environment_json = try j.encode(a, .{
                     .config = worker_config,
-                    .tool_catalog = try coding_tools.providerTools(a, ToolLoadout.catalog),
-                    .tool_policy = try self.toolPolicy(a),
-                    .tool_prompt = prompts.tool_text,
+                    .tool_policy = .{
+                        .id = &self.tool_launch,
+                        .configured = self.settings.default_tools,
+                        .selection = self.settings.tool_loadout.selection,
+                        .excluded = self.settings.tool_loadout.excluded,
+                        .disabled = self.settings.tool_loadout.disabled,
+                    },
+                    .templates = self.templates,
                     .tool_resources = try self.toolResources(a, &self.skills),
-                    .direct_tools = ToolLoadout.direct,
                     .mcp_servers = try exposedMcpNames(a, self.mcp_gateway),
                     .tool_controls = true,
-                    .summary_system = prompts.summary_system,
-                    .branch_summary = prompts.branch_summary,
-                    .summary = prompts.summary,
-                    .update_summary = prompts.update_summary,
-                    .turn_prefix = prompts.turn_prefix,
                     .after_failed_run = self.settings.after_failed_run,
                     .after_run = self.settings.after_run.len != 0,
                     .before_compact = self.settings.before_compact.len != 0,
@@ -4991,7 +5021,7 @@ fn inheritedSettings(self: *Self, conversation: []const u8) !agent.JsonDocument 
 }
 
 fn scopedModelMetadata(self: *const Self, selection: ModelSelection) ?*const registry.Model {
-    return selectedModelMetadata(self.scoped_routes.providers, selection);
+    return selectedModelMetadata(self.scoped_routes.providersNow(), selection);
 }
 
 fn selectionImageLimits(self: *const Self, a: std.mem.Allocator, value: Value) !ImageProcessing.Limits {
@@ -5224,42 +5254,19 @@ fn enqueueContinuationLocked(self: *Self, a: std.mem.Allocator) ![]const u8 {
     return self.enqueueControl(a, .continue_turn, j.object());
 }
 
-fn refreshPrompt(self: *Self) !void {
-    var temporary = std.heap.ArenaAllocator.init(self.gpa);
-    defer temporary.deinit();
-    const a = temporary.allocator();
-    const next = try self.buildPrompt(a, &self.skills);
-    self.gpa.free(self.system_prompt);
-    self.system_prompt = next;
-}
-
-fn buildPrompt(self: *Self, a: std.mem.Allocator, skills: *const Skills) ![]const u8 {
-    const mcp_prompt = if (std.mem.indexOfScalar(ToolLoadout.Tool, self.active_tools, .execute_lua) != null) try self.mcp_gateway.promptSection(a) else "";
-    return prompts.system(self.gpa, self.settings.workspace, self.active_tools, try skills.prompt(a, ToolLoadout.reader(self.active_tools)), mcp_prompt);
-}
-
-fn toolPolicy(self: *Self, a: std.mem.Allocator) !Value {
-    const loadout = self.settings.tool_loadout;
-    var allowed: std.ArrayList(ToolLoadout.Tool) = .empty;
-    for (ToolLoadout.catalog) |tool| {
-        if (loadout.permits(tool, self.active_tools)) try allowed.append(a, tool);
+fn toolResources(self: *Self, a: std.mem.Allocator, skills: *const Skills) !Value {
+    var available = j.array(a);
+    for (skills.skills) |skill| {
+        if (!skill.disable_model_invocation) try available.array.append(try j.value(a, .{
+            .name = skill.name,
+            .description = skill.description,
+            .path = skill.file_path,
+        }));
     }
     return j.value(a, .{
-        .id = &self.tool_launch,
-        .initial = self.active_tools,
-        .allowed = allowed.items,
-        .modifiers = loadout.launchModifiers(),
-        .restore_at_launch = loadout.canRestoreAtLaunch(),
-        .auto_script = loadout.allowsAutomaticScript() and (try exposedMcpNames(a, self.mcp_gateway)).len != 0,
-    });
-}
-
-fn toolResources(self: *Self, a: std.mem.Allocator, skills: *const Skills) !Value {
-    return j.value(a, .{
         .cwd = self.settings.workspace,
-        .read_skills = try skills.prompt(a, .read),
-        .bash_skills = try skills.prompt(a, .bash),
-        .mcp = try self.mcp_gateway.promptSection(a),
+        .skills = available,
+        .servers = try self.mcp_gateway.exposedDescriptions(a),
     });
 }
 
@@ -5272,7 +5279,20 @@ const AbortedTools = struct {
     reason: TaskJournal.AbortReason,
     at_ms: i64,
     decisions: Value,
+    shell: Value = .null,
 };
+
+fn interruptedShell(self: *Self, invocation: TaskScheduler.Invocation) !Value {
+    const worker = self.worker orelse return .null;
+    var document = try self.gateway.readApplicationContext(worker, self.gpa, invocation.conversation);
+    defer document.deinit();
+    const current_run = j.get(j.get(document.value, "session"), "run");
+    const pending = j.items(j.get(current_run, "pending"));
+    if (pending.len == 0 or !j.equal(j.get(pending[0], "name"), "bash")) return .null;
+    const request = j.text(j.get(current_run, "tool_delivery"));
+    if (request.len == 0) return .null;
+    return self.exec.abortedOutput(invocation.allocator, self.io, request);
+}
 
 fn settleAbortedConversation(self: *Self, invocation: TaskScheduler.Invocation) !void {
     var settlement: AbortedTools = .{
@@ -5280,6 +5300,7 @@ fn settleAbortedConversation(self: *Self, invocation: TaskScheduler.Invocation) 
         .reason = invocation.abort_reason orelse .requested,
         .at_ms = std.Io.Clock.real.now(self.io).toMilliseconds(),
         .decisions = j.object(),
+        .shell = self.interruptedShell(invocation) catch .null,
     };
     if (self.settings.after_tool.len != 0) {
         const a = invocation.allocator;
@@ -5289,6 +5310,7 @@ fn settleAbortedConversation(self: *Self, invocation: TaskScheduler.Invocation) 
             .owner = settlement.owner,
             .reason = settlement.reason,
             .at_ms = settlement.at_ms,
+            .shell = settlement.shell,
         }));
         defer plan.deinit();
         const limit = invocation.driver.settings.restart_limit;

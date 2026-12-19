@@ -1,0 +1,94 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "dinference",
+      "name": "DInference",
+      "base_url": "https://api.dinference.com/v1",
+      "api_key_env": "DINFERENCE_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "glm-4.7",
+          "name": "GLM-4.7",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.45,
+            "output": 1.65
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5",
+          "name": "GLM-5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.75,
+            "output": 2.4
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.1",
+          "name": "GLM-5.1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.25,
+            "output": 3.89
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "glm-5.2",
+          "name": "GLM-5.2",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 1000000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.25,
+            "output": 3.89
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "gpt-oss-120b",
+          "name": "GPT OSS 120B",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.0675,
+            "output": 0.27
+          },
+          "source_url": "https://models.dev/api.json"
+        },
+        {
+          "id": "minimax-m2.5",
+          "name": "MiniMax-M2.5",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.22,
+            "output": 0.88
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

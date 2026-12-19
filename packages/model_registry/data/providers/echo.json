@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "echo",
+      "name": "Echo",
+      "base_url": "https://echo.tracerml.ai/v1",
+      "api_key_env": "ECHO_API_KEY",
+      "source_url": "https://models.dev/api.json",
+      "retrieved_at": "2026-11-08T23:15:17Z",
+      "models": [
+        {
+          "id": "echo",
+          "name": "Echo",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 262144,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 10,
+            "output": 50
+          },
+          "source_url": "https://models.dev/api.json"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}

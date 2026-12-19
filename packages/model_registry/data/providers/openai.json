@@ -1,0 +1,2824 @@
+{
+  "version": 2,
+  "providers": [
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "base_url": "https://api.openai.com/v1",
+      "api_key_env": "OPENAI_API_KEY",
+      "source_url": "https://developers.openai.com/api/docs/models/all.md",
+      "retrieved_at": "2026-11-24T22:43:00Z",
+      "models": [
+        {
+          "id": "babbage-002",
+          "name": "babbage-002",
+          "transports": [],
+          "reasoning_efforts": [],
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.4,
+            "output": 0.4
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/babbage-002.md"
+        },
+        {
+          "id": "chat-latest",
+          "name": "Chat Latest",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 30,
+            "cache_read": 0.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/chat-latest.md"
+        },
+        {
+          "id": "chatgpt-4o-latest",
+          "name": "ChatGPT-4o",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 5,
+            "output": 15
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/chatgpt-4o-latest.md"
+        },
+        {
+          "id": "chatgpt-image-latest",
+          "name": "chatgpt-image-latest",
+          "transports": [
+            "openai-images"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {
+            "input": 5,
+            "output": 10,
+            "cache_read": 1.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/chatgpt-image-latest.md"
+        },
+        {
+          "id": "codex-mini-latest",
+          "name": "codex-mini-latest",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 1.5,
+            "output": 6,
+            "cache_read": 0.375
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/codex-mini-latest.md"
+        },
+        {
+          "id": "computer-use-preview",
+          "name": "computer-use-preview",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "max_output_tokens": 1024,
+          "pricing": {
+            "input": 3,
+            "output": 12
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/computer-use-preview.md"
+        },
+        {
+          "id": "computer-use-preview-2025-03-11",
+          "name": "computer-use-preview",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "max_output_tokens": 1024,
+          "pricing": {
+            "input": 3,
+            "output": 12
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/computer-use-preview.md"
+        },
+        {
+          "id": "davinci-002",
+          "name": "davinci-002",
+          "transports": [],
+          "reasoning_efforts": [],
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 2,
+            "output": 2
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/davinci-002.md"
+        },
+        {
+          "id": "gpt-3.5-turbo",
+          "name": "GPT-3.5 Turbo",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 16385,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.5,
+            "output": 1.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-3.5-turbo.md"
+        },
+        {
+          "id": "gpt-3.5-turbo-0125",
+          "name": "GPT-3.5 Turbo",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 16385,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.5,
+            "output": 1.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-3.5-turbo.md"
+        },
+        {
+          "id": "gpt-3.5-turbo-1106",
+          "name": "GPT-3.5 Turbo",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 16385,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.5,
+            "output": 1.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-3.5-turbo.md"
+        },
+        {
+          "id": "gpt-3.5-turbo-instruct",
+          "name": "GPT-3.5 Turbo",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 16385,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.5,
+            "output": 1.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-3.5-turbo.md"
+        },
+        {
+          "id": "gpt-4",
+          "name": "GPT-4",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 30,
+            "output": 60
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4.md"
+        },
+        {
+          "id": "gpt-4-0125-preview",
+          "name": "GPT-4 Turbo Preview",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 10,
+            "output": 30
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4-turbo-preview.md"
+        },
+        {
+          "id": "gpt-4-0314",
+          "name": "GPT-4",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 30,
+            "output": 60
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4.md"
+        },
+        {
+          "id": "gpt-4-0613",
+          "name": "GPT-4",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 8192,
+          "max_output_tokens": 8192,
+          "pricing": {
+            "input": 30,
+            "output": 60
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4.md"
+        },
+        {
+          "id": "gpt-4-1106-vision-preview",
+          "name": "GPT-4 Turbo Preview",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 10,
+            "output": 30
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4-turbo-preview.md"
+        },
+        {
+          "id": "gpt-4-turbo",
+          "name": "GPT-4 Turbo",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 10,
+            "output": 30
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4-turbo.md"
+        },
+        {
+          "id": "gpt-4-turbo-2024-04-09",
+          "name": "GPT-4 Turbo",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 10,
+            "output": 30
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4-turbo.md"
+        },
+        {
+          "id": "gpt-4-turbo-preview",
+          "name": "GPT-4 Turbo Preview",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 10,
+            "output": 30
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4-turbo-preview.md"
+        },
+        {
+          "id": "gpt-4.1",
+          "name": "GPT-4.1",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "off"
+          ],
+          "context_window": 1047576,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 2,
+            "output": 8,
+            "cache_read": 0.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4.1.md"
+        },
+        {
+          "id": "gpt-4.1-2025-04-14",
+          "name": "GPT-4.1",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "off"
+          ],
+          "context_window": 1047576,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 2,
+            "output": 8,
+            "cache_read": 0.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4.1.md"
+        },
+        {
+          "id": "gpt-4.1-mini",
+          "name": "GPT-4.1 Mini",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 1047576,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.4,
+            "output": 1.6,
+            "cache_read": 0.1
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4.1-mini.md"
+        },
+        {
+          "id": "gpt-4.1-mini-2025-04-14",
+          "name": "GPT-4.1 Mini",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 1047576,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.4,
+            "output": 1.6,
+            "cache_read": 0.1
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4.1-mini.md"
+        },
+        {
+          "id": "gpt-4.1-nano",
+          "name": "GPT-4.1 nano",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 1047576,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.4,
+            "cache_read": 0.025
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4.1-nano.md"
+        },
+        {
+          "id": "gpt-4.1-nano-2025-04-14",
+          "name": "GPT-4.1 nano",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 1047576,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.4,
+            "cache_read": 0.025
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4.1-nano.md"
+        },
+        {
+          "id": "gpt-4.5-preview",
+          "name": "GPT-4.5 Preview",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 75,
+            "output": 150,
+            "cache_read": 37.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4.5-preview.md"
+        },
+        {
+          "id": "gpt-4.5-preview-2025-02-27",
+          "name": "GPT-4.5 Preview",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 75,
+            "output": 150,
+            "cache_read": 37.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4.5-preview.md"
+        },
+        {
+          "id": "gpt-4o",
+          "name": "GPT-4o",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 2.5,
+            "output": 10,
+            "cache_read": 1.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o.md"
+        },
+        {
+          "id": "gpt-4o-2024-05-13",
+          "name": "GPT-4o",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 2.5,
+            "output": 10,
+            "cache_read": 1.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o.md"
+        },
+        {
+          "id": "gpt-4o-2024-08-06",
+          "name": "GPT-4o",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 2.5,
+            "output": 10,
+            "cache_read": 1.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o.md"
+        },
+        {
+          "id": "gpt-4o-2024-11-20",
+          "name": "GPT-4o",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 2.5,
+            "output": 10,
+            "cache_read": 1.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o.md"
+        },
+        {
+          "id": "gpt-4o-audio-preview",
+          "name": "GPT-4o Audio",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-audio-preview.md"
+        },
+        {
+          "id": "gpt-4o-audio-preview-2024-10-01",
+          "name": "GPT-4o Audio",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-audio-preview.md"
+        },
+        {
+          "id": "gpt-4o-audio-preview-2024-12-17",
+          "name": "GPT-4o Audio",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-audio-preview.md"
+        },
+        {
+          "id": "gpt-4o-audio-preview-2025-06-03",
+          "name": "GPT-4o Audio",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-audio-preview.md"
+        },
+        {
+          "id": "gpt-4o-mini",
+          "name": "GPT-4o Mini",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.6,
+            "cache_read": 0.075
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-mini.md"
+        },
+        {
+          "id": "gpt-4o-mini-2024-07-18",
+          "name": "GPT-4o Mini",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.6,
+            "cache_read": 0.075
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-mini.md"
+        },
+        {
+          "id": "gpt-4o-mini-audio-preview",
+          "name": "GPT-4o Mini Audio",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.6
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-mini-audio-preview.md"
+        },
+        {
+          "id": "gpt-4o-mini-audio-preview-2024-12-17",
+          "name": "GPT-4o Mini Audio",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.6
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-mini-audio-preview.md"
+        },
+        {
+          "id": "gpt-4o-mini-realtime-preview",
+          "name": "GPT-4o Mini Realtime",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 16000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.4,
+            "cache_read": 0.3
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-mini-realtime-preview.md"
+        },
+        {
+          "id": "gpt-4o-mini-realtime-preview-2024-12-17",
+          "name": "GPT-4o Mini Realtime",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 16000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.4,
+            "cache_read": 0.3
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-mini-realtime-preview.md"
+        },
+        {
+          "id": "gpt-4o-mini-search-preview",
+          "name": "GPT-4o Mini Search Preview",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.6
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-mini-search-preview.md"
+        },
+        {
+          "id": "gpt-4o-mini-search-preview-2025-03-11",
+          "name": "GPT-4o Mini Search Preview",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.15,
+            "output": 0.6
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-mini-search-preview.md"
+        },
+        {
+          "id": "gpt-4o-mini-transcribe",
+          "name": "GPT-4o Mini Transcribe",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 16000,
+          "max_output_tokens": 2000,
+          "pricing": {
+            "input": 1.25,
+            "output": 5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-mini-transcribe.md"
+        },
+        {
+          "id": "gpt-4o-mini-transcribe-2025-03-20",
+          "name": "GPT-4o Mini Transcribe",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 16000,
+          "max_output_tokens": 2000,
+          "pricing": {
+            "input": 1.25,
+            "output": 5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-mini-transcribe.md"
+        },
+        {
+          "id": "gpt-4o-mini-transcribe-2025-12-15",
+          "name": "GPT-4o Mini Transcribe",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 16000,
+          "max_output_tokens": 2000,
+          "pricing": {
+            "input": 1.25,
+            "output": 5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-mini-transcribe.md"
+        },
+        {
+          "id": "gpt-4o-mini-tts",
+          "name": "GPT-4o Mini TTS",
+          "transports": [
+            "openai-audio"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {
+            "input": 0.6,
+            "output": 12
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-mini-tts.md"
+        },
+        {
+          "id": "gpt-4o-mini-tts-2025-03-20",
+          "name": "GPT-4o Mini TTS",
+          "transports": [
+            "openai-audio"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {
+            "input": 0.6,
+            "output": 12
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-mini-tts.md"
+        },
+        {
+          "id": "gpt-4o-mini-tts-2025-12-15",
+          "name": "GPT-4o Mini TTS",
+          "transports": [
+            "openai-audio"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {
+            "input": 0.6,
+            "output": 12
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-mini-tts.md"
+        },
+        {
+          "id": "gpt-4o-realtime-preview",
+          "name": "GPT-4o Realtime",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 32000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 5,
+            "output": 20,
+            "cache_read": 2.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-realtime-preview.md"
+        },
+        {
+          "id": "gpt-4o-realtime-preview-2024-10-01",
+          "name": "GPT-4o Realtime",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 32000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 5,
+            "output": 20,
+            "cache_read": 2.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-realtime-preview.md"
+        },
+        {
+          "id": "gpt-4o-realtime-preview-2024-12-17",
+          "name": "GPT-4o Realtime",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 32000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 5,
+            "output": 20,
+            "cache_read": 2.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-realtime-preview.md"
+        },
+        {
+          "id": "gpt-4o-realtime-preview-2025-06-03",
+          "name": "GPT-4o Realtime",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 32000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 5,
+            "output": 20,
+            "cache_read": 2.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-realtime-preview.md"
+        },
+        {
+          "id": "gpt-4o-search-preview",
+          "name": "GPT-4o Search Preview",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-search-preview.md"
+        },
+        {
+          "id": "gpt-4o-search-preview-2025-03-11",
+          "name": "GPT-4o Search Preview",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-search-preview.md"
+        },
+        {
+          "id": "gpt-4o-transcribe",
+          "name": "GPT-4o Transcribe",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 16000,
+          "max_output_tokens": 2000,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-transcribe.md"
+        },
+        {
+          "id": "gpt-4o-transcribe-diarize",
+          "name": "GPT-4o Transcribe Diarize",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 16000,
+          "max_output_tokens": 2000,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-4o-transcribe-diarize.md"
+        },
+        {
+          "id": "gpt-5",
+          "name": "GPT-5",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "minimal",
+            "low",
+            "medium",
+            "high"
+          ],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.25,
+            "output": 10,
+            "cache_read": 0.125
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.md"
+        },
+        {
+          "id": "gpt-5-2025-08-07",
+          "name": "GPT-5",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "minimal",
+            "low",
+            "medium",
+            "high"
+          ],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.25,
+            "output": 10,
+            "cache_read": 0.125
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.md"
+        },
+        {
+          "id": "gpt-5-chat-latest",
+          "name": "GPT-5 Chat",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 1.25,
+            "output": 10,
+            "cache_read": 0.125
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5-chat-latest.md"
+        },
+        {
+          "id": "gpt-5-codex",
+          "name": "GPT-5-Codex",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.25,
+            "output": 10,
+            "cache_read": 0.125
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5-codex.md"
+        },
+        {
+          "id": "gpt-5-mini",
+          "name": "GPT-5 Mini",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.25,
+            "output": 2,
+            "cache_read": 0.025
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5-mini.md"
+        },
+        {
+          "id": "gpt-5-mini-2025-08-07",
+          "name": "GPT-5 Mini",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.25,
+            "output": 2,
+            "cache_read": 0.025
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5-mini.md"
+        },
+        {
+          "id": "gpt-5-nano",
+          "name": "GPT-5 nano",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.05,
+            "output": 0.4,
+            "cache_read": 0.005
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5-nano.md"
+        },
+        {
+          "id": "gpt-5-nano-2025-08-07",
+          "name": "GPT-5 nano",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.05,
+            "output": 0.4,
+            "cache_read": 0.005
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5-nano.md"
+        },
+        {
+          "id": "gpt-5-pro",
+          "name": "GPT-5 Pro",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [
+            "high"
+          ],
+          "context_window": 400000,
+          "max_output_tokens": 272000,
+          "pricing": {
+            "input": 15,
+            "output": 120
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5-pro.md"
+        },
+        {
+          "id": "gpt-5-pro-2025-10-06",
+          "name": "GPT-5 Pro",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [
+            "high"
+          ],
+          "context_window": 400000,
+          "max_output_tokens": 272000,
+          "pricing": {
+            "input": 15,
+            "output": 120
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5-pro.md"
+        },
+        {
+          "id": "gpt-5.1",
+          "name": "GPT-5.1",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high"
+          ],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.25,
+            "output": 10,
+            "cache_read": 0.125
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.1.md"
+        },
+        {
+          "id": "gpt-5.1-2025-11-13",
+          "name": "GPT-5.1",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high"
+          ],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.25,
+            "output": 10,
+            "cache_read": 0.125
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.1.md"
+        },
+        {
+          "id": "gpt-5.1-chat-latest",
+          "name": "GPT-5.1 Chat",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 1.25,
+            "output": 10,
+            "cache_read": 0.125
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.1-chat-latest.md"
+        },
+        {
+          "id": "gpt-5.1-codex",
+          "name": "GPT-5.1-Codex",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.25,
+            "output": 10,
+            "cache_read": 0.125
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.1-codex.md"
+        },
+        {
+          "id": "gpt-5.1-codex-max",
+          "name": "GPT-5.1-Codex-Max",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.25,
+            "output": 10,
+            "cache_read": 0.125
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.1-codex-max.md"
+        },
+        {
+          "id": "gpt-5.1-codex-mini",
+          "name": "GPT-5.1-Codex Mini",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.25,
+            "output": 2,
+            "cache_read": 0.025
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.1-codex-mini.md"
+        },
+        {
+          "id": "gpt-5.2",
+          "name": "GPT-5.2",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.75,
+            "output": 14,
+            "cache_read": 0.175
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.2.md"
+        },
+        {
+          "id": "gpt-5.2-2025-12-11",
+          "name": "GPT-5.2",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.75,
+            "output": 14,
+            "cache_read": 0.175
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.2.md"
+        },
+        {
+          "id": "gpt-5.2-chat-latest",
+          "name": "GPT-5.2 Chat",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 1.75,
+            "output": 14,
+            "cache_read": 0.175
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.2-chat-latest.md"
+        },
+        {
+          "id": "gpt-5.2-codex",
+          "name": "GPT-5.2-Codex",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.75,
+            "output": 14,
+            "cache_read": 0.175
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.2-codex.md"
+        },
+        {
+          "id": "gpt-5.2-pro",
+          "name": "GPT-5.2 Pro",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 21,
+            "output": 168
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.2-pro.md"
+        },
+        {
+          "id": "gpt-5.2-pro-2025-12-11",
+          "name": "GPT-5.2 Pro",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 21,
+            "output": 168
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.2-pro.md"
+        },
+        {
+          "id": "gpt-5.3-chat-latest",
+          "name": "GPT-5.3 Chat",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 1.75,
+            "output": 14,
+            "cache_read": 0.175
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.3-chat-latest.md"
+        },
+        {
+          "id": "gpt-5.3-codex",
+          "name": "GPT-5.3-Codex",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1.75,
+            "output": 14,
+            "cache_read": 0.175
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.3-codex.md"
+        },
+        {
+          "id": "gpt-5.4",
+          "name": "GPT-5.4",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.5,
+            "output": 15,
+            "cache_read": 0.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.4.md"
+        },
+        {
+          "id": "gpt-5.4-2026-03-05",
+          "name": "GPT-5.4",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2.5,
+            "output": 15,
+            "cache_read": 0.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.4.md"
+        },
+        {
+          "id": "gpt-5.4-mini",
+          "name": "GPT-5.4 Mini",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.75,
+            "output": 4.5,
+            "cache_read": 0.075
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.4-mini.md"
+        },
+        {
+          "id": "gpt-5.4-mini-2026-03-17",
+          "name": "GPT-5.4 Mini",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.75,
+            "output": 4.5,
+            "cache_read": 0.075
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.4-mini.md"
+        },
+        {
+          "id": "gpt-5.4-nano",
+          "name": "GPT-5.4 nano",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.2,
+            "output": 1.25,
+            "cache_read": 0.02
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.4-nano.md"
+        },
+        {
+          "id": "gpt-5.4-nano-2026-03-17",
+          "name": "GPT-5.4 nano",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.2,
+            "output": 1.25,
+            "cache_read": 0.02
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.4-nano.md"
+        },
+        {
+          "id": "gpt-5.4-pro",
+          "name": "GPT-5.4 Pro",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 30,
+            "output": 180
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.4-pro.md"
+        },
+        {
+          "id": "gpt-5.4-pro-2026-03-05",
+          "name": "GPT-5.4 Pro",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 30,
+            "output": 180
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.4-pro.md"
+        },
+        {
+          "id": "gpt-5.5",
+          "name": "GPT-5.5",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 30,
+            "cache_read": 0.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.5.md"
+        },
+        {
+          "id": "gpt-5.5-2026-04-23",
+          "name": "GPT-5.5",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 5,
+            "output": 30,
+            "cache_read": 0.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.5.md"
+        },
+        {
+          "id": "gpt-5.5-pro",
+          "name": "GPT-5.5 Pro",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 30,
+            "output": 180
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.5-pro.md"
+        },
+        {
+          "id": "gpt-5.5-pro-2026-04-23",
+          "name": "GPT-5.5 Pro",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 30,
+            "output": 180
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.5-pro.md"
+        },
+        {
+          "id": "gpt-5.6",
+          "name": "GPT-5.6 Sol",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 4,
+            "output": 20,
+            "cache_read": 0.4
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.6-sol.md"
+        },
+        {
+          "id": "gpt-5.6-cyber",
+          "name": "GPT-5.6 Cyber",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 12.5,
+            "output": 75,
+            "cache_read": 1.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.6-cyber.md"
+        },
+        {
+          "id": "gpt-5.6-luna",
+          "name": "GPT-5.6 Luna",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.2,
+            "output": 1.2,
+            "cache_read": 0.02
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.6-luna.md"
+        },
+        {
+          "id": "gpt-5.6-sol",
+          "name": "GPT-5.6 Sol",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 4,
+            "output": 20,
+            "cache_read": 0.4
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.6-sol.md"
+        },
+        {
+          "id": "gpt-5.6-terra",
+          "name": "GPT-5.6 Terra",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2,
+            "output": 12,
+            "cache_read": 0.2
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-5.6-terra.md"
+        },
+        {
+          "id": "gpt-6-astra",
+          "name": "GPT-6 Astra",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 10,
+            "output": 50,
+            "cache_read": 1,
+            "cache_write": 12.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-6-astra.md"
+        },
+        {
+          "id": "gpt-6-cyber",
+          "name": "GPT-6-Cyber",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 20,
+            "output": 100,
+            "cache_read": 2,
+            "cache_write": 25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-6-cyber.md"
+        },
+        {
+          "id": "gpt-6-luna",
+          "name": "GPT-6 Luna",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 0.1,
+            "output": 0.5,
+            "cache_read": 0.01,
+            "cache_write": 0.125
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-6-luna.md"
+        },
+        {
+          "id": "gpt-6-sol",
+          "name": "GPT-6 Sol",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2,
+            "output": 10,
+            "cache_read": 0.2,
+            "cache_write": 2.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-6-sol.md"
+        },
+        {
+          "id": "gpt-6.1-sol",
+          "name": "GPT-6.1 Sol",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2,
+            "output": 10,
+            "cache_read": 0.1,
+            "cache_write": 2.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-6.1-sol.md"
+        },
+        {
+          "id": "gpt-6.1-terra",
+          "name": "GPT-6.1 Terra",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 1,
+            "output": 5,
+            "cache_read": 0.05,
+            "cache_write": 1.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-6.1-terra.md"
+        },
+        {
+          "id": "gpt-6.2-astra",
+          "name": "GPT-6.2 Astra",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 8,
+            "output": 40,
+            "cache_read": 0.4,
+            "cache_write": 10
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-6.2-astra.md"
+        },
+        {
+          "id": "gpt-6.2-sol",
+          "name": "GPT-6.2 Sol",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {
+            "input": 2,
+            "output": 10,
+            "cache_read": 0.1,
+            "cache_write": 2.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-6.2-sol.md"
+        },
+        {
+          "id": "gpt-audio",
+          "name": "GPT-Audio",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-audio.md"
+        },
+        {
+          "id": "gpt-audio-1.5",
+          "name": "GPT-Audio-1.5",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-audio-1.5.md"
+        },
+        {
+          "id": "gpt-audio-2025-08-28",
+          "name": "GPT-Audio",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 2.5,
+            "output": 10
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-audio.md"
+        },
+        {
+          "id": "gpt-audio-mini",
+          "name": "GPT-Audio Mini",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.4
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-audio-mini.md"
+        },
+        {
+          "id": "gpt-audio-mini-2025-10-06",
+          "name": "GPT-Audio Mini",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.4
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-audio-mini.md"
+        },
+        {
+          "id": "gpt-audio-mini-2025-12-15",
+          "name": "GPT-Audio Mini",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 16384,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.4
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-audio-mini.md"
+        },
+        {
+          "id": "gpt-daybreak-blue-latest",
+          "name": "Daybreak Blue",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 1050000,
+          "max_output_tokens": 128000,
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-daybreak-blue-latest.md"
+        },
+        {
+          "id": "gpt-daybreak-red-latest",
+          "name": "Daybreak Red",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 400000,
+          "max_output_tokens": 128000,
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-daybreak-red-latest.md"
+        },
+        {
+          "id": "gpt-image-1",
+          "name": "GPT-Image-1",
+          "transports": [
+            "openai-responses",
+            "openai-images"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {
+            "input": 5,
+            "output": 40,
+            "cache_read": 1.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-image-1.md"
+        },
+        {
+          "id": "gpt-image-1-mini",
+          "name": "GPT-Image-1 Mini",
+          "transports": [
+            "openai-images"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {
+            "input": 2,
+            "output": 8,
+            "cache_read": 0.2
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-image-1-mini.md"
+        },
+        {
+          "id": "gpt-image-1.5",
+          "name": "GPT-Image-1.5",
+          "transports": [
+            "openai-images"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {
+            "input": 5,
+            "output": 10,
+            "cache_read": 1.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-image-1.5.md"
+        },
+        {
+          "id": "gpt-image-1.5-2025-12-16",
+          "name": "GPT-Image-1.5",
+          "transports": [
+            "openai-images"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {
+            "input": 5,
+            "output": 10,
+            "cache_read": 1.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-image-1.5.md"
+        },
+        {
+          "id": "gpt-image-2",
+          "name": "GPT-Image-2",
+          "transports": [
+            "openai-images"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-image-2.md"
+        },
+        {
+          "id": "gpt-image-2-2026-04-21",
+          "name": "GPT-Image-2",
+          "transports": [
+            "openai-images"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-image-2.md"
+        },
+        {
+          "id": "gpt-image-2.5-flare",
+          "name": "GPT-Image-2.5 Flare",
+          "transports": [
+            "openai-images"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {
+            "input": 5,
+            "output": 30,
+            "cache_read": 1.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-image-2.5-flare.md"
+        },
+        {
+          "id": "gpt-image-2.5-flare-2026-09-08",
+          "name": "GPT-Image-2.5 Flare",
+          "transports": [
+            "openai-images"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {
+            "input": 5,
+            "output": 30,
+            "cache_read": 1.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-image-2.5-flare.md"
+        },
+        {
+          "id": "gpt-image-2.5-sunburst",
+          "name": "GPT-Image-2.5 Sunburst",
+          "transports": [
+            "openai-images"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {
+            "input": 5,
+            "output": 30,
+            "cache_read": 1.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-image-2.5-sunburst.md"
+        },
+        {
+          "id": "gpt-image-2.5-sunburst-2026-09-08",
+          "name": "GPT-Image-2.5 Sunburst",
+          "transports": [
+            "openai-images"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {
+            "input": 5,
+            "output": 30,
+            "cache_read": 1.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-image-2.5-sunburst.md"
+        },
+        {
+          "id": "gpt-image-2.6-flare",
+          "name": "GPT-Image-2.6 Flare",
+          "transports": [
+            "openai-images"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {
+            "input": 5,
+            "output": 30,
+            "cache_read": 1.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-image-2.6-flare.md"
+        },
+        {
+          "id": "gpt-image-2.6-sunburst",
+          "name": "GPT-Image-2.6 Sunburst",
+          "transports": [
+            "openai-images"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {
+            "input": 5,
+            "output": 30,
+            "cache_read": 1.25
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-image-2.6-sunburst.md"
+        },
+        {
+          "id": "gpt-live-1",
+          "name": "GPT-Live 1",
+          "transports": [],
+          "reasoning_efforts": [],
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-live-1.md"
+        },
+        {
+          "id": "gpt-live-transcribe",
+          "name": "GPT-Live-Transcribe",
+          "transports": [],
+          "reasoning_efforts": [],
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-live-transcribe.md"
+        },
+        {
+          "id": "gpt-oss-120b",
+          "name": "gpt-oss-120b",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 131072,
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-oss-120b.md"
+        },
+        {
+          "id": "gpt-oss-20b",
+          "name": "gpt-oss-20b",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 131072,
+          "max_output_tokens": 131072,
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-oss-20b.md"
+        },
+        {
+          "id": "gpt-realtime",
+          "name": "GPT-Realtime",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 32000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 4,
+            "output": 16,
+            "cache_read": 0.4
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-realtime.md"
+        },
+        {
+          "id": "gpt-realtime-1.5",
+          "name": "GPT-Realtime-1.5",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 32000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 4,
+            "output": 16,
+            "cache_read": 0.4
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-realtime-1.5.md"
+        },
+        {
+          "id": "gpt-realtime-2",
+          "name": "GPT-Realtime-2",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 4,
+            "output": 24,
+            "cache_read": 0.4
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-realtime-2.md"
+        },
+        {
+          "id": "gpt-realtime-2.1",
+          "name": "GPT-Realtime-2.1",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 4,
+            "output": 24,
+            "cache_read": 0.4
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-realtime-2.1.md"
+        },
+        {
+          "id": "gpt-realtime-2.1-mini",
+          "name": "GPT-Realtime-2.1 Mini",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32000,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.4,
+            "cache_read": 0.06
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini.md"
+        },
+        {
+          "id": "gpt-realtime-2025-08-28",
+          "name": "GPT-Realtime",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 32000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 4,
+            "output": 16,
+            "cache_read": 0.4
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-realtime.md"
+        },
+        {
+          "id": "gpt-realtime-mini",
+          "name": "GPT-Realtime Mini",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 32000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.4,
+            "cache_read": 0.06
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-realtime-mini.md"
+        },
+        {
+          "id": "gpt-realtime-mini-2025-10-06",
+          "name": "GPT-Realtime Mini",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 32000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.4,
+            "cache_read": 0.06
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-realtime-mini.md"
+        },
+        {
+          "id": "gpt-realtime-mini-2025-12-15",
+          "name": "GPT-Realtime Mini",
+          "transports": [
+            "openai-realtime"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 32000,
+          "max_output_tokens": 4096,
+          "pricing": {
+            "input": 0.6,
+            "output": 2.4,
+            "cache_read": 0.06
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-realtime-mini.md"
+        },
+        {
+          "id": "gpt-realtime-translate",
+          "name": "GPT-Realtime-Translate",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 16000,
+          "max_output_tokens": 2000,
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-realtime-translate.md"
+        },
+        {
+          "id": "gpt-realtime-whisper",
+          "name": "GPT-Realtime-Whisper",
+          "transports": [],
+          "reasoning_efforts": [],
+          "context_window": 16000,
+          "max_output_tokens": 2000,
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-realtime-whisper.md"
+        },
+        {
+          "id": "gpt-transcribe",
+          "name": "GPT-Transcribe",
+          "transports": [],
+          "reasoning_efforts": [],
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/gpt-transcribe.md"
+        },
+        {
+          "id": "o1",
+          "name": "o1",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 15,
+            "output": 60,
+            "cache_read": 7.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o1.md"
+        },
+        {
+          "id": "o1-2024-12-17",
+          "name": "o1",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 15,
+            "output": 60,
+            "cache_read": 7.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o1.md"
+        },
+        {
+          "id": "o1-mini",
+          "name": "o1-mini",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 1.1,
+            "output": 4.4,
+            "cache_read": 0.55
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o1-mini.md"
+        },
+        {
+          "id": "o1-mini-2024-09-12",
+          "name": "o1-mini",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 65536,
+          "pricing": {
+            "input": 1.1,
+            "output": 4.4,
+            "cache_read": 0.55
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o1-mini.md"
+        },
+        {
+          "id": "o1-preview",
+          "name": "o1 Preview",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 15,
+            "output": 60,
+            "cache_read": 7.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o1-preview.md"
+        },
+        {
+          "id": "o1-preview-2024-09-12",
+          "name": "o1 Preview",
+          "transports": [
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 128000,
+          "max_output_tokens": 32768,
+          "pricing": {
+            "input": 15,
+            "output": 60,
+            "cache_read": 7.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o1-preview.md"
+        },
+        {
+          "id": "o1-pro",
+          "name": "o1-pro",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 150,
+            "output": 600
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o1-pro.md"
+        },
+        {
+          "id": "o1-pro-2025-03-19",
+          "name": "o1-pro",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 150,
+            "output": 600
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o1-pro.md"
+        },
+        {
+          "id": "o3",
+          "name": "o3",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 2,
+            "output": 8,
+            "cache_read": 0.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o3.md"
+        },
+        {
+          "id": "o3-2025-04-16",
+          "name": "o3",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 2,
+            "output": 8,
+            "cache_read": 0.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o3.md"
+        },
+        {
+          "id": "o3-deep-research",
+          "name": "o3-deep-research",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 10,
+            "output": 40,
+            "cache_read": 2.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o3-deep-research.md"
+        },
+        {
+          "id": "o3-deep-research-2025-06-26",
+          "name": "o3-deep-research",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 10,
+            "output": 40,
+            "cache_read": 2.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o3-deep-research.md"
+        },
+        {
+          "id": "o3-mini",
+          "name": "o3-mini",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 1.1,
+            "output": 4.4,
+            "cache_read": 0.55
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o3-mini.md"
+        },
+        {
+          "id": "o3-mini-2025-01-31",
+          "name": "o3-mini",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 1.1,
+            "output": 4.4,
+            "cache_read": 0.55
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o3-mini.md"
+        },
+        {
+          "id": "o3-pro",
+          "name": "o3-pro",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 20,
+            "output": 80
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o3-pro.md"
+        },
+        {
+          "id": "o3-pro-2025-06-10",
+          "name": "o3-pro",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 20,
+            "output": 80
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o3-pro.md"
+        },
+        {
+          "id": "o4-mini",
+          "name": "o4-mini",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 1.1,
+            "output": 4.4,
+            "cache_read": 0.275
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o4-mini.md"
+        },
+        {
+          "id": "o4-mini-2025-04-16",
+          "name": "o4-mini",
+          "transports": [
+            "openai-responses",
+            "openai-chat"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 1.1,
+            "output": 4.4,
+            "cache_read": 0.275
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o4-mini.md"
+        },
+        {
+          "id": "o4-mini-deep-research",
+          "name": "o4-mini-deep-research",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 2,
+            "output": 8,
+            "cache_read": 0.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o4-mini-deep-research.md"
+        },
+        {
+          "id": "o4-mini-deep-research-2025-06-26",
+          "name": "o4-mini-deep-research",
+          "transports": [
+            "openai-responses"
+          ],
+          "reasoning_efforts": [],
+          "context_window": 200000,
+          "max_output_tokens": 100000,
+          "pricing": {
+            "input": 2,
+            "output": 8,
+            "cache_read": 0.5
+          },
+          "source_url": "https://developers.openai.com/api/docs/models/o4-mini-deep-research.md"
+        },
+        {
+          "id": "omni-moderation-2024-09-26",
+          "name": "omni-moderation",
+          "transports": [],
+          "reasoning_efforts": [],
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/omni-moderation-latest.md"
+        },
+        {
+          "id": "omni-moderation-latest",
+          "name": "omni-moderation",
+          "transports": [],
+          "reasoning_efforts": [],
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/omni-moderation-latest.md"
+        },
+        {
+          "id": "text-embedding-3-large",
+          "name": "text-embedding-3-large",
+          "transports": [
+            "openai-embeddings"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/text-embedding-3-large.md"
+        },
+        {
+          "id": "text-embedding-3-small",
+          "name": "text-embedding-3-small",
+          "transports": [
+            "openai-embeddings"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/text-embedding-3-small.md"
+        },
+        {
+          "id": "text-embedding-ada-002",
+          "name": "text-embedding-ada-002",
+          "transports": [
+            "openai-embeddings"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/text-embedding-ada-002.md"
+        },
+        {
+          "id": "text-moderation-007",
+          "name": "text-moderation",
+          "transports": [],
+          "reasoning_efforts": [],
+          "max_output_tokens": 32768,
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/text-moderation-latest.md"
+        },
+        {
+          "id": "text-moderation-latest",
+          "name": "text-moderation",
+          "transports": [],
+          "reasoning_efforts": [],
+          "max_output_tokens": 32768,
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/text-moderation-latest.md"
+        },
+        {
+          "id": "text-moderation-stable",
+          "name": "text-moderation-stable",
+          "transports": [],
+          "reasoning_efforts": [],
+          "max_output_tokens": 32768,
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/text-moderation-stable.md"
+        },
+        {
+          "id": "tts-1",
+          "name": "TTS-1",
+          "transports": [
+            "openai-audio"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/tts-1.md"
+        },
+        {
+          "id": "tts-1-hd",
+          "name": "TTS-1 HD",
+          "transports": [
+            "openai-audio"
+          ],
+          "reasoning_efforts": [],
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/tts-1-hd.md"
+        },
+        {
+          "id": "whisper-1",
+          "name": "Whisper",
+          "transports": [],
+          "reasoning_efforts": [],
+          "pricing": {},
+          "source_url": "https://developers.openai.com/api/docs/models/whisper-1.md"
+        }
+      ]
+    }
+  ],
+  "override_scope": "provider"
+}
