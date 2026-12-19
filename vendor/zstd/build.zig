@@ -1,9 +1,17 @@
 const std = @import("std");
 
-pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
-    const optimize = b.standardOptimizeOption(.{});
-    const upstream = b.dependency("upstream", .{});
+pub const Output = struct {
+    module: *std.Build.Module,
+    lib: *std.Build.Step.Compile,
+};
+
+pub fn add(
+    b: *std.Build,
+    root: std.Build.LazyPath,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.Optimize,
+) Output {
+    const upstream = b.dependency("zstd_upstream", .{});
     const library = b.addLibrary(.{
         .name = "zstd",
         .linkage = .static,
@@ -50,8 +58,9 @@ pub fn build(b: *std.Build) void {
     });
     if (asm_enabled) mod.addAssemblyFile(upstream.path("lib/decompress/huf_decompress_amd64.S"));
 
-    const translate = b.addTranslateC(.{ .root_source_file = b.path("src/bindings.h"), .target = target, .optimize = optimize });
+    const translate = b.addTranslateC(.{ .root_source_file = root.path(b, "src/bindings.h"), .target = target, .optimize = optimize });
     translate.addIncludePath(upstream.path("lib"));
-    const bindings = translate.addModule("zstd");
+    const bindings = translate.createModule();
     bindings.linkLibrary(library);
+    return .{ .module = bindings, .lib = library };
 }

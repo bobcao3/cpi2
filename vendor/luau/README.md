@@ -5,12 +5,12 @@ This package translates the embedding targets from upstream
 and
 [Sources.cmake](https://github.com/luau-lang/luau/blob/32c28089305f488f901aaf1dbf3fd1cb65fa3d11/Sources.cmake)
 into a Zig 0.17 build. The Git dependency and content hash are pinned in
-[build.zig.zon](build.zig.zon); upstream source stays in Zig's package cache.
+[build.zig.zon](../../build.zig.zon); upstream source stays in Zig's package cache.
 CMake and a system Lua installation are not required.
 
 ## Build and run
 
-From the repository root, or from this package:
+From the repository root:
 
 ```sh
 anyzig 0.17.1 build -j4

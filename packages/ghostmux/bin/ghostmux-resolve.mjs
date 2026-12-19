@@ -44,14 +44,21 @@ export async function resolveGhostmux() {
     return override;
   }
   const filename = process.platform === "win32" ? "ghostmux.exe" : "ghostmux";
-  const development = join(packageRoot, "zig-out/bin", filename);
+  const repoRoot = join(packageRoot, "../..");
+  const development = join(repoRoot, "zig-out/bin", filename);
   if (await executable(development)) return development;
+  const packageDevelopment = join(packageRoot, "zig-out/bin", filename);
+  if (await executable(packageDevelopment)) return packageDevelopment;
   if (process.env.GHOSTMUX_BUILD === "1") {
-    const result = spawnSync("zig", ["build", "--release=safe"], {
-      cwd: packageRoot,
-      stdio: "inherit",
-      timeout: 600000,
-    });
+    const result = spawnSync(
+      "zig",
+      ["build", "build-ghostmux", "--release=safe"],
+      {
+        cwd: repoRoot,
+        stdio: "inherit",
+        timeout: 600000,
+      },
+    );
     if (result.error) throw result.error;
     if (result.status !== 0 || !(await executable(development)))
       throw new Error("Ghostmux source build failed");

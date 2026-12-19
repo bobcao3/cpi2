@@ -1,9 +1,16 @@
 const std = @import("std");
 
-pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
-    const optimize = b.standardOptimizeOption(.{});
-    const upstream = b.dependency("upstream", .{}).path("");
+pub const Output = struct {
+    lib: *std.Build.Step.Compile,
+};
+
+pub fn add(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.Optimize,
+    licenses: *std.Build.Step.WriteFile,
+) Output {
+    const upstream = b.dependency("jpegli_upstream", .{}).path("");
     const highway = b.dependency("highway", .{}).path("");
     const libjpeg = b.dependency("libjpeg_turbo", .{}).path("");
     const library = b.addLibrary(.{
@@ -89,16 +96,10 @@ pub fn build(b: *std.Build) void {
     for ([_][]const u8{ "lib/base/include_jpeglib.h", "lib/jpegli/common.h", "lib/jpegli/decode.h", "lib/jpegli/encode.h", "lib/jpegli/types.h" }) |path| {
         library.installHeader(upstream.path(b, path), path);
     }
-    b.installArtifact(library);
-    const licenses = b.addNamedWriteFiles("licenses");
     _ = licenses.addCopyFile(upstream.path(b, "LICENSE"), "jpegli/LICENSE");
     _ = licenses.addCopyFile(upstream.path(b, "PATENTS"), "jpegli/PATENTS");
     _ = licenses.addCopyFile(highway.path(b, "LICENSE"), "highway/LICENSE");
     _ = licenses.addCopyFile(libjpeg.path(b, "LICENSE.md"), "libjpeg-turbo/LICENSE.md");
     _ = licenses.addCopyFile(libjpeg.path(b, "README.ijg"), "libjpeg-turbo/README.ijg");
-    b.getInstallStep().dependOn(&b.addInstallDirectory(.{
-        .source_dir = licenses.getDirectory(),
-        .install_dir = .prefix,
-        .install_subdir = "share/licenses",
-    }).step);
+    return .{ .lib = library };
 }

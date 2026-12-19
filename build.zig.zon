@@ -2,16 +2,97 @@
     .name = .cpi2,
     .version = "0.0.1",
     .dependencies = .{
-        .json_tree = .{ .path = "packages/json_tree" },
-        .agent = .{ .path = "packages/agent" },
-        .dotenv = .{ .path = "packages/dotenv" },
-        .model_registry = .{ .path = "packages/model_registry" },
-        .mcp = .{ .path = "packages/mcp" },
-        .luau = .{ .path = "vendor/luau" },
-        .ghostmux = .{ .path = "packages/ghostmux" },
-        .services = .{ .path = "packages/services" },
-        .cpi_example_terminus = .{ .path = "packages/cpi_example_terminus" },
-        .cpi_minimal = .{ .path = "packages/cpi_minimal" },
+        // Core
+        .kit = .{
+            .url = "git+https://forge.bc3.moe/bob/Kit.zig#e7367e5615e5971f2522e63f1309a5d45996214e",
+            .hash = "kit-0.0.0-1RjPzqruTwDFr_JxZRVivjFVdmlGb-uIv3qSXxIYHZol",
+        },
+        .pi_coding_agent = .{
+            .url = "https://registry.npmjs.org/@earendil-works/pi-coding-agent/-/pi-coding-agent-1.6.1.tgz",
+            .hash = "N-V-__8AADJ9fAE-d-9DwTjUR0zjF5mRofgNB7hdQbyozY1P",
+        },
+
+        // Ghostmux
+        .ghostty = .{
+            .url = "git+https://github.com/ghostty-org/ghostty#b2c78c9bd9bc88a16d9c3769b0fb17ddde1b78b1",
+            .hash = "ghostty-1.4.1-dev-5UdBC2n3hwUv6wB8nxuvpl9M8uussV2WYbTbpRe2gIbC",
+        },
+        .kb = .{
+            .url = "https://github.com/JimmyLefevre/kb/archive/b07373d.tar.gz",
+            .hash = "N-V-__8AAIHtGgAmKB0bXFdp25Ts4C9jGTH6NvuEJ9omP9sa",
+        },
+        .ghostmux_stb = .{
+            .url = "https://github.com/nothings/stb/archive/2c980bb59875b0d32144a71867fbdebb2f77cd20.tar.gz",
+            .hash = "N-V-__8AAPJDTgBMvhz_RoGlqYS1cMahRQ6Q5GVqYKny36gQ",
+        },
+
+        // Luau
+        .luau_upstream = .{
+            .url = "git+https://github.com/luau-lang/luau#32c28089305f488f901aaf1dbf3fd1cb65fa3d11",
+            .hash = "N-V-__8AAN6UJAHIe8MUMpWjpoqaPSyJjTjgdhzFJbcMgojH",
+        },
+
+        // Zstd
+        .zstd_upstream = .{
+            .url = "https://codeload.github.com/facebook/zstd/tar.gz/refs/tags/v1.6.0",
+            .hash = "N-V-__8AAP_3hwAsMAZNjvhm2_nBqi7XVt0yTHe31DHf_cvO",
+        },
+
+        // Image codecs
+        .libspng_upstream = .{
+            .url = "git+https://github.com/randy408/libspng#fb768002d4288590083a476af628e51c3f1d47cd",
+            .hash = "N-V-__8AAModCAATNPKPcCapFcZFQHw0a8VjUyjAokEkvmW7",
+        },
+        .miniz = .{
+            .url = "git+https://github.com/richgel999/miniz#77d0dce8627735138c51770d1799a1ef48f2117d",
+            .hash = "N-V-__8AAJmKFgANnVgLMCG4IKGFiSk_OceSUlZrQfI_Lo-r",
+        },
+        .jpegli_upstream = .{
+            .url = "git+https://github.com/google/jpegli#c7d342c25d3587ac0110c915989ad94f414b6c8d",
+            .hash = "N-V-__8AANf9JQAFqOUxlsjJN51z6ChgnTaiUW0UNh-P6TPO",
+        },
+        .highway = .{
+            .url = "git+https://github.com/google/highway#271a9a0ed9de1232d9117f1572c3fe28f8542ec1",
+            .hash = "N-V-__8AAOrWjQAen4a3xKOOKRpYwiaA7MbAVGyMPJzQk3nr",
+        },
+        .libjpeg_turbo = .{
+            .url = "git+https://github.com/libjpeg-turbo/libjpeg-turbo#8ecba3647edb6dd940463fedf38ca33a8e2a73d1",
+            .hash = "N-V-__8AAFSUgADpLNS5Jc5gFiYjpPaIw5yO7iJy-x1cErJf",
+        },
+        .libwebp_upstream = .{
+            .url = "git+https://github.com/webmproject/libwebp#4fa21912338357f89e4fd51cf2368325b59e9bd9",
+            .hash = "N-V-__8AAEIyewDs-Qt2FWog6ZRUCvQm_27MKKOfSk54_teC",
+        },
+        .stb_image_upstream = .{
+            .url = "git+https://github.com/nothings/stb#6b5799bae8a1fe3792691ef4b72ae26434c3e799",
+            .hash = "N-V-__8AAMNjVQBtQqFTqLXf4ajZ6COgMe1AG_STJHG4jkdj",
+        },
+
+        // Tree-sitter + grammars
+        .tree_sitter_upstream = .{
+            .url = "https://static.crates.io/crates/tree-sitter/tree-sitter-0.25.10.crate",
+            .hash = "N-V-__8AAPplDwDrQH0dzxPz1ELAawoUToClmXYzSJM2Ifk7",
+        },
+        .ts_zig = .{ .url = "git+https://github.com/tree-sitter-grammars/tree-sitter-zig#b670c8df85a1568f498aa5c8cae42f51a90473c0", .hash = "N-V-__8AAN6NXgCZxLUnqe4620P_FqHrEY8PHTA1-VlOn4yX" },
+        .ts_python = .{ .url = "git+https://github.com/tree-sitter/tree-sitter-python#293fdc02038ee2bf0e2e206711b69c90ac0d413f", .hash = "N-V-__8AAK21PgAb_K86C9arl06radxCV934N2VALHkf1vDH" },
+        .ts_javascript = .{ .url = "git+https://github.com/tree-sitter/tree-sitter-javascript#44c892e0be055ac465d5eeddae6d3e194424e7de", .hash = "N-V-__8AANlfOQB4iUiSxpYjpQ5R6BBgFscc5iYIWIu-9plN" },
+        .ts_typescript = .{ .url = "git+https://github.com/tree-sitter/tree-sitter-typescript#f975a621f4e7f532fe322e13c4f79495e0a7b2e7", .hash = "N-V-__8AALhpIQFpocCrfuYTb_Vzvxj3QG0T-yqi9x1QNRNM" },
+        .ts_rust = .{ .url = "git+https://github.com/tree-sitter/tree-sitter-rust#18b0515fca567f5a10aee9978c6d2640e878671a", .hash = "N-V-__8AAItxbQDcrvshXYdPUV9STG6PaJyk2DZb-uBzQjlw" },
+        .ts_go = .{ .url = "git+https://github.com/tree-sitter/tree-sitter-go#1547678a9da59885853f5f5cc8a99cc203fa2e2c", .hash = "N-V-__8AAM9cIgDSWz10pu4QwvyegGvG1p3E3KBTILC3fqGh" },
+        .ts_c = .{ .url = "git+https://github.com/tree-sitter/tree-sitter-c#7fa1be1b694b6e763686793d97da01f36a0e5c12", .hash = "N-V-__8AANxPSABzw3WBTSH_YkwaGAfrK6PBqAMqQedkDDim" },
+        .ts_cpp = .{ .url = "git+https://github.com/tree-sitter/tree-sitter-cpp#f41e1a044c8a84ea9fa8577fdd2eab92ec96de02", .hash = "N-V-__8AABV0FwFoNpDVbhYQMEJgss9bkxDorw6hbZVJPCdg" },
+        .ts_bash = .{ .url = "git+https://github.com/tree-sitter/tree-sitter-bash#a06c2e4415e9bc0346c6b86d401879ffb44058f7", .hash = "N-V-__8AANjenwCy_cXlIbU8nqBzGxMlEHVokLZJYrmIXtoz" },
+        .ts_lua = .{ .url = "git+https://github.com/tree-sitter-grammars/tree-sitter-lua#10fe0054734eec83049514ea2e718b2a56acd0c9", .hash = "N-V-__8AAE5ZCQA-BW5BOioWVkGcPTjhC5x1Qv07BH3Xt3dR" },
+        .ts_json = .{ .url = "git+https://github.com/tree-sitter/tree-sitter-json#ee35a6ebefcef0c5c416c0d1ccec7370cfca5a24", .hash = "N-V-__8AACVXAgA_t-N8nrK20OmKiOtw3RhaBCAnXwQIiQ8g" },
+        .ts_yaml = .{ .url = "git+https://github.com/tree-sitter-grammars/tree-sitter-yaml#7708026449bed86239b1cd5bce6e3c34dbca6415", .hash = "N-V-__8AAKAZHQAzJI0VPpVIr_ghroKVLgcuo19vFT5dXs3H" },
+        .ts_toml = .{ .url = "git+https://github.com/ikatyang/tree-sitter-toml#474fbbec27e27d76b45aeaf9191e8acb13a699e2", .hash = "N-V-__8AAKVeCQCwr9qauLY_nkk9z66NIuWfkllLVOJULWac" },
+        .ts_css = .{ .url = "git+https://github.com/tree-sitter/tree-sitter-css#dda5cfc5722c429eaba1c910ca32c2c0c5bb1a3f", .hash = "N-V-__8AAKwvEACP3YMpMDoRyyZPOdDN1n-zdTZRWTc3uufz" },
+        .ts_html = .{ .url = "git+https://github.com/tree-sitter/tree-sitter-html#5a5ca8551a179998360b4a4ca2c0f366a35acc03", .hash = "N-V-__8AAPuKAwBRzMNBLGMBD0yI2N2oPf3jdMYqt9sMYUCi" },
+        .ts_java = .{ .url = "git+https://github.com/tree-sitter/tree-sitter-java#94703d5a6bed02b98e438d7cad1136c01a60ba2c", .hash = "N-V-__8AABzeLgA7t_QWhWcrSnR4kOonfpr41QOXvsiuAyhW" },
+        .ts_ruby = .{ .url = "git+https://github.com/tree-sitter/tree-sitter-ruby#71bd32fb7607035768799732addba884a37a6210", .hash = "N-V-__8AAHzL8QCSADI8Bv-gpfmF6cDs9WpYgjauA6TKppTt" },
+        .ts_nix = .{ .url = "git+https://github.com/nix-community/tree-sitter-nix#02878b40ac77d2889833519c6b6e9e63cfc690e6", .hash = "N-V-__8AAMsyCwATQ3CUfVxkxNcjPgwx3ZQE-kwM8b5GfMHm" },
+        .ts_c_sharp = .{ .url = "git+https://github.com/tree-sitter/tree-sitter-c-sharp#540125121839877bb128e7ed747a80fa2430badc", .hash = "N-V-__8AAHDYWALZ-uJOVtHAq3N2lVT-Mf8o0HgmhNLrUhW-" },
+        .ts_php = .{ .url = "git+https://github.com/tree-sitter/tree-sitter-php#5b5627faaa290d89eb3d01b9bf47c3bb9e797dea", .hash = "N-V-__8AANi85gARYY7jTUs55mm7ZVFAaBYzg6sRbhB-ru4J" },
     },
     .minimum_zig_version = "0.17.1",
     .paths = .{""},

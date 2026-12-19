@@ -29,7 +29,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "zig build --release=safe",
+    "build": "cd ../.. && zig build build-ghostmux --release=safe",
     "pack:release": "node scripts/package.mjs",
     "test": "node --test tests/*.test.mjs",
     "release": "node scripts/ghostmux-release.mjs"

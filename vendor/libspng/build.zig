@@ -1,9 +1,16 @@
 const std = @import("std");
 
-pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
-    const optimize = b.standardOptimizeOption(.{});
-    const upstream = b.dependency("upstream", .{}).path("");
+pub const Output = struct {
+    lib: *std.Build.Step.Compile,
+};
+
+pub fn add(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.Optimize,
+    licenses: *std.Build.Step.WriteFile,
+) Output {
+    const upstream = b.dependency("libspng_upstream", .{}).path("");
     const miniz = b.dependency("miniz", .{}).path("");
     const library = b.addLibrary(.{
         .name = "spng",
@@ -30,13 +37,7 @@ pub fn build(b: *std.Build) void {
         .flags = &.{"-std=c99"},
     });
     library.installHeader(upstream.path(b, "spng/spng.h"), "spng.h");
-    b.installArtifact(library);
-    const licenses = b.addNamedWriteFiles("licenses");
     _ = licenses.addCopyFile(upstream.path(b, "LICENSE"), "libspng/LICENSE");
     _ = licenses.addCopyFile(miniz.path(b, "LICENSE"), "miniz/LICENSE");
-    b.getInstallStep().dependOn(&b.addInstallDirectory(.{
-        .source_dir = licenses.getDirectory(),
-        .install_dir = .prefix,
-        .install_subdir = "share/licenses",
-    }).step);
+    return .{ .lib = library };
 }

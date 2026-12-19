@@ -30,7 +30,7 @@ scanner changes and local event bridge.
 
 Syntax highlighting uses
 [Tree-sitter](https://github.com/tree-sitter/tree-sitter/tree/v0.25.10) and its
-language grammars. The [vendor manifest](../../vendor/tree_sitter/build.zig.zon)
+language grammars. The [root build manifest](../../build.zig.zon)
 pins the sources. Their licenses are installed under `share/cpi/licenses`.
 Session search adapts the
 [fzf V2 scorer](https://github.com/junegunn/fzf/blob/v0.60.3/src/algo/algo.go)

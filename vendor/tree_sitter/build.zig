@@ -29,10 +29,19 @@ const grammars = [_]Grammar{
     .{ .name = "php", .sources = &.{ "php/src/parser.c", "php/src/scanner.c" } },
 };
 
-pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
-    const optimize = b.standardOptimizeOption(.{});
-    const upstream = b.dependency("upstream", .{}).path("");
+pub const Output = struct {
+    module: *std.Build.Module,
+    lib: *std.Build.Step.Compile,
+};
+
+pub fn add(
+    b: *std.Build,
+    root: std.Build.LazyPath,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.Optimize,
+    licenses: *std.Build.Step.WriteFile,
+) Output {
+    const upstream = b.dependency("tree_sitter_upstream", .{}).path("");
     const engine = b.addLibrary(.{
         .name = "tree-sitter",
         .linkage = .static,
@@ -50,20 +59,18 @@ pub fn build(b: *std.Build) void {
     native.addCSourceFile(.{ .file = upstream.path(b, "src/lib.c"), .flags = &.{ "-std=c11", "-D_DEFAULT_SOURCE", "-D_POSIX_C_SOURCE=200809L" } });
 
     const bindings = b.addTranslateC(.{ .root_source_file = include.path(b, "tree_sitter/api.h"), .target = target, .optimize = optimize });
-    const module = b.addModule("tree_sitter", .{
-        .root_source_file = b.path("src/root.zig"),
+    const module = b.createModule(.{
+        .root_source_file = root.path(b, "src/root.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{.{ .name = "api", .module = bindings.createModule() }},
     });
     module.linkLibrary(engine);
     engine.installHeader(include.path(b, "tree_sitter/api.h"), "tree_sitter/api.h");
-    b.installArtifact(engine);
-    const licenses = b.addNamedWriteFiles("licenses");
-    _ = licenses.addCopyFile(b.path("LICENSE"), "tree-sitter/LICENSE");
+    _ = licenses.addCopyFile(root.path(b, "LICENSE"), "tree-sitter/LICENSE");
     _ = licenses.addCopyFile(upstream.path(b, "src/unicode/LICENSE"), "tree-sitter/ICU-LICENSE");
     inline for (grammars) |grammar| {
-        const source = b.dependency(grammar.name, .{}).path("");
+        const source = b.dependency("ts_" ++ grammar.name, .{}).path("");
         for (grammar.sources, 0..) |file, index| {
             const unit = b.addObject(.{
                 .name = b.fmt("tree-sitter-{s}-{d}", .{ grammar.name, index }),
@@ -81,9 +88,5 @@ pub fn build(b: *std.Build) void {
         module.addAnonymousImport(grammar.name, .{ .root_source_file = source.path(b, "queries/highlights.scm") });
         _ = licenses.addCopyFile(source.path(b, grammar.license), b.fmt("tree-sitter-{s}/LICENSE", .{grammar.name}));
     }
-    b.getInstallStep().dependOn(&b.addInstallDirectory(.{
-        .source_dir = licenses.getDirectory(),
-        .install_dir = .prefix,
-        .install_subdir = "share/licenses",
-    }).step);
+    return .{ .module = module, .lib = engine };
 }

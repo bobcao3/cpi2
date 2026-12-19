@@ -5,21 +5,16 @@ For terminal commands, start with the [README](README.md).
 
 ## Build and check changes
 
-The [build manifest](build.zig.zon) records the Zig requirement and pins source
-dependencies. Update a dependency with `zig fetch --save=<name> <url>` rather
-than editing the pin by hand. Native changes need a rebuild. JavaScript changes
-apply directly in a linked checkout.
-
-From the package directory:
-
-```sh
-zig build --release=safe
-zig build test --release=safe
-```
+The [root build manifest](../../build.zig.zon) records the Zig requirement and
+pins source dependencies. Update a dependency with `zig fetch --save=<name> <url>`
+rather than editing the pin by hand. Native changes need a rebuild. JavaScript
+changes apply directly in a linked checkout.
 
 From the repository root:
 
 ```sh
+zig build build-ghostmux --release=safe
+zig build test-ghostmux --release=safe
 node --test packages/ghostmux/tests/integration.test.mjs
 ```
 

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,7 +38,10 @@ export async function sourceDigest(root = packageRoot) {
     if (error.code !== "ENOENT") throw error;
   }
   const base = root;
-  const paths = ["build.zig", "build.zig.zon", "THIRD_PARTY_NOTICES.md"];
+  const manifest = existsSync(join(base, "../../build.zig.zon"))
+    ? "../../build.zig.zon"
+    : "build.zig.zon";
+  const paths = ["build.zig", manifest, "THIRD_PARTY_NOTICES.md"];
   for (const directory of ["src", "fonts"]) {
     const entries = await readdir(join(base, directory), {
       withFileTypes: true,

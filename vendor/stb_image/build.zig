@@ -1,9 +1,17 @@
 const std = @import("std");
 
-pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
-    const optimize = b.standardOptimizeOption(.{});
-    const upstream = b.dependency("upstream", .{}).path("");
+pub const Output = struct {
+    lib: *std.Build.Step.Compile,
+};
+
+pub fn add(
+    b: *std.Build,
+    root: std.Build.LazyPath,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.Optimize,
+    licenses: *std.Build.Step.WriteFile,
+) Output {
+    const upstream = b.dependency("stb_image_upstream", .{}).path("");
     const library = b.addLibrary(.{
         .name = "stb_image",
         .linkage = .static,
@@ -19,14 +27,8 @@ pub fn build(b: *std.Build) void {
     mod.addCMacro("STBI_ONLY_GIF", "1");
     mod.addCMacro("STBI_ONLY_BMP", "1");
     mod.addCMacro("STBI_NO_STDIO", "1");
-    mod.addCSourceFile(.{ .file = b.path("src/implementation.c"), .flags = &.{"-std=c99"} });
-    library.installHeader(b.path("src/stb_image_gif_bmp.h"), "stb_image_gif_bmp.h");
-    b.installArtifact(library);
-    const licenses = b.addNamedWriteFiles("licenses");
+    mod.addCSourceFile(.{ .file = root.path(b, "src/implementation.c"), .flags = &.{"-std=c99"} });
+    library.installHeader(root.path(b, "src/stb_image_gif_bmp.h"), "stb_image_gif_bmp.h");
     _ = licenses.addCopyFile(upstream.path(b, "LICENSE"), "stb_image/LICENSE");
-    b.getInstallStep().dependOn(&b.addInstallDirectory(.{
-        .source_dir = licenses.getDirectory(),
-        .install_dir = .prefix,
-        .install_subdir = "share/licenses",
-    }).step);
+    return .{ .lib = library };
 }

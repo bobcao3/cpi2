@@ -6,12 +6,12 @@ can also replay PTY logs after a process exits.
 
 ## Start a terminal
 
-From this directory, build with a compatible Zig toolchain. See
-[the build manifest](build.zig.zon) for the version requirement. These examples
-use a POSIX shell.
+From the repository root, build with a compatible Zig toolchain. See
+[the root build manifest](../../build.zig.zon) for the version requirement.
+These examples use a POSIX shell.
 
 ```sh
-zig build --release=safe
+zig build build-ghostmux --release=safe
 ghostmux=./zig-out/bin/ghostmux
 mkdir -m 700 ghostmux-demo
 socket="$PWD/ghostmux-demo/control.sock"

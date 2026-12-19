@@ -29,15 +29,35 @@ const Component = enum {
     }
 };
 
-pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
-    const optimize = b.standardOptimizeOption(.{});
-    const upstream = b.dependency("upstream", .{});
+pub const LicenseFile = struct {
+    src: std.Build.LazyPath,
+    dest: []const u8,
+};
+
+pub const Output = struct {
+    module: *std.Build.Module,
+    vm: *std.Build.Step.Compile,
+    compiler: *std.Build.Step.Compile,
+    libs: [5]*std.Build.Step.Compile,
+    repl: *std.Build.Step.Compile,
+    repl_posix: ?*std.Build.Step.Compile,
+    licenses: [2]LicenseFile,
+    run_repl: *std.Build.Step,
+    test_steps: [4]*std.Build.Step,
+};
+
+pub fn add(
+    b: *std.Build,
+    root: std.Build.LazyPath,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.Optimize,
+) Output {
+    const upstream = b.dependency("luau_upstream", .{});
 
     const diagnostics = b.addExecutable(.{
         .name = "luau-call-diagnostics",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("src/call_diagnostics.zig"),
+            .root_source_file = root.path(b, "src/call_diagnostics.zig"),
             .target = b.graph.host,
         }),
     });
@@ -52,17 +72,17 @@ pub fn build(b: *std.Build) void {
     compiler.root_module.linkLibrary(ast);
     compiler.root_module.linkLibrary(bytecode);
     vm.root_module.linkLibrary(common);
-    vm.installHeader(b.path("include/luau.h"), "luau.h");
+    vm.installHeader(root.path(b, "include/luau.h"), "luau.h");
 
     const bindings = b.addTranslateC(.{
-        .root_source_file = b.path("include/luau.h"),
+        .root_source_file = root.path(b, "include/luau.h"),
         .target = target,
         .optimize = optimize,
     });
     bindings.addIncludePath(upstream.path("VM/include"));
     bindings.addIncludePath(upstream.path("Compiler/include"));
-    const module = b.addModule("luau", .{
-        .root_source_file = b.path("src/root.zig"),
+    const module = b.createModule(.{
+        .root_source_file = root.path(b, "src/root.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
@@ -72,18 +92,15 @@ pub fn build(b: *std.Build) void {
     module.linkLibrary(vm);
     module.linkLibrary(compiler);
 
-    for ([_]*std.Build.Step.Compile{ common, ast, bytecode, compiler, vm }) |library| {
-        b.installArtifact(library);
-    }
-    for ([_][]const u8{ "LICENSE.txt", "lua_LICENSE.txt" }) |file| {
-        const install = b.addInstallFile(upstream.path(file), b.fmt("share/licenses/luau/{s}", .{file}));
-        b.getInstallStep().dependOn(&install.step);
-    }
+    const licenses: [2]LicenseFile = .{
+        .{ .src = upstream.path("LICENSE.txt"), .dest = "share/licenses/luau/LICENSE.txt" },
+        .{ .src = upstream.path("lua_LICENSE.txt"), .dest = "share/licenses/luau/lua_LICENSE.txt" },
+    };
 
     const repl = b.addExecutable(.{
         .name = "luau-repl",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("repl_example.zig"),
+            .root_source_file = root.path(b, "repl_example.zig"),
             .target = target,
             .optimize = optimize,
             .imports = &.{.{ .name = "luau", .module = module }},
@@ -95,25 +112,24 @@ pub fn build(b: *std.Build) void {
     };
     repl.rdynamic = native_extensions;
     if (target.result.os.tag == .linux) repl.root_module.linkSystemLibrary("dl", .{});
-    b.installArtifact(repl);
     const run_repl = b.addRunArtifact(repl);
     run_repl.stdio = .inherit;
     run_repl.has_side_effects = true;
-    b.step("repl", "Run the embedded Luau REPL").dependOn(&run_repl.step);
 
-    const test_step = b.step("test", "Test C, C++, and Zig embedding");
     const repl_test = b.addSystemCommand(&.{"python3"});
-    repl_test.addFileArg(b.path("tests/repl.py"));
+    repl_test.addFileArg(root.path(b, "tests/repl.py"));
     repl_test.addArtifactArg(repl);
+    var repl_posix: ?*std.Build.Step.Compile = null;
     if (native_extensions) {
-        const posix = addExtension(b, upstream, target, optimize, "repl_posix", "examples/posix.c");
-        const failing = addExtension(b, upstream, target, optimize, "repl_failing", "tests/failing_extension.c");
-        b.installArtifact(posix);
+        const posix = addExtension(b, root, upstream, target, optimize, "repl_posix", "examples/posix.c");
+        const failing = addExtension(b, root, upstream, target, optimize, "repl_failing", "tests/failing_extension.c");
+        repl_posix = posix;
         repl_test.addArtifactArg(posix);
         repl_test.addArtifactArg(failing);
     }
-    test_step.dependOn(&repl_test.step);
-    for ([_][]const u8{ "embed.c", "cpp.cpp" }) |file| {
+    var test_steps: [4]*std.Build.Step = undefined;
+    test_steps[0] = &repl_test.step;
+    for ([_][]const u8{ "embed.c", "cpp.cpp" }, 0..) |file, index| {
         const executable = b.addExecutable(.{
             .name = b.fmt("luau-{s}", .{file}),
             .root_module = b.createModule(.{
@@ -126,21 +142,33 @@ pub fn build(b: *std.Build) void {
         executable.root_module.linkLibrary(vm);
         executable.root_module.linkLibrary(compiler);
         executable.root_module.addCSourceFile(.{
-            .file = b.path(b.fmt("tests/{s}", .{file})),
+            .file = root.path(b, b.fmt("tests/{s}", .{file})),
             .flags = &.{ "-Wall", "-Wextra", "-Werror" },
         });
-        test_step.dependOn(&b.addRunArtifact(executable).step);
+        test_steps[1 + index] = &b.addRunArtifact(executable).step;
     }
 
     const zig_tests = b.addTest(.{
         .root_module = b.createModule(.{
-            .root_source_file = b.path("tests/import.zig"),
+            .root_source_file = root.path(b, "tests/import.zig"),
             .target = target,
             .optimize = optimize,
             .imports = &.{.{ .name = "luau", .module = module }},
         }),
     });
-    test_step.dependOn(&b.addRunArtifact(zig_tests).step);
+    test_steps[3] = &b.addRunArtifact(zig_tests).step;
+
+    return .{
+        .module = module,
+        .vm = vm,
+        .compiler = compiler,
+        .libs = .{ common, ast, bytecode, compiler, vm },
+        .repl = repl,
+        .repl_posix = repl_posix,
+        .licenses = licenses,
+        .run_repl = &run_repl.step,
+        .test_steps = test_steps,
+    };
 }
 
 fn addLibrary(
@@ -212,6 +240,7 @@ fn addLibrary(
 
 fn addExtension(
     b: *std.Build,
+    root: std.Build.LazyPath,
     upstream: *std.Build.Dependency,
     target: std.Build.ResolvedTarget,
     optimize: std.builtin.Optimize,
@@ -224,11 +253,11 @@ fn addExtension(
         .link_libc = true,
         .pic = true,
     });
-    module.addIncludePath(b.path("include"));
+    module.addIncludePath(root.path(b, "include"));
     module.addIncludePath(upstream.path("VM/include"));
     module.addIncludePath(upstream.path("Compiler/include"));
     module.addCSourceFile(.{
-        .file = b.path(source),
+        .file = root.path(b, source),
         .flags = &.{ "-std=c11", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror" },
     });
     const extension = b.addLibrary(.{

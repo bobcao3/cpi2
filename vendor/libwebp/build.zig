@@ -1,9 +1,16 @@
 const std = @import("std");
 
-pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
-    const optimize = b.standardOptimizeOption(.{});
-    const upstream = b.dependency("upstream", .{}).path("");
+pub const Output = struct {
+    lib: *std.Build.Step.Compile,
+};
+
+pub fn add(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.Optimize,
+    licenses: *std.Build.Step.WriteFile,
+) Output {
+    const upstream = b.dependency("libwebp_upstream", .{}).path("");
     const library = b.addLibrary(.{
         .name = "webp",
         .linkage = .static,
@@ -154,13 +161,7 @@ pub fn build(b: *std.Build) void {
         const path = b.fmt("webp/{s}", .{header});
         library.installHeader(upstream.path(b, b.fmt("src/{s}", .{path})), path);
     }
-    b.installArtifact(library);
-    const licenses = b.addNamedWriteFiles("licenses");
     _ = licenses.addCopyFile(upstream.path(b, "COPYING"), "libwebp/COPYING");
     _ = licenses.addCopyFile(upstream.path(b, "PATENTS"), "libwebp/PATENTS");
-    b.getInstallStep().dependOn(&b.addInstallDirectory(.{
-        .source_dir = licenses.getDirectory(),
-        .install_dir = .prefix,
-        .install_subdir = "share/licenses",
-    }).step);
+    return .{ .lib = library };
 }

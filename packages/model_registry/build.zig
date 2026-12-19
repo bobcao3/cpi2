@@ -1,62 +1,80 @@
 const std = @import("std");
 
-pub fn build(b: *std.Build) void {
-    const target = b.standardTargetOptions(.{});
-    const optimize = b.standardOptimizeOption(.{});
-    const agent = b.dependency("agent", .{ .target = target, .optimize = optimize });
-    const luau = b.dependency("luau", .{ .target = target, .optimize = optimize });
-    const services = b.dependency("services", .{ .target = target, .optimize = optimize });
-    b.installFile("data/models.json", "share/cpi/models.json");
+pub const Deps = struct {
+    kit: *std.Build.Module,
+    json_tree: *std.Build.Module,
+    services: *std.Build.Module,
+    agent: *std.Build.Module,
+    luau_module: *std.Build.Module,
+    luau_vm: *std.Build.Step.Compile,
+    luau_compiler: *std.Build.Step.Compile,
+};
+
+pub const Output = struct {
+    module: *std.Build.Module,
+    exe: *std.Build.Step.Compile,
+    models_json: std.Build.LazyPath,
+    test_steps: [3]*std.Build.Step,
+};
+
+pub fn add(
+    b: *std.Build,
+    root: std.Build.LazyPath,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.Optimize,
+    deps: Deps,
+) Output {
+    const models_json = root.path(b, "data/models.json");
     const bridge = b.addTranslateC(.{
-        .root_source_file = b.path("runtime/bridge.h"),
+        .root_source_file = root.path(b, "runtime/bridge.h"),
         .target = target,
         .optimize = optimize,
     }).createModule();
-    const module = b.addModule("model_registry", .{
-        .root_source_file = b.path("root.zig"),
+    const module = b.createModule(.{
+        .root_source_file = root.path(b, "root.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
         .link_libcpp = true,
         .imports = &.{
-            .{ .name = "kit", .module = b.dependency("kit", .{ .target = target, .optimize = optimize }).module("kit") },
-            .{ .name = "json_tree", .module = b.dependency("json_tree", .{ .target = target, .optimize = optimize }).module("json_tree") },
-            .{ .name = "luau", .module = luau.module("luau") },
+            .{ .name = "kit", .module = deps.kit },
+            .{ .name = "json_tree", .module = deps.json_tree },
+            .{ .name = "luau", .module = deps.luau_module },
             .{ .name = "registry_bridge", .module = bridge },
-            .{ .name = "agent", .module = agent.module("agent") },
-            .{ .name = "services", .module = services.module("services") },
+            .{ .name = "agent", .module = deps.agent },
+            .{ .name = "services", .module = deps.services },
         },
     });
-    module.linkLibrary(luau.artifact("Luau.VM"));
-    module.linkLibrary(luau.artifact("Luau.Compiler"));
-    module.addCSourceFile(.{ .file = b.path("runtime/bridge.c"), .flags = &.{ "-std=c11", "-Wall", "-Wextra", "-Werror" } });
+    module.linkLibrary(deps.luau_vm);
+    module.linkLibrary(deps.luau_compiler);
+    module.addCSourceFile(.{ .file = root.path(b, "runtime/bridge.c"), .flags = &.{ "-std=c11", "-Wall", "-Wextra", "-Werror" } });
     const evaluator = b.addExecutable(.{
         .name = "cpi-model-registry",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("evaluator.zig"),
+            .root_source_file = root.path(b, "evaluator.zig"),
             .target = target,
             .optimize = optimize,
             .imports = &.{.{ .name = "model_registry", .module = module }},
         }),
     });
-    const install_evaluator = b.addInstallArtifact(evaluator, .{});
-    b.getInstallStep().dependOn(&install_evaluator.step);
     const tests = b.addTest(.{ .root_module = b.createModule(.{
-        .root_source_file = b.path("tests/registry.zig"),
+        .root_source_file = root.path(b, "tests/registry.zig"),
         .target = target,
         .optimize = optimize,
-        .imports = &.{ .{ .name = "model_registry", .module = module }, .{ .name = "agent", .module = agent.module("agent") } },
+        .imports = &.{ .{ .name = "model_registry", .module = module }, .{ .name = "agent", .module = deps.agent } },
     }) });
-    const check = b.step("test", "Test registry loading and public catalog tooling");
-    check.dependOn(&b.addRunArtifact(tests).step);
-    check.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = module })).step);
     const scripts = b.addSystemCommand(&.{ "python3", "-B" });
-    scripts.addFileArg(b.path("scripts/test_model_registry.py"));
-    scripts.addFileInput(b.path("scripts/model_registry.py"));
-    scripts.addFileInput(b.path("scripts/first_party.py"));
-    scripts.addFileInput(b.path("data/first_party_sources.json"));
-    scripts.addFileInput(b.path("data/codex_client_version.txt"));
-    scripts.addFileInput(b.path("data/models.json"));
-    scripts.addFileInput(b.path("data/api_overrides.json"));
-    check.dependOn(&scripts.step);
+    scripts.addFileArg(root.path(b, "scripts/test_model_registry.py"));
+    scripts.addFileInput(root.path(b, "scripts/model_registry.py"));
+    scripts.addFileInput(root.path(b, "scripts/first_party.py"));
+    scripts.addFileInput(root.path(b, "data/first_party_sources.json"));
+    scripts.addFileInput(root.path(b, "data/codex_client_version.txt"));
+    scripts.addFileInput(root.path(b, "data/models.json"));
+    scripts.addFileInput(root.path(b, "data/api_overrides.json"));
+    return .{
+        .module = module,
+        .exe = evaluator,
+        .models_json = models_json,
+        .test_steps = .{ &b.addRunArtifact(tests).step, &b.addRunArtifact(b.addTest(.{ .root_module = module })).step, &scripts.step },
+    };
 }
