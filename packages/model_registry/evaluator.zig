@@ -19,13 +19,15 @@ fn evaluate(init: std.process.Init) !void {
     if (std.mem.eql(u8, args[1], "--fetch")) return fetch(init, a, args);
     if (std.mem.eql(u8, args[1], "--combine")) return combine(init, a, args);
     if (args.len != 2) return error.ExpectedRegistryPath;
-    var loaded = try registry.Registry.load(a, init.io, args[1]);
+    const source = try std.Io.Dir.cwd().readFileAlloc(init.io, args[1], a, .unlimited);
+    defer a.free(source);
+    const scope = try registry.documentScope(a, source);
+    var loaded = registry.Registry.init(a, init.io);
     defer loaded.deinit();
-    var buffer: [4096]u8 = undefined;
-    var output = std.Io.File.stdout().writerStreaming(init.io, &buffer);
-    try std.json.Stringify.value(loaded.parsed.value, .{ .emit_null_optional_fields = false }, &output.interface);
-    try output.interface.writeByte('\n');
-    try output.interface.flush();
+    try loaded.parse(source);
+    const bytes = try loaded.serializeScoped(a, scope);
+    defer a.free(bytes);
+    try std.Io.File.stdout().writeStreamingAll(init.io, bytes);
 }
 
 fn env(init: std.process.Init, a: std.mem.Allocator, key: []const u8) ?[]const u8 {
@@ -60,8 +62,9 @@ fn writeProvider(a: std.mem.Allocator, io: std.Io, directory: []const u8, provid
     defer a.free(path);
     const bytes = try registry.Registry.serializeProvider(a, provider, .provider);
     defer a.free(bytes);
-    var checked = try registry.Registry.parse(a, bytes);
+    var checked = registry.Registry.init(a, io);
     defer checked.deinit();
+    try checked.parse(bytes);
     try registry.writeAtomic(a, io, path, bytes);
 }
 
@@ -121,12 +124,13 @@ fn refresh(init: std.process.Init, a: std.mem.Allocator, args: []const []const u
 fn validateProviderFile(a: std.mem.Allocator, io: std.Io, path: []const u8, id: []const u8) !void {
     const bytes = try std.Io.Dir.cwd().readFileAlloc(io, path, a, .unlimited);
     defer a.free(bytes);
-    var parsed = try registry.Registry.parse(a, bytes);
+    if (try registry.documentScope(a, bytes) != .provider) return error.InvalidOverrideScope;
+    var parsed = registry.Registry.init(a, io);
     defer parsed.deinit();
+    try parsed.parse(bytes);
     if (parsed.providers().len != 1) return error.InvalidProviderDocument;
     const provider = parsed.providers()[0];
     if (!std.mem.eql(u8, provider.id, id)) return error.ProviderIdMismatch;
-    if (!std.mem.eql(u8, parsed.parsed.value.override_scope, "provider")) return error.InvalidOverrideScope;
     if (provider.retrieved_at == null) return error.MissingRetrievedAt;
     if (provider.models.len == 0) return error.InvalidModelList;
     if (std.mem.eql(u8, provider.id, "fireworks")) {
@@ -174,8 +178,9 @@ fn combine(init: std.process.Init, a: std.mem.Allocator, args: []const []const u
         path.* = try std.fmt.allocPrint(temp, "{s}/{s}", .{ directory.?, name });
         try validateProviderFile(temp, init.io, path.*, name[0 .. name.len - ".json".len]);
     }
-    var combined = try registry.Registry.loadManyObserved(temp, init.io, paths, .{});
+    var combined = registry.Registry.init(temp, init.io);
     defer combined.deinit();
+    try combined.loadLayersObserved(paths, false, .{});
     const bytes = try combined.serialize(temp);
     try registry.writeAtomic(a, init.io, output_path.?, bytes);
 }
@@ -198,8 +203,9 @@ fn fetch(init: std.process.Init, a: std.mem.Allocator, args: []const []const u8)
     }
     const options = fetchOptions(init, temp, id);
     const bytes = try registry.providers.fetchDocument(temp, init.io, id, options, .{});
-    var checked = try registry.Registry.parse(a, bytes);
+    var checked = registry.Registry.init(a, init.io);
     defer checked.deinit();
+    try checked.parse(bytes);
     if (output_path) |path| {
         try registry.writeAtomic(a, init.io, path, bytes);
     } else {

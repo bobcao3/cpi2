@@ -469,8 +469,16 @@ fn registryLayerExists(io: std.Io, path: []const u8) !bool {
 }
 
 fn loadRegistry(a: std.mem.Allocator, io: std.Io, paths: Paths, configured: ?[]const u8, size_warnings: registry.SizeSink) !registry.Registry {
-    if (configured) |path| return registry.Registry.loadObserved(a, io, path, size_warnings);
-    var layers: std.ArrayList([]const u8) = .empty;
+    var loaded = registry.Registry.init(a, io);
+    errdefer loaded.deinit();
+    if (configured) |path| {
+        // An explicitly named catalog is the user's own document, so a public
+        // refresh must not replace what it says.
+        const sources = [_]registry.Registry.Source{.{ .path = path, .origin = .user }};
+        try loaded.loadSourcesObserved(&sources, false, size_warnings);
+        return loaded;
+    }
+    var layers: std.ArrayList(registry.Registry.Source) = .empty;
     defer layers.deinit(a);
     var owned_paths: std.ArrayList([]const u8) = .empty;
     defer {
@@ -482,7 +490,7 @@ fn loadRegistry(a: std.mem.Allocator, io: std.Io, paths: Paths, configured: ?[]c
     const installed_path = try std.fs.path.resolve(a, &.{ executable_dir, "..", "share", "cpi", "models.json" });
     defer a.free(installed_path);
     const include_embedded = !try registryLayerExists(io, installed_path);
-    if (!include_embedded) try layers.append(a, installed_path);
+    if (!include_embedded) try layers.append(a, .{ .path = installed_path });
     const provider_dir = try paths.modelsByProviderPath();
     defer paths.a.free(provider_dir);
     if (std.Io.Dir.cwd().openDir(io, provider_dir, .{ .iterate = true })) |dir_value| {
@@ -500,21 +508,21 @@ fn loadRegistry(a: std.mem.Allocator, io: std.Io, paths: Paths, configured: ?[]c
                 return std.mem.order(u8, left, right) == .lt;
             }
         }.lessThan);
-        try layers.appendSlice(a, owned_paths.items);
+        // Files this harness owns are user overrides: a public refresh must not
+        // discard the models they replace.
+        for (owned_paths.items) |path| try layers.append(a, .{ .path = path, .origin = .user });
     } else |err| switch (err) {
         error.FileNotFound => {},
         else => return err,
     }
     const user_path = try paths.modelsPath();
     defer paths.a.free(user_path);
-    if (try registryLayerExists(io, user_path)) try layers.append(a, user_path);
-    if (layers.items.len == 0 and include_embedded) {
-        return registry.Registry.bundled(a);
-    }
-    return registry.Registry.loadLayersObserved(a, io, layers.items, include_embedded, size_warnings) catch |err| {
+    if (try registryLayerExists(io, user_path)) try layers.append(a, .{ .path = user_path, .origin = .user });
+    loaded.loadSourcesObserved(layers.items, include_embedded, size_warnings) catch |err| {
         std.debug.print("Cannot load model registry: {s}. Use --model-registry PATH or CPI_MODEL_REGISTRY.\n", .{@errorName(err)});
         return err;
     };
+    return loaded;
 }
 
 fn retrySetting(comptime T: type, explicit: ?T, environ: *const std.process.Environ.Map, name: []const u8, fallback: T) !T {
@@ -854,7 +862,9 @@ pub fn main(init: std.process.Init) !void {
     var credentials = loaded.iterator();
     while (credentials.next()) |entry| try credential_environment.put(entry.key_ptr.*, entry.value_ptr.*);
     auth.environment = &credential_environment;
-    auth.environment_provider_id = if (selected) |entry| entry.id else null;
+    // The catalog generation that supplied this ID can be replaced, so the store
+    // keeps its own copy.
+    auth.environment_provider_id = if (selected) |entry| try a.dupe(u8, entry.id) else null;
     auth.base_url_override = opt.base_url;
     if (opt.list_models) {
         var entries: std.ArrayList(registry.Provider) = .empty;
@@ -863,12 +873,12 @@ pub fn main(init: std.process.Init) !void {
             if (selected) |p| try entries.append(a, p.*) else try entries.appendSlice(a, models.providers());
         }
         for (targets) |target| {
-            const discovery = target.discovery();
+            const discovery = target.discovery(&models);
             const listing = try registry.discovery.discover(a, init.io, discovery.route, discovery.reference, startup_warnings.sink());
             if (listing.fallback_reason) |err| {
                 std.log.warn("model discovery unavailable ({s}); using reference catalog", .{@errorName(err)});
             }
-            var entry: registry.Provider = if (target.reference) |p| p.* else .{ .id = try std.fmt.allocPrint(a, "custom-{x}", .{std.hash.Wyhash.hash(0, target.record.base_url)}), .name = "Custom provider", .base_url = target.record.base_url, .api_key_env = "", .models = &.{} };
+            var entry: registry.Provider = if (target.reference_id) |ref_id| (if (models.find(ref_id)) |p| p.* else .{ .id = try std.fmt.allocPrint(a, "custom-{x}", .{std.hash.Wyhash.hash(0, target.record.base_url)}), .name = "Custom provider", .base_url = target.record.base_url, .api_key_env = "", .models = &.{} }) else .{ .id = try std.fmt.allocPrint(a, "custom-{x}", .{std.hash.Wyhash.hash(0, target.record.base_url)}), .name = "Custom provider", .base_url = target.record.base_url, .api_key_env = "", .models = &.{} };
             entry.models = listing.models;
             entry.base_url = target.record.base_url;
             const base_id = entry.id;
@@ -1017,9 +1027,8 @@ pub fn main(init: std.process.Init) !void {
         .keep_recent_tokens = opt.keep_recent_tokens,
         .background_compaction_tokens = opt.background_compaction_tokens,
         .max_output_tokens = limits.max_output_tokens,
-        .registry_provider = metadata_provider,
         .registry = &models,
-        .strict_registry = selected != null and !restoring,
+        .strict_provider_id = if (selected != null and !restoring) try a.dupe(u8, selected.?.id) else null,
         .registry_context = opt.context_window == null,
         .registry_output = opt.max_output_tokens == null,
         .reasoning_effort = opt.effort,

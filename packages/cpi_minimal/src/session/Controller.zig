@@ -222,6 +222,36 @@ fn earlierAdmission(tasks: Value, conversation: []const u8) bool {
     return false;
 }
 
+pub const ModelSnapshot = struct {
+    arena: ?*std.heap.ArenaAllocator = null,
+    provider_id: ?[]const u8 = null,
+    model: ?registry.Model = null,
+    live: bool = false,
+
+    pub fn deinit(self: *ModelSnapshot, gpa: std.mem.Allocator) void {
+        if (self.arena) |arena| {
+            arena.deinit();
+            gpa.destroy(arena);
+        }
+        self.* = .{};
+    }
+
+    pub fn capture(gpa: std.mem.Allocator, provider_id: ?[]const u8, entry: ?registry.Model, live: bool) !ModelSnapshot {
+        if (provider_id == null and entry == null and !live) return .{};
+        const arena_state = try gpa.create(std.heap.ArenaAllocator);
+        errdefer gpa.destroy(arena_state);
+        arena_state.* = .init(gpa);
+        errdefer arena_state.deinit();
+        const a = arena_state.allocator();
+        return .{
+            .arena = arena_state,
+            .provider_id = if (provider_id) |id| try a.dupe(u8, id) else null,
+            .model = if (entry) |m| try registry.cloneModel(a, m) else null,
+            .live = live,
+        };
+    }
+};
+
 pub const Settings = struct {
     workspace: []const u8,
     saved_workspace: ?[]const u8 = null,
@@ -233,13 +263,10 @@ pub const Settings = struct {
     keep_recent_tokens: u64 = 20000,
     background_compaction_tokens: u64 = 32768,
     max_output_tokens: u32 = 16384,
-    /// Borrows the provider and its models for the controller lifetime.
-    registry_provider: ?*const registry.Provider = null,
+    /// Host-only registry reference. Workers read `scoped_routes` and `snapshot`.
     registry: ?*registry.Registry = null,
-    // Live metadata applies only to this explicit selection, never to the catalog.
-    selected_metadata: ?registry.Model = null,
-    selected_metadata_live: bool = false,
-    strict_registry: bool = false,
+    strict_provider_id: ?[]const u8 = null,
+    initial_live_metadata: ?registry.Model = null,
     registry_context: bool = false,
     registry_output: bool = false,
     reasoning_effort: ?[]const u8 = null,
@@ -336,6 +363,7 @@ read_auto_resize_images: std.atomic.Value(bool),
 provider: *Provider,
 unavailable_model: ?ModelSelection = null,
 scoped_routes: ScopedRoutes,
+snapshot: ModelSnapshot = .{},
 scoped_defaults: Value = .null,
 scoped_limit_overrides: registry.selection.Overrides = .{},
 effort_override: bool = false,
@@ -441,10 +469,10 @@ pub fn create(a: std.mem.Allocator, gpa: std.mem.Allocator, io: std.Io, settings
         .provider = provider,
         .unavailable_model = if (std.mem.eql(u8, provider.api_key, "unconfigured")) opening.previous else null,
         .scoped_routes = .{
+            .gpa = gpa,
+            .io = io,
             .workspace = settings.workspace,
             .retry = settings.provider_retry,
-            .providers = if (settings.registry) |catalog| catalog.providers() else if (settings.registry_provider) |offer| @as(*const [1]registry.Provider, offer)[0..] else &.{},
-            .catalog = settings.registry,
             .auth_path = settings.auth_path,
             .legacy_path = settings.auth_legacy_path,
             .environment = if (settings.auth_store) |auth| auth.environment else null,
@@ -473,11 +501,11 @@ pub fn create(a: std.mem.Allocator, gpa: std.mem.Allocator, io: std.Io, settings
         .skill_options = skill_options,
         .mcp_gateway = mcp_gateway,
     };
-    if (settings.registry_context and settings.registry == null) {
-        if (settings.registry_provider) |offer| if (offer.find(provider.model)) |entry| {
-            self.settings.context_window = entry.context_window orelse settings.context_window;
-        };
-    }
+    errdefer self.scoped_routes.deinit();
+    errdefer self.snapshot.deinit(gpa);
+    self.settings.strict_provider_id = if (settings.strict_provider_id) |id| try a.dupe(u8, id) else null;
+    self.snapshot = try self.bindSnapshot(settings.initial_live_metadata);
+    try self.syncScopedRoutes();
     if (self.settings.context_window <= settings.reserve_tokens or self.settings.keep_recent_tokens == 0 or self.settings.max_output_tokens == 0) return error.InvalidContextSettings;
     self.settings.after_run = try a.dupe(AfterRun, settings.after_run);
     self.settings.before_compact = try a.dupe(BeforeCompact, settings.before_compact);
@@ -616,6 +644,8 @@ pub fn create(a: std.mem.Allocator, gpa: std.mem.Allocator, io: std.Io, settings
 pub fn close(self: *Self) void {
     self.closeTasks();
     self.gateway.close();
+    self.scoped_routes.deinit();
+    self.snapshot.deinit(self.gpa);
     self.mcp_gateway.deinit();
     for (self.startup_warnings.items) |warning| services.logSizeWarning(warning);
     self.startup_warnings.deinit(self.gpa);
@@ -674,8 +704,7 @@ pub fn modelName(self: *const Self) []const u8 {
 pub fn footerProvider(self: *Self) struct { id: []const u8, subscription: bool } {
     self.credential_mutex.lockUncancelable(self.io);
     defer self.credential_mutex.unlock(self.io);
-    const provider = self.catalogProvider(self.provider.model);
-    const id = if (provider) |entry| entry.id else self.provider.name();
+    const id = self.snapshot.provider_id orelse self.provider.name();
     return .{
         .id = id,
         .subscription = self.provider.kind == .openai_subscription or std.mem.eql(u8, id, "kimi-coding"),
@@ -951,8 +980,10 @@ pub fn prepare(self: *Self, a: std.mem.Allocator, text: []const u8) !Prepared {
     return .{ .text = expanded.input.text, .original = expanded.input.original };
 }
 
-fn imageLimits(self: *const Self) ImageProcessing.Limits {
-    return .forModel(self.modelMetadata(self.provider.model));
+fn imageLimits(self: *Self) ImageProcessing.Limits {
+    self.credential_mutex.lockUncancelable(self.io);
+    defer self.credential_mutex.unlock(self.io);
+    return .forModel(if (self.snapshot.model) |*entry| entry else null);
 }
 
 pub fn inputImageLimits(self: *Self, conversation: ?[]const u8) !ImageProcessing.Limits {
@@ -1847,17 +1878,30 @@ pub fn changeSession(self: *Self, replacement: *SessionReplacement) !void {
     const old_settings = self.settings;
     const old_level = self.selected_effort;
     const old_unavailable_model = self.unavailable_model;
+    var old_snapshot: ?ModelSnapshot = null;
+    var next_snapshot: ?ModelSnapshot = null;
     var published = false;
     errdefer if (!published) {
         self.provider = old_provider;
         self.settings = old_settings;
         self.selected_effort = old_level;
         self.unavailable_model = old_unavailable_model;
+        if (old_snapshot) |prev| {
+            var discarded = self.swapSnapshotTake(prev);
+            discarded.deinit(self.gpa);
+            self.syncScopedRoutes() catch {};
+        } else if (next_snapshot) |*pending| {
+            pending.deinit(self.gpa);
+        }
     };
     self.settings.saved_workspace = null;
     if (try resolveSavedSessionRoute(self.a, &self.settings, previous_selection)) |provider| {
         self.provider = provider;
         self.unavailable_model = if (self.configured()) null else try decodeSelection(self.a, try j.value(temporary.allocator(), previous_selection.?));
+        const pending = try self.bindSnapshot(null);
+        next_snapshot = pending;
+        old_snapshot = self.swapSnapshotTake(pending);
+        try self.syncScopedRoutes();
         try self.resolveEffort(self.settings.launch_effort orelse self.savedEffort(previous_selection));
     }
     const next_path = if (normalized) |location| try self.a.dupe(u8, location) else null;
@@ -1873,6 +1917,7 @@ pub fn changeSession(self: *Self, replacement: *SessionReplacement) !void {
     self.worker = next;
     self.session.path = next_path;
     published = true;
+    if (old_snapshot) |*prev| prev.deinit(self.gpa);
     self.metadata() catch |err| {
         self.selection_healthy = false;
         return err;
@@ -3581,7 +3626,7 @@ fn modelSelection(self: *Self, a: std.mem.Allocator) !?ModelSelection {
 
 fn captureModelSelection(self: *Self, a: std.mem.Allocator, id: []const u8) !ModelSelection {
     var selection = try ModelSelection.capture(a, id, self.provider, self.settings.saved_profile, self.settings.reasoning_effort, self.effortLabel());
-    if (self.settings.auth_store) |auth| selection.provider_ref = selection.environmentReference(self.provider, auth, self.scoped_routes.providersNow());
+    if (self.settings.auth_store) |auth| selection.provider_ref = try self.scoped_routes.environmentReference(a, selection, self.provider, auth);
     return selection;
 }
 
@@ -3642,15 +3687,41 @@ fn configurePolicy(self: *Self, gateway: *agent.Controller) !void {
     if (outcome.status != .completed) return error.InvalidControllerPolicy;
 }
 
-fn catalogProvider(self: *const Self, model_id: []const u8) ?*const registry.Provider {
-    if (self.settings.strict_registry) return self.settings.registry_provider;
-    const catalog = self.settings.registry orelse return self.settings.registry_provider;
+fn resolveCatalogProvider(self: *const Self, model_id: []const u8) ?*const registry.Provider {
+    const catalog = self.settings.registry orelse return null;
+    if (self.settings.strict_provider_id) |id| {
+        if (catalog.find(id)) |fresh| return fresh;
+    }
     return providerMetadata(catalog, self.provider, model_id);
 }
 
 fn providerMetadata(catalog: *const registry.Registry, provider: *const Provider, model_id: []const u8) ?*const registry.Provider {
     if (provider.kind == .deepseek) return catalog.find(registry.selection.deepseek.id);
     return catalog.matchEndpoint(provider.base_url, model_id);
+}
+
+fn bindSnapshot(self: *const Self, observed: ?registry.Model) !ModelSnapshot {
+    const provider = self.resolveCatalogProvider(self.provider.model);
+    const provider_id = if (provider) |p| p.id else null;
+    const entry = observed orelse if (provider) |p| (if (p.find(self.provider.model)) |m| m.* else null) else null;
+    return ModelSnapshot.capture(self.gpa, provider_id, entry, observed != null);
+}
+
+fn swapSnapshotTake(self: *Self, next: ModelSnapshot) ModelSnapshot {
+    self.credential_mutex.lockUncancelable(self.io);
+    defer self.credential_mutex.unlock(self.io);
+    const previous = self.snapshot;
+    self.snapshot = next;
+    return previous;
+}
+
+fn swapSnapshot(self: *Self, next: ModelSnapshot) void {
+    var old = self.swapSnapshotTake(next);
+    old.deinit(self.gpa);
+}
+
+pub fn syncScopedRoutes(self: *Self) !void {
+    try self.scoped_routes.syncFromCatalog(self.settings.registry, self.settings.auth_store, self.provider.base_url, self.settings.strict_provider_id);
 }
 
 pub fn resolveSavedSessionRoute(a: std.mem.Allocator, settings: *Settings, previous: ?ModelSelection) !?*Provider {
@@ -3660,10 +3731,8 @@ pub fn resolveSavedSessionRoute(a: std.mem.Allocator, settings: *Settings, previ
     const catalog = settings.registry orelse return null;
     const provider = (try saved.resolve(a, auth, catalog, settings.model_override)) orelse try unconfiguredProvider(a);
     settings.saved_profile = if (saved.savedRecord(auth)) |record| record.kind else null;
-    settings.strict_registry = false;
-    settings.registry_provider = null;
-    settings.selected_metadata = null;
-    settings.selected_metadata_live = false;
+    settings.strict_provider_id = null;
+    settings.initial_live_metadata = null;
     const entry = if (std.mem.eql(u8, provider.api_key, "unconfigured"))
         selectedModelMetadata(catalog.providers(), saved)
     else if (providerMetadata(catalog, provider, provider.model)) |reference|
@@ -3679,23 +3748,21 @@ pub fn resolveSavedSessionRoute(a: std.mem.Allocator, settings: *Settings, previ
     return provider;
 }
 
-fn modelMetadata(self: *const Self, id: []const u8) ?*const registry.Model {
-    if (self.settings.selected_metadata) |*entry| {
-        if (std.mem.eql(u8, entry.id, id)) return entry;
-    }
-    const provider = self.catalogProvider(id) orelse return null;
-    return provider.find(id);
-}
-
 pub fn thinkingProfile(self: *const Self) !?thinking.Profile {
     if (self.settings.thinking_levels) |list| return try thinking.fromList(list);
-    const entry = self.modelMetadata(self.provider.model) orelse return null;
+    const entry = self.snapshot.model orelse return null;
     return try entry.thinkingProfile();
 }
 
 pub fn effortLabel(self: *const Self) []const u8 {
     if (self.selected_effort) |level| return @tagName(level);
     return self.settings.reasoning_effort orelse "provider default";
+}
+
+/// The catalog owns the effort strings it was decoded from, and a generation can
+/// be retired at any turn boundary, so a selected wire value is copied.
+fn ownEffort(self: *Self, wire: ?[]const u8) !?[]const u8 {
+    return if (wire) |text| try self.a.dupe(u8, text) else null;
 }
 
 fn resolveEffort(self: *Self, requested: ?[]const u8) !void {
@@ -3705,7 +3772,7 @@ fn resolveEffort(self: *Self, requested: ?[]const u8) !void {
     if (requested) |text| {
         if (profile) |known| {
             const level = try thinking.parse(text);
-            self.settings.reasoning_effort = try known.wire(level);
+            self.settings.reasoning_effort = try self.ownEffort(try known.wire(level));
             self.selected_effort = level;
         } else {
             if (text.len == 0) return error.InvalidThinkingLevel;
@@ -3758,7 +3825,7 @@ pub fn setThinking(self: *Self, level: thinking.Level) !void {
     defer self.foreground_mutex.unlock(self.io);
     if (self.active_request != null) return error.ControllerBusy;
     const profile = (try self.thinkingProfile()) orelse return error.UnknownThinkingCapabilities;
-    const wire = try profile.wire(level);
+    const wire = try self.ownEffort(try profile.wire(level));
     const old_settings = self.settings;
     const old_level = self.selected_effort;
     self.settings.reasoning_effort = wire;
@@ -3780,23 +3847,19 @@ fn applyModelLimits(self: *Self, entry: ?*const registry.Model) void {
     self.settings.max_output_tokens = limits.max_output_tokens;
 }
 
-/// Recompute the selected model's registry-derived metadata at an idle turn
-/// boundary after a live catalog snapshot changed. Never interrupts a running
-/// request and never changes the selected model or route.
+/// Recompute the selected model's registry-derived metadata and route table at
+/// an idle turn boundary after a live catalog change. Never interrupts a
+/// running request.
 pub fn refreshRegistryMetadata(self: *Self) !bool {
     if (self.active_request != null) return false;
     if (!self.foreground_mutex.tryLock()) return false;
     defer self.foreground_mutex.unlock(self.io);
-    const catalog = self.settings.registry orelse return true;
-    if (self.settings.selected_metadata_live) return true;
-    const provider = (if (self.settings.strict_registry) blk: {
-        if (self.settings.registry_provider) |reference| {
-            if (catalog.find(reference.id)) |fresh| break :blk fresh;
-        }
-        break :blk providerMetadata(catalog, self.provider, self.provider.model);
-    } else providerMetadata(catalog, self.provider, self.provider.model)) orelse return true;
-    const entry = provider.find(self.provider.model) orelse return true;
-    self.settings.selected_metadata = try registry.cloneModel(self.a, entry.*);
+    try self.syncScopedRoutes();
+    if (self.settings.registry == null) return true;
+    if (self.snapshot.live) return true;
+    const next_snapshot = try self.bindSnapshot(null);
+    self.swapSnapshot(next_snapshot);
+    const entry = if (self.snapshot.model) |*m| m else return true;
     const limits = registry.selection.limits(entry, .{
         .context_window = if (self.settings.registry_context) null else self.settings.context_window,
         .max_output_tokens = if (self.settings.registry_output) null else self.settings.max_output_tokens,
@@ -3809,7 +3872,7 @@ pub fn refreshRegistryMetadata(self: *Self) !bool {
         if (self.selected_effort) |level| {
             const clamped = try profile.clamp(level);
             self.selected_effort = clamped;
-            self.settings.reasoning_effort = try profile.wire(clamped);
+            self.settings.reasoning_effort = try self.ownEffort(try profile.wire(clamped));
         } else try self.resolveEffort(null);
     }
     return true;
@@ -3828,13 +3891,17 @@ pub fn setProvider(self: *Self, next: *Provider, saved_profile: ?Auth.Kind, obse
     const old_settings = self.settings;
     const old_level = self.selected_effort;
     const old_unavailable_model = self.unavailable_model;
-    self.settings.selected_metadata = if (observed) |entry| try registry.cloneModel(self.a, entry) else null;
-    self.settings.selected_metadata_live = observed != null;
     self.provider = next;
     self.unavailable_model = null;
     self.settings.saved_profile = saved_profile;
-    self.settings.strict_registry = false;
-    self.settings.registry_provider = null;
+    self.settings.strict_provider_id = null;
+    const next_snapshot = self.bindSnapshot(observed) catch |err| {
+        self.provider = previous;
+        self.settings = old_settings;
+        self.unavailable_model = old_unavailable_model;
+        return err;
+    };
+    var old_snapshot = self.swapSnapshotTake(next_snapshot);
     const old_override = self.effort_override;
     self.effort_override = true;
     defer self.effort_override = old_override;
@@ -3844,13 +3911,17 @@ pub fn setProvider(self: *Self, next: *Provider, saved_profile: ?Auth.Kind, obse
         self.settings = old_settings;
         self.selected_effort = old_level;
         self.unavailable_model = old_unavailable_model;
+        var discarded = self.swapSnapshotTake(old_snapshot);
+        discarded.deinit(self.gpa);
+        self.syncScopedRoutes() catch {};
     };
-    self.applyModelLimits(self.modelMetadata(next.model));
+    try self.syncScopedRoutes();
+    self.applyModelLimits(if (self.snapshot.model) |*m| m else null);
     if (self.settings.context_window <= self.settings.reserve_tokens) return error.InvalidContextSettings;
     if (try self.thinkingProfile()) |profile| {
         if (old_level) |level| {
             self.selected_effort = try profile.clamp(level);
-            self.settings.reasoning_effort = try profile.wire(self.selected_effort.?);
+            self.settings.reasoning_effort = try self.ownEffort(try profile.wire(self.selected_effort.?));
         } else try self.resolveEffort(null);
     } else try self.resolveEffort(null);
     const candidate = try self.openGateway();
@@ -3886,6 +3957,10 @@ pub fn setProvider(self: *Self, next: *Provider, saved_profile: ?Auth.Kind, obse
             self.settings = old_settings;
             self.selected_effort = old_level;
             self.unavailable_model = old_unavailable_model;
+            var discarded = self.swapSnapshotTake(old_snapshot);
+            discarded.deinit(self.gpa);
+            self.syncScopedRoutes() catch {};
+            published = true;
             const restored = self.openGateway() catch {
                 self.selection_healthy = false;
                 return err;
@@ -3903,6 +3978,7 @@ pub fn setProvider(self: *Self, next: *Provider, saved_profile: ?Auth.Kind, obse
         };
     }
     published = true;
+    old_snapshot.deinit(self.gpa);
     self.selection_healthy = true;
     self.metadata() catch |err| {
         self.selection_healthy = false;
@@ -3933,15 +4009,21 @@ pub fn setModel(self: *Self, name: []const u8, observed: ?registry.Model) !void 
     const old_settings = self.settings;
     const old_level = self.selected_effort;
     self.provider.model = try self.a.dupe(u8, name);
-    errdefer {
+    const next_snapshot = self.bindSnapshot(observed) catch |err| {
+        self.provider.model = old_model;
+        return err;
+    };
+    var old_snapshot = self.swapSnapshotTake(next_snapshot);
+    var committed = false;
+    errdefer if (!committed) {
         self.provider.model = old_model;
         self.settings = old_settings;
         self.selected_effort = old_level;
-    }
-    self.settings.selected_metadata = if (observed) |entry| try registry.cloneModel(self.a, entry) else null;
-    self.settings.selected_metadata_live = observed != null;
-    const entry = self.modelMetadata(name);
-    if (self.settings.strict_registry) if (entry) |model_entry| {
+        var discarded = self.swapSnapshotTake(old_snapshot);
+        discarded.deinit(self.gpa);
+    };
+    const entry = if (self.snapshot.model) |*m| m else null;
+    if (self.settings.strict_provider_id != null) if (entry) |model_entry| {
         if (!(observed != null and model_entry.transports.len == 0) and !model_entry.supports(if (self.provider.protocol == .codex) "openai-codex-responses" else "openai-responses")) return error.UnsupportedRegistryApi;
     };
     if (self.settings.registry != null or entry != null) {
@@ -3952,9 +4034,12 @@ pub fn setModel(self: *Self, name: []const u8, observed: ?registry.Model) !void 
     if (profile != null and old_level != null) {
         const level = try profile.?.clamp(old_level.?);
         self.selected_effort = level;
-        self.settings.reasoning_effort = try profile.?.wire(level);
+        self.settings.reasoning_effort = try self.ownEffort(try profile.?.wire(level));
     } else try self.resolveEffort(null);
     try self.commitSelection(.model, old_model, old_settings, old_level);
+    committed = true;
+    old_snapshot.deinit(self.gpa);
+    try self.syncScopedRoutes();
 }
 
 fn setVisibleInvocation(self: *Self, id: ?[]const u8) !void {
@@ -4960,8 +5045,15 @@ fn bindScopedModel(self: *Self, a: std.mem.Allocator, conversation: []const u8, 
     const chosen = (try decodeSelection(a, if (requested == .null) original else requested)) orelse return null;
     const previous = if (current == .object) current else if (inherited) |saved| j.get(j.get(saved.value, "session"), "config") else .null;
     var config = try j.copy(a, if (previous == .object) previous else self.scoped_defaults);
+    const info = self.scoped_routes.modelInfo(chosen);
     if (previous != .object or !j.equal(j.get(original, "id"), chosen.id)) {
-        const limits = registry.selection.limits(self.scopedModelMetadata(chosen), self.scoped_limit_overrides, .{
+        const info_model: ?registry.Model = if (info) |m| .{
+            .id = chosen.model,
+            .name = chosen.model,
+            .context_window = m.context_window,
+            .max_output_tokens = m.max_output_tokens,
+        } else null;
+        const limits = registry.selection.limits(if (info_model) |*m| m else null, self.scoped_limit_overrides, .{
             .context_window = j.number(j.get(config, "context_window")),
             .max_output_tokens = std.math.cast(u32, j.number(j.get(config, "max_output_tokens"))) orelse return error.InvalidContextSettings,
         });
@@ -4972,7 +5064,7 @@ fn bindScopedModel(self: *Self, a: std.mem.Allocator, conversation: []const u8, 
     try config.object.put(a, "model", j.string(chosen.model));
     try config.object.put(a, "reasoning_effort", try j.value(a, chosen.reasoning_effort));
     try config.object.put(a, "thinking_level", j.string(chosen.thinking_level));
-    const profile = if (self.settings.thinking_levels) |list| try thinking.fromList(list) else if (self.scopedModelMetadata(chosen)) |entry| try entry.thinkingProfile() else null;
+    const profile = if (self.settings.thinking_levels) |list| try thinking.fromList(list) else if (info) |m| m.thinking else null;
     try config.object.put(a, "thinking_levels", try j.value(a, try thinkingLevels(a, profile)));
     const selection = try j.value(a, chosen);
     try payload.object.put(a, "config", config);
@@ -5020,13 +5112,9 @@ fn inheritedSettings(self: *Self, conversation: []const u8) !agent.JsonDocument 
     return self.gateway.readContext(self.worker.?, self.gpa);
 }
 
-fn scopedModelMetadata(self: *const Self, selection: ModelSelection) ?*const registry.Model {
-    return selectedModelMetadata(self.scoped_routes.providersNow(), selection);
-}
-
-fn selectionImageLimits(self: *const Self, a: std.mem.Allocator, value: Value) !ImageProcessing.Limits {
+fn selectionImageLimits(self: *Self, a: std.mem.Allocator, value: Value) !ImageProcessing.Limits {
     const selection = (try decodeSelection(a, value)) orelse return .{};
-    return .forModel(self.scopedModelMetadata(selection));
+    return .forResize(if (self.scoped_routes.modelInfo(selection)) |info| info.image_resize else null);
 }
 
 fn selectedModelMetadata(providers: []const registry.Provider, selection: ModelSelection) ?*const registry.Model {

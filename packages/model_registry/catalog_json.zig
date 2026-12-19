@@ -7,7 +7,7 @@ pub fn config(a: Allocator, value: types.Config) ![]u8 {
     const Root = struct {
         version: u32,
         override_scope: ?[]const u8 = null,
-        providers: []types.Provider,
+        providers: []const types.Provider,
     };
     const root: Root = .{
         .version = value.version,

@@ -36,7 +36,7 @@ pub fn serviceFor(id: []const u8) ?Service {
 
 /// Choose a direct native service when it is the only configured credential.
 /// Explicit provider/model settings always win. No aggregator fallback is implicit.
-pub fn environmentProvider(catalog: *const registry.Registry, env: *std.process.Environ.Map, explicit: ?[]const u8) !?*const registry.Provider {
+pub fn environmentProvider(catalog: *registry.Registry, env: *std.process.Environ.Map, explicit: ?[]const u8) !?*const registry.Provider {
     const id = explicit orelse blk: {
         const openai_key = env.get("OPENAI_API_KEY") != null or env.get("OPENAI_ACCESS_TOKEN") != null;
         if (openai_key) return null;

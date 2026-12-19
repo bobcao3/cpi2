@@ -81,9 +81,8 @@ pub const Scope = struct {
     /// Controller. Every old async owner was joined by close() above.
     fn reset(scope: *Scope, io: Io) void {
         const a = scope.discovery.a;
-        const fresh_for = scope.discovery.policy.fresh_for;
-        const retry_after = scope.discovery.policy.retry_after;
-        const parallelism = scope.discovery.policy.parallelism;
+        const discovery_policy = scope.discovery.policy;
+        const catalog_policy = scope.catalog_refresh.policy;
         const ui_wake = scope.ui_wake;
         scope.* = .{
             .tasks = .{ .io = io },
@@ -94,13 +93,13 @@ pub const Scope = struct {
                 .a = a,
                 .io = io,
                 .wake = .{ .context = ui_wake, .notify = UiWake.notifyContext },
-                .policy = .{ .fresh_for = fresh_for, .retry_after = retry_after, .parallelism = parallelism },
+                .policy = discovery_policy,
             },
             .catalog_refresh = .{
                 .a = a,
                 .io = io,
                 .wake = .{ .context = ui_wake, .notify = UiWake.notifyContext },
-                .policy = .{ .fresh_for = fresh_for, .retry_after = retry_after, .parallelism = parallelism },
+                .policy = catalog_policy,
             },
         };
         scope.warnings = scope.warning_queue.sink();
@@ -123,13 +122,13 @@ pub fn attach(self: *Self, a: Allocator, wake: *UiWake) *Scope {
             .a = a,
             .io = io,
             .wake = .{ .context = wake, .notify = UiWake.notifyContext },
-            .policy = .{ .fresh_for = .fromSeconds(300), .retry_after = .fromSeconds(30), .parallelism = 4 },
+            .policy = .{ .retry_after = .fromSeconds(30), .parallelism = 4 },
         },
         .catalog_refresh = .{
             .a = a,
             .io = io,
             .wake = .{ .context = wake, .notify = UiWake.notifyContext },
-            .policy = .{ .fresh_for = .fromSeconds(300), .retry_after = .fromSeconds(30), .parallelism = 4 },
+            .policy = .{ .retry_after = .fromSeconds(30), .parallelism = 4 },
         },
     };
     self.scope.?.warnings = self.scope.?.warning_queue.sink();
@@ -207,11 +206,9 @@ fn copyRoute(a: Allocator, settings: *Controller.Settings, old: *Controller, pre
     if (try Controller.resolveSavedSessionRoute(a, settings, previous)) |provider| return provider;
     settings.context_window = old.settings.context_window;
     settings.max_output_tokens = old.settings.max_output_tokens;
-    settings.registry_provider = old.settings.registry_provider;
-    settings.strict_registry = old.settings.strict_registry;
+    settings.strict_provider_id = if (old.settings.strict_provider_id) |id| try a.dupe(u8, id) else null;
     settings.saved_profile = old.settings.saved_profile;
-    settings.selected_metadata = if (old.settings.selected_metadata) |metadata| try registry.cloneModel(a, metadata) else null;
-    settings.selected_metadata_live = old.settings.selected_metadata_live;
+    settings.initial_live_metadata = if (old.snapshot.live) if (old.snapshot.model) |metadata| try registry.cloneModel(a, metadata) else null else null;
     settings.reasoning_effort = if (old.settings.reasoning_effort) |wire| try a.dupe(u8, wire) else null;
     const provider = try a.create(Controller.Provider);
     provider.* = try old.providerSnapshot(a);

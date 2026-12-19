@@ -1859,7 +1859,7 @@ const App = struct {
         try routes.appendSlice(a, configured);
         if (self.dialog) |dialog| if (dialog.record.token.len != 0 and (dialog.step == .models or dialog.step == .custom)) {
             const pending = try Auth.cloneRecord(a, dialog.record);
-            var target: ModelRoutes.Target = .{ .record = pending, .source = .pending, .reference = if (catalog) |c| c.endpoint(pending.base_url) else null };
+            var target: ModelRoutes.Target = .{ .record = pending, .source = .pending, .reference_id = if (catalog) |c| if (c.endpoint(pending.base_url)) |p| try a.dupe(u8, p.id) else null else null };
             target.setDiscoveryAccount(self.auth.environment);
             for (routes.items) |*route| {
                 if (!ModelRoutes.same(route.record, pending)) continue;
@@ -1869,7 +1869,7 @@ const App = struct {
             } else try routes.append(a, target);
         };
         const targets = try a.alloc(registry.discovery.Target, routes.items.len);
-        for (routes.items, targets) |route, *target| target.* = route.discovery();
+        for (routes.items, targets) |route, *target| target.* = route.discovery(catalog);
         try self.scope.discovery.reconcile(targets);
         self.routes_arena.deinit();
         self.routes_arena = next;
@@ -1885,11 +1885,11 @@ const App = struct {
         var seen: std.StringHashMapUnmanaged(void) = .empty;
         const catalog = self.controller.settings.registry orelse return;
         for (self.model_routes) |route| {
-            const reference = route.reference orelse continue;
-            if (!registry.providers.hasPublicCatalog(reference.id)) continue;
-            if (catalog.find(reference.id) == null) continue;
-            if ((try seen.getOrPut(a, reference.id)).found_existing) continue;
-            try targets.append(a, .{ .provider_id = reference.id });
+            const id = route.reference_id orelse continue;
+            if (!registry.providers.hasPublicCatalog(id)) continue;
+            if (catalog.find(id) == null) continue;
+            if ((try seen.getOrPut(a, id)).found_existing) continue;
+            try targets.append(a, .{ .provider_id = id });
         }
         for (registry.providers.definitions) |definition| {
             if (!registry.providers.hasPublicCatalog(definition.id)) continue;
@@ -1945,7 +1945,7 @@ const App = struct {
         var scratch: std.heap.ArenaAllocator = .init(self.a);
         defer scratch.deinit();
         const a = scratch.allocator();
-        const choices = try ModelChoices.project(a, self.model_routes, &self.scope.discovery, pending_only);
+        const choices = try ModelChoices.project(a, self.controller.settings.registry, self.model_routes, &self.scope.discovery, pending_only);
         const labels = try a.alloc([]const u8, choices.len);
         for (choices, labels) |choice, *label| label.* = choice.label;
         try dialog.setModels(labels);
@@ -2013,7 +2013,7 @@ const App = struct {
                 .model => {
                     try self.syncAuth();
                     _ = try self.syncRoutes();
-                    const choices = try ModelChoices.project(a, self.model_routes, &self.scope.discovery, false);
+                    const choices = try ModelChoices.project(a, self.controller.settings.registry, self.model_routes, &self.scope.discovery, false);
                     for (choices) |choice| {
                         const search = try std.fmt.allocPrint(a, "{s} {s} {s} {s} {s} {s}", .{
                             choice.model_id,
@@ -2207,6 +2207,7 @@ const App = struct {
                 const logout = self.dialog.?.step == .logout;
                 try self.auth.forget(kind);
                 if (kind == .openai and self.controller.settings.saved_profile == kind) self.controller.settings.saved_profile = null;
+                self.controller.syncScopedRoutes() catch |err| self.reportError(err);
                 self.closeDialog();
                 self.routes_dirty = true;
                 if (logout) {
@@ -2221,7 +2222,7 @@ const App = struct {
             .select_model => |name| {
                 var scratch: std.heap.ArenaAllocator = .init(self.a);
                 defer scratch.deinit();
-                const choices = try ModelChoices.project(scratch.allocator(), self.model_routes, &self.scope.discovery, self.dialog.?.record.token.len != 0);
+                const choices = try ModelChoices.project(scratch.allocator(), self.controller.settings.registry, self.model_routes, &self.scope.discovery, self.dialog.?.record.token.len != 0);
                 const choice = (try ModelChoices.lookup(choices, name)) orelse return error.UnknownRegistryModel;
                 try self.acceptChoice(choice);
             },
@@ -2250,6 +2251,7 @@ const App = struct {
             return;
         }
         try self.auth.reload();
+        self.controller.syncScopedRoutes() catch |err| self.reportError(err);
         try dialog.copyRecord(job.result.?);
         dialog.step = .models;
         dialog.authorization_saved = true;
@@ -3588,7 +3590,7 @@ const App = struct {
             .context_window = if (self.auth.configured) self.controller.settings.context_window else 0,
             .auto_compact = self.controller.runPolicy().auto_compact,
             .model = if (self.auth.configured) self.model else "no-model",
-            .provider = if (self.auth.configured and ModelChoices.hasMultipleProviders(self.model_routes, &self.scope.discovery)) provider.id else null,
+            .provider = if (self.auth.configured and ModelChoices.hasMultipleProviders(self.controller.settings.registry, self.model_routes, &self.scope.discovery)) provider.id else null,
             .thinking = self.controller.selected_effort,
             .subscription = self.auth.configured and provider.subscription,
         });

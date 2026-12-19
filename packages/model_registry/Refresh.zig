@@ -12,9 +12,12 @@ policy: Policy,
 loader: Loader = .{},
 targets: []const discovery.Target = &.{},
 entries: []Entry = &.{},
+/// Owns a copy of every reference provider the entries point at, so a catalog
+/// publication cannot invalidate a busy or completed listing. Replaced whole
+/// on reconcile, so a failed reconcile leaves the previous one usable.
+references: ?*std.heap.ArenaAllocator = null,
 
 pub const Policy = struct {
-    fresh_for: Io.Duration,
     retry_after: Io.Duration,
     parallelism: usize,
 };
@@ -49,10 +52,16 @@ fn key(target: discovery.Target) Key {
 
 const Entry = struct {
     key: ?Key,
+    // No deadline after success; trigger or a new target schedules another fetch.
     due: ?Io.Timestamp = null,
     start_failure: ?anyerror = null,
     pending: ?*Job = null,
     result: ?*Job = null,
+    /// Owned by `Refresh.references`.
+    reference: ?*const registry.Provider = null,
+    /// Identity of `reference`, so a listing derived from different reference
+    /// metadata is not reused.
+    reference_key: ?[32]u8 = null,
 
     fn deinit(self: Entry, a: Allocator, io: Io) void {
         if (self.pending) |job| job.destroy(a, io);
@@ -67,7 +76,7 @@ const Job = struct {
     done: Io.Event = .unset,
     listing: registry.discovery.Listing = .{ .models = &.{} },
 
-    fn start(self: *Self, target: discovery.Target) !*Job {
+    fn start(self: *Self, target: discovery.Target, reference: ?*const registry.Provider) !*Job {
         const job = try self.a.create(Job);
         errdefer self.a.destroy(job);
         job.* = .{ .arena = .init(self.a) };
@@ -82,12 +91,12 @@ const Job = struct {
             .account_id = if (record.account_id) |id| try a.dupe(u8, id) else null,
         };
         errdefer std.crypto.secureZero(u8, @constCast(owned.token));
-        const reference = if (target.reference) |source| blk: {
+        const copied = if (reference) |source| blk: {
             const copy = try a.create(registry.Provider);
             copy.* = try @import("ownership.zig").provider(a, source.*);
             break :blk copy;
         } else null;
-        job.future = try self.io.concurrent(run, .{ job, self.io, discovery.Target{ .route = owned, .reference = reference }, self.wake, self.loader });
+        job.future = try self.io.concurrent(run, .{ job, self.io, discovery.Target{ .route = owned, .reference = copied }, self.wake, self.loader });
         return job;
     }
 
@@ -126,37 +135,103 @@ const Job = struct {
 };
 
 /// Joins workers; callback contexts must remain valid until this returns.
-pub fn deinit(self: *Self) void {
+/// Join every worker and release the cache, keeping the reference arena for
+/// reuse.
+fn clear(self: *Self) void {
     for (self.entries) |entry| entry.deinit(self.a, self.io);
     self.a.free(self.entries);
     self.entries = &.{};
     self.targets = &.{};
 }
 
+pub fn deinit(self: *Self) void {
+    self.clear();
+    if (self.references) |arena| {
+        arena.deinit();
+        self.a.destroy(arena);
+        self.references = null;
+    }
+}
+
 /// Transfer in-flight work and cache entries only for unchanged credentials and
 /// reference data. Borrow the immutable target array and providers until the
 /// next successful reconciliation or deinit. Workers own independent copies.
 pub fn reconcile(self: *Self, targets: []const discovery.Target) !void {
+    // Build the replacement before touching the installed one, so a failure
+    // leaves every current entry and its reference copy intact.
+    const arena_state = try self.a.create(std.heap.ArenaAllocator);
+    errdefer self.a.destroy(arena_state);
+    arena_state.* = .init(self.a);
+    errdefer arena_state.deinit();
+    const arena = arena_state.allocator();
     const next = try self.a.alloc(Entry, targets.len);
+    errdefer self.a.free(next);
+    const now = Io.Timestamp.now(self.io, .awake);
     for (targets, next) |target, *entry| {
         const identity = key(target);
-        entry.* = .{ .key = identity };
-        for (self.entries, self.targets) |*old, previous| {
+        entry.* = .{ .key = identity, .due = now };
+        if (target.reference) |source| {
+            const copy = try arena.create(registry.Provider);
+            copy.* = try @import("ownership.zig").provider(arena, source.*);
+            entry.reference = copy;
+            entry.reference_key = referenceKey(copy);
+        }
+        for (self.entries) |*old| {
             const previous_key = old.key orelse continue;
-            if (previous.reference == target.reference and std.mem.eql(u8, &previous_key, &identity)) {
-                entry.* = old.*;
-                old.* = .{ .key = null };
-                break;
-            }
+            if (old.reference_key != null and entry.reference_key != null) {
+                if (!std.mem.eql(u8, &old.reference_key.?, &entry.reference_key.?)) continue;
+            } else if ((old.reference_key == null) != (entry.reference_key == null)) continue;
+            if (!std.mem.eql(u8, &previous_key, &identity)) continue;
+            entry.pending = old.pending;
+            entry.result = old.result;
+            entry.due = old.due;
+            entry.start_failure = old.start_failure;
+            old.* = .{ .key = null };
+            break;
         }
     }
-    self.deinit();
+    const previous = self.references;
+    self.clear();
     self.targets = targets;
     self.entries = next;
+    self.references = arena_state;
+    if (previous) |old| {
+        old.deinit();
+        self.a.destroy(old);
+    }
+}
+
+/// A hash of the reference data a listing was derived from. Reference pointers
+/// change on every catalog generation, so identity has to come from content.
+fn referenceKey(provider: *const registry.Provider) [32]u8 {
+    var hash = std.crypto.hash.sha2.Sha256.init(.{});
+    for ([_][]const u8{ provider.id, provider.name, provider.base_url, provider.api_key_env, provider.source_url orelse "" }) |part| {
+        hash.update(std.mem.asBytes(&part.len));
+        hash.update(part);
+    }
+    for (provider.models) |model| {
+        for ([_][]const u8{ model.id, model.name, model.source_url orelse "" }) |part| {
+            hash.update(std.mem.asBytes(&part.len));
+            hash.update(part);
+        }
+        for ([_]u64{ model.context_window orelse 0, model.max_output_tokens orelse 0 }) |number| {
+            hash.update(std.mem.asBytes(&number));
+        }
+        for (model.transports) |transport| {
+            hash.update(std.mem.asBytes(&transport.len));
+            hash.update(transport);
+        }
+        for (model.reasoning_efforts) |effort| {
+            hash.update(std.mem.asBytes(&effort.len));
+            hash.update(effort);
+        }
+    }
+    return hash.finalResult();
 }
 
 /// Request an immediate fetch and discard cached listings for the next advance.
 pub fn trigger(self: *Self) void {
+    const now = Io.Timestamp.now(self.io, .awake);
     for (self.entries) |*entry| {
         if (entry.pending) |job| {
             job.destroy(self.a, self.io);
@@ -166,14 +241,14 @@ pub fn trigger(self: *Self) void {
             job.destroy(self.a, self.io);
             entry.result = null;
         }
-        entry.due = null;
+        entry.due = now;
         entry.start_failure = null;
     }
 }
 
 pub const Update = struct { changed: bool = false, deadline: ?Io.Timestamp = null };
 
-/// A healthy empty list gets the same lifetime as any other successful result.
+/// A successful list, even if empty, needs no timed refresh.
 pub fn advance(self: *Self, warnings: registry.SizeSink) Update {
     const now = Io.Timestamp.now(self.io, .awake);
     var update: Update = .{};
@@ -190,19 +265,18 @@ pub fn advance(self: *Self, warnings: registry.SizeSink) Update {
         entry.result = job;
         entry.pending = null;
         entry.start_failure = null;
-        entry.due = now.addDuration(if (job.listing.fallback_reason == null) self.policy.fresh_for else self.policy.retry_after);
+        entry.due = if (job.listing.fallback_reason == null) null else now.addDuration(self.policy.retry_after);
         update.changed = true;
     }
     while (running < @max(1, self.policy.parallelism)) {
         const index = self.nextDue() orelse break;
         const entry = &self.entries[index];
-        if (entry.due) |due| {
-            if (now.compare(.lt, due)) {
-                update.deadline = due;
-                break;
-            }
+        const due = entry.due.?;
+        if (now.compare(.lt, due)) {
+            update.deadline = due;
+            break;
         }
-        entry.pending = Job.start(self, self.targets[index]) catch |err| {
+        entry.pending = Job.start(self, self.targets[index], entry.reference) catch |err| {
             if (entry.result) |previous| previous.destroy(self.a, self.io);
             entry.result = null;
             entry.start_failure = err;
@@ -221,7 +295,7 @@ fn nextDue(self: *const Self) ?usize {
     var best: ?usize = null;
     for (self.entries, 0..) |entry, index| {
         if (entry.pending != null) continue;
-        const due = entry.due orelse return index;
+        const due = entry.due orelse continue;
         if (best == null or due.compare(.lt, self.entries[best.?].due.?)) best = index;
     }
     return best;
@@ -233,7 +307,7 @@ pub fn offer(self: *const Self, index: usize) ?discovery.Listing {
     const entry = self.entries[index];
     const listing: discovery.Listing = if (entry.result) |job| job.listing else .{ .models = &.{}, .fallback_reason = entry.start_failure };
     if (listing.fallback_reason) |err| {
-        return .{ .models = if (self.targets[index].reference) |p| p.models else &.{}, .fallback_reason = err };
+        return .{ .models = if (entry.reference) |p| p.models else &.{}, .fallback_reason = err };
     }
     return if (entry.result != null) listing else null;
 }

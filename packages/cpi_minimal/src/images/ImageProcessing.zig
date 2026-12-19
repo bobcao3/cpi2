@@ -16,12 +16,16 @@ pub const Limits = struct {
     jpeg_quality: u8 = 80,
 
     pub fn forModel(model: ?*const @import("model_registry").Model) Limits {
+        return forResize(if (model) |m| m.image_resize else null);
+    }
+
+    pub fn forResize(profile: ?@import("model_registry").ImageResize) Limits {
         var limits: Limits = .{};
-        const profile = (model orelse return limits).image_resize orelse return limits;
-        limits.max_width = profile.max_width orelse limits.max_width;
-        limits.max_height = profile.max_height orelse limits.max_height;
-        if (profile.max_bytes) |bytes| limits.max_base64 = std.math.cast(usize, bytes) orelse std.math.maxInt(usize);
-        limits.jpeg_quality = profile.jpeg_quality orelse limits.jpeg_quality;
+        const value = profile orelse return limits;
+        limits.max_width = value.max_width orelse limits.max_width;
+        limits.max_height = value.max_height orelse limits.max_height;
+        if (value.max_bytes) |bytes| limits.max_base64 = std.math.cast(usize, bytes) orelse std.math.maxInt(usize);
+        limits.jpeg_quality = value.jpeg_quality orelse limits.jpeg_quality;
         return limits;
     }
 };

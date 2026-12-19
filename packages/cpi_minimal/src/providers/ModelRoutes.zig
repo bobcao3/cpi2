@@ -7,7 +7,7 @@ const registry = @import("model_registry");
 pub const Source = enum { environment, saved, current, pending };
 pub const Target = struct {
     record: Auth.Record,
-    reference: ?*const registry.Provider,
+    reference_id: ?[]const u8 = null,
     source: Source,
     account_id: ?[]const u8 = null,
 
@@ -19,10 +19,11 @@ pub const Target = struct {
         if (self.isFireworks()) self.account_id = if (environment) |env| env.get("FIREWORKS_ACCOUNT_ID") orelse "fireworks" else "fireworks";
     }
 
-    pub fn discovery(self: Target) registry.discovery.Target {
+    pub fn discovery(self: Target, catalog: ?*const registry.Registry) registry.discovery.Target {
         const r = self.record;
         const kind: registry.discovery.Kind = if (self.isFireworks()) .fireworks else if (r.kind == .openai) .codex else .standard;
-        return .{ .reference = self.reference, .route = .{ .base_url = r.base_url, .kind = kind, .token = r.token, .account_id = if (kind == .fireworks) self.account_id else r.account_id } };
+        const reference = if (self.reference_id) |id| if (catalog) |c| c.find(id) else null else null;
+        return .{ .reference = reference, .route = .{ .base_url = r.base_url, .kind = kind, .token = r.token, .account_id = if (kind == .fireworks) self.account_id else r.account_id } };
     }
 };
 
@@ -35,7 +36,7 @@ pub fn sameEndpoint(a: []const u8, b: []const u8) bool {
 
 /// Endpoint overrides are bound to the selected credential, not applied to
 /// other providers that happen to be discoverable in the same harness.
-pub fn selectedEndpoint(store: *const Auth.Store, provider: registry.Provider) []const u8 {
+pub fn selectedEndpoint(store: *const Auth.Store, provider: anytype) []const u8 {
     const generic = std.mem.eql(u8, provider.api_key_env, "OPENAI_API_KEY");
     const environment_base = if (generic) (if (store.environment) |env| env.get("OPENAI_BASE_URL") else null) else null;
     return store.base_url_override orelse environment_base orelse provider.base_url;
@@ -98,11 +99,14 @@ pub fn collect(a: std.mem.Allocator, catalog: ?*const registry.Registry, store: 
 fn add(a: std.mem.Allocator, targets: *std.ArrayList(Target), catalog: ?*const registry.Registry, only: ?*const registry.Provider, r: Auth.Record, source: Source, hint: ?*const registry.Provider) !void {
     if (r.token.len == 0 or r.token[0] == '!' or std.mem.eql(u8, r.token, "unconfigured")) return;
     const reference = hint orelse (if (catalog) |c| c.endpoint(r.base_url) else null);
-    if (only) |p| if (reference != p) return;
+    if (only) |p| if (reference == null or !std.mem.eql(u8, reference.?.id, p.id)) return;
+    const ref_id = if (reference) |p| p.id else null;
     for (targets.items) |*t| if (same(t.record, r)) {
-        if (t.reference == null) t.reference = reference;
+        if (t.reference_id == null) if (ref_id) |id| {
+            t.reference_id = try a.dupe(u8, id);
+        };
         if (std.mem.eql(u8, t.record.model, "unconfigured")) t.record.model = r.model;
         return;
     };
-    try targets.append(a, .{ .record = r, .reference = reference, .source = source });
+    try targets.append(a, .{ .record = r, .reference_id = if (ref_id) |id| try a.dupe(u8, id) else null, .source = source });
 }

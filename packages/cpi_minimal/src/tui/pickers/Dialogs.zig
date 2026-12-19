@@ -112,11 +112,13 @@ pub fn begin(self: *Self, kind: Auth.Kind, controller: *Controller) !Action {
     if (kind == .deepseek or kind == .fireworks) {
         self.record.base_url = if (kind == .deepseek) "https://api.deepseek.com" else "https://api.fireworks.ai/inference/v1";
         if (controller.settings.registry) |registry| {
+            // This dialog outlives the generation it reads, so the chosen ID is
+            // copied rather than borrowed from the catalog.
             for (registry.providers()) |entry| {
                 if (!std.mem.eql(u8, std.mem.trimEnd(u8, entry.base_url, "/"), self.record.base_url)) continue;
                 for (entry.models) |model| {
                     if (!model.supports("openai-responses")) continue;
-                    self.record.model = model.id;
+                    self.record.model = try self.copy(model.id);
                     break;
                 }
             }

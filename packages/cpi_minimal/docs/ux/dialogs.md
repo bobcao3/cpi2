@@ -59,11 +59,12 @@ confirmation.
 
 Startup, session and queue resume, turn completion, and model Tab completion
 schedule or reuse asynchronous discovery. Requests are coalesced per credential
-and endpoint; an open TUI refreshes successful lists after five minutes and
-retries failures after 30 seconds. `/model`, `/model <id>`, and Tab use the same
-snapshots. While a route has no result, the picker shows the current registry/reference
-choices and updates when the listing, fallback, or registry refresh completes;
-Tab can use the same choices. A successful empty list stays empty. Selecting a
+and endpoint. Successful lists and public catalogs are not refreshed on a timer;
+opening the model picker triggers a refresh. Failures are retried after 30
+seconds. `/model`, `/model <id>`, and Tab use the same snapshots. While a route
+has no result, the picker shows the current registry/reference choices and
+updates when the listing, fallback, or registry refresh completes; Tab can use
+the same choices. A successful empty list stays empty. Selecting a
 live model applies its reported metadata to that selection; background updates
 do not change an in-progress turn, but update registry metadata and model menus.
 

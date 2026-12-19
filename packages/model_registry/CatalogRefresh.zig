@@ -1,4 +1,10 @@
 //! Refresh public catalog snapshots without importing account membership.
+//!
+//! The registry owns the merge: a fetched provider replaces public provider
+//! route and listing data, and retains user documents or harness injections.
+//! This module only schedules fetches and applies completed results on the
+//! caller's thread.
+
 const std = @import("std");
 const registry = @import("root.zig");
 const providers = @import("providers.zig");
@@ -7,7 +13,6 @@ const Allocator = std.mem.Allocator;
 const Self = @This();
 
 pub const Policy = struct {
-    fresh_for: Io.Duration,
     retry_after: Io.Duration,
     parallelism: usize,
 };
@@ -29,6 +34,7 @@ entries: []Entry = &.{},
 
 const Entry = struct {
     id: []const u8,
+    // No deadline after success; trigger or a new target schedules another fetch.
     due: ?Io.Timestamp = null,
     pending: ?*Job = null,
     last_failure: ?anyerror = null,
@@ -86,12 +92,13 @@ pub fn reconcile(self: *Self, targets: []const Target) !void {
         for (next.items) |entry| self.a.free(entry.id);
         next.deinit(self.a);
     }
+    const now = Io.Timestamp.now(self.io, .awake);
     outer: for (targets) |target| {
         const id = target.provider_id;
         if (!providers.hasPublicCatalog(id)) continue;
         for (next.items) |entry| if (std.mem.eql(u8, entry.id, id)) continue :outer;
         try next.ensureUnusedCapacity(self.a, 1);
-        next.appendAssumeCapacity(.{ .id = try self.a.dupe(u8, id) });
+        next.appendAssumeCapacity(.{ .id = try self.a.dupe(u8, id), .due = now });
     }
     const entries = try next.toOwnedSlice(self.a);
     for (entries) |*entry| {
@@ -108,27 +115,36 @@ pub fn reconcile(self: *Self, targets: []const Target) !void {
     self.entries = entries;
 }
 
-/// Request an immediate fetch on the next advance, including for targets that
-/// are still fresh.
+/// Request a fetch on the next advance, including for already loaded catalogs.
 pub fn trigger(self: *Self) void {
+    const now = Io.Timestamp.now(self.io, .awake);
     for (self.entries) |*entry| {
         if (entry.pending) |job| {
             job.destroy(self.a, self.io);
             entry.pending = null;
         }
-        entry.due = null;
+        entry.due = now;
         entry.last_failure = null;
     }
 }
 
 pub const Update = struct { changed: bool = false, failures: usize = 0, deadline: ?Io.Timestamp = null };
 
-/// Apply completed fetches to `catalog` and schedule due work. All registry
-/// mutation happens on the caller's thread.
+/// Apply every completed fetch in one new generation, then schedule due work.
+/// All registry mutation happens on the caller's thread.
 pub fn advance(self: *Self, catalog: *registry.Registry, warnings: registry.SizeSink) Update {
     const now = Io.Timestamp.now(self.io, .awake);
     var update: Update = .{};
     var running: usize = 0;
+
+    // A fetched provider borrows its job's arena, so the job outlives the merge
+    // that copies it into the new generation.
+    var completed: std.ArrayListUnmanaged(*Job) = .empty;
+    defer completed.deinit(self.a);
+    const Queued = struct { provider: registry.Provider, entry: *Entry };
+    var queued: std.ArrayListUnmanaged(Queued) = .empty;
+    defer queued.deinit(self.a);
+
     for (self.entries) |*entry| {
         const job = entry.pending orelse continue;
         if (!job.done.isSet()) {
@@ -138,31 +154,61 @@ pub fn advance(self: *Self, catalog: *registry.Registry, warnings: registry.Size
         job.future.await(self.io);
         job.warnings.deliver(warnings);
         entry.pending = null;
+        completed.append(self.a, job) catch {
+            // The provider a job fetched borrows its arena, so the job cannot be
+            // destroyed until the merge has copied it.
+            job.destroy(self.a, self.io);
+            entry.last_failure = error.OutOfMemory;
+            entry.due = now.addDuration(self.policy.retry_after);
+            update.failures += 1;
+            continue;
+        };
         if (job.failure) |err| {
             entry.last_failure = err;
             update.failures += 1;
             entry.due = now.addDuration(self.policy.retry_after);
-        } else if (job.provider) |fetched| {
-            if (apply(self.a, catalog, fetched, warnings)) |changed| {
-                entry.last_failure = null;
-                update.changed = update.changed or changed;
-                entry.due = now.addDuration(self.policy.fresh_for);
-            } else |err| {
-                entry.last_failure = err;
-                update.failures += 1;
-                entry.due = now.addDuration(self.policy.retry_after);
-            }
+            continue;
         }
-        job.destroy(self.a, self.io);
+        const provider = job.provider orelse continue;
+        queued.append(self.a, .{ .provider = provider, .entry = entry }) catch {
+            entry.last_failure = error.OutOfMemory;
+            entry.due = now.addDuration(self.policy.retry_after);
+            update.failures += 1;
+        };
     }
+
+    if (queued.items.len != 0) if (self.a.alloc(registry.Provider, queued.items.len)) |batch| {
+        defer self.a.free(batch);
+        for (queued.items, batch) |item, *provider| provider.* = item.provider;
+        if (catalog.refreshProviders(batch, warnings)) |outcome| {
+            for (queued.items) |item| {
+                item.entry.last_failure = null;
+                item.entry.due = null;
+            }
+            if (outcome == .changed) update.changed = true;
+        } else |err| {
+            for (queued.items) |item| {
+                item.entry.last_failure = err;
+                item.entry.due = now.addDuration(self.policy.retry_after);
+            }
+            update.failures += 1;
+        }
+    } else |_| {
+        for (queued.items) |item| {
+            item.entry.last_failure = error.OutOfMemory;
+            item.entry.due = now.addDuration(self.policy.retry_after);
+        }
+        update.failures += 1;
+    };
+    for (completed.items) |job| job.destroy(self.a, self.io);
+
     while (running < @max(1, self.policy.parallelism)) {
         const index = self.nextDue() orelse break;
         const entry = &self.entries[index];
-        if (entry.due) |due| {
-            if (now.compare(.lt, due)) {
-                update.deadline = due;
-                break;
-            }
+        const due = entry.due.?;
+        if (now.compare(.lt, due)) {
+            update.deadline = due;
+            break;
         }
         entry.pending = Job.start(self, entry.id) catch |err| {
             entry.last_failure = err;
@@ -180,41 +226,8 @@ fn nextDue(self: *const Self) ?usize {
     var best: ?usize = null;
     for (self.entries, 0..) |entry, index| {
         if (entry.pending != null) continue;
-        const due = entry.due orelse return index;
+        const due = entry.due orelse continue;
         if (best == null or due.compare(.lt, self.entries[best.?].due.?)) best = index;
     }
     return best;
-}
-
-fn apply(parent: Allocator, catalog: *registry.Registry, fetched: registry.Provider, warnings: registry.SizeSink) !bool {
-    var scratch: std.heap.ArenaAllocator = .init(parent);
-    defer scratch.deinit();
-    const a = scratch.allocator();
-    var merged = fetched;
-    if (catalog.findBase(fetched.id)) |existing| {
-        merged.name = existing.name;
-        merged.base_url = existing.base_url;
-        merged.api_key_env = existing.api_key_env;
-        if (merged.source_url == null) merged.source_url = existing.source_url;
-        // Polling the same content must not publish a new snapshot for its timestamp.
-        merged.retrieved_at = existing.retrieved_at;
-        const models = try a.alloc(registry.Model, fetched.models.len);
-        for (fetched.models, models) |model, *out| {
-            out.* = model;
-            const prior = existing.find(model.id) orelse continue;
-            if (out.name.len == 0 or std.mem.eql(u8, out.name, out.id)) out.name = prior.name;
-            if (out.transports.len == 0) out.transports = prior.transports;
-            if (out.reasoning_efforts.len == 0) out.reasoning_efforts = prior.reasoning_efforts;
-            if (out.context_window == null) out.context_window = prior.context_window;
-            if (out.max_output_tokens == null) out.max_output_tokens = prior.max_output_tokens;
-            if (out.image_resize == null) out.image_resize = prior.image_resize;
-            if (out.source_url == null) out.source_url = prior.source_url;
-            if (out.pricing.input == null) out.pricing.input = prior.pricing.input;
-            if (out.pricing.output == null) out.pricing.output = prior.pricing.output;
-            if (out.pricing.cache_read == null) out.pricing.cache_read = prior.pricing.cache_read;
-            if (out.pricing.cache_write == null) out.pricing.cache_write = prior.pricing.cache_write;
-        }
-        merged.models = models;
-    }
-    return catalog.replaceBaseProviderObserved(merged, warnings);
 }

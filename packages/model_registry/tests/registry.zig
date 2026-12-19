@@ -5,12 +5,17 @@ const sample =
     \\{"version":2,"providers":[{"id":"p","name":"P","base_url":"https://example.test","api_key_env":"","models":[{"id":"m","name":"Café","pricing":{"input":2.5}}]}]}
 ;
 
+fn open(a: std.mem.Allocator) registry.Registry {
+    return registry.Registry.init(a, std.testing.io);
+}
+
 test "JSON registry owns source strings and supplies model defaults" {
     const a = std.testing.allocator;
+    var loaded = open(a);
+    defer loaded.deinit();
     const source = try a.dupe(u8, sample);
     defer a.free(source);
-    var loaded = try registry.Registry.parse(a, source);
-    defer loaded.deinit();
+    try loaded.parse(source);
     @memset(source, 'x');
     const model = loaded.matchEndpoint("https://example.test/", "m").?.find("m").?;
     try std.testing.expectEqualStrings("Café", model.name);
@@ -20,11 +25,12 @@ test "JSON registry owns source strings and supplies model defaults" {
 
 test "scanner reads escaped keys and strings independent of field order" {
     const a = std.testing.allocator;
-    var catalog = try registry.Registry.parse(a,
+    var loaded = open(a);
+    defer loaded.deinit();
+    try loaded.parse(
         \\{"providers":[{"models":[],"id":"p","name":"caf\u00e9","api_key_env":"","base_url":""}],"vers\u0069on":2}
     );
-    defer catalog.deinit();
-    try std.testing.expectEqualStrings("café", catalog.find("p").?.name);
+    try std.testing.expectEqualStrings("café", loaded.find("p").?.name);
 }
 
 fn parse(source: []const u8) !std.json.Parsed(std.json.Value) {
@@ -63,8 +69,9 @@ test "sandbox excludes effect capabilities and stops an infinite loop even insid
 }
 
 fn allocationCase(a: std.mem.Allocator) !void {
-    var loaded = try registry.Registry.parse(a, sample);
+    var loaded = open(a);
     defer loaded.deinit();
+    try loaded.parse(sample);
     try std.testing.expectEqual(@as(?f64, 2.5), loaded.find("p").?.find("m").?.pricing.input);
 }
 
@@ -91,27 +98,30 @@ test "future source effort levels remain data without blocking known picker choi
 }
 
 test "runtime providers cannot carry transport defaults" {
+    const a = std.testing.allocator;
     try std.testing.expect(!@hasField(registry.Provider, "api"));
-    try std.testing.expectError(error.UnknownField, registry.Registry.parse(std.testing.allocator,
+    var loaded = open(a);
+    defer loaded.deinit();
+    try std.testing.expectError(error.UnknownField, loaded.parse(
         \\{"version":2,"providers":[{"id":"p","name":"P","base_url":"","api_key_env":"","api":"openai-responses","models":[]}]}
     ));
 }
 
 test "harness injection survives caller teardown and registry growth" {
     const a = std.testing.allocator;
-    var catalog = try registry.Registry.parse(a, "{\"version\":2,\"providers\":[]}");
+    var catalog = open(a);
     defer catalog.deinit();
     {
         var job: std.heap.ArenaAllocator = .init(a);
         defer job.deinit();
         const j = job.allocator();
         const provider: registry.Provider = .{ .id = try j.dupe(u8, "fixture"), .name = "Fixture", .base_url = "https://fixture.test", .api_key_env = "FIXTURE_KEY", .models = &.{.{ .id = "model", .name = "Model", .transports = &.{"openai-responses"}, .context_window = 4000 }} };
-        try catalog.putProvider(provider);
+        _ = try catalog.putProvider(provider);
     }
     for (0..40) |i| {
         const id = try std.fmt.allocPrint(a, "injected-{d}", .{i});
         defer a.free(id);
-        try catalog.putProvider(.{ .id = id, .name = id, .base_url = "", .api_key_env = "", .models = &.{} });
+        _ = try catalog.putProvider(.{ .id = id, .name = id, .base_url = "", .api_key_env = "", .models = &.{} });
     }
     try std.testing.expectError(error.InvalidModelLimits, catalog.putProvider(.{
         .id = "fixture",
@@ -127,8 +137,9 @@ test "harness injection survives caller teardown and registry growth" {
 
 test "direct DeepSeek environment selection uses framework service and model settings" {
     const a = std.testing.allocator;
-    var catalog = try registry.Registry.bundled(a);
+    var catalog = open(a);
     defer catalog.deinit();
+    try catalog.bundled();
     var env = std.process.Environ.Map.init(a);
     defer env.deinit();
     try env.put("DEEPSEEK_API_KEY", "synthetic-only");
@@ -152,7 +163,9 @@ test "direct DeepSeek environment selection uses framework service and model set
 }
 
 test "bundled JSON catalog loads through public API" {
-    var loaded = try registry.Registry.bundled(std.testing.allocator);
+    const a = std.testing.allocator;
+    var loaded = open(a);
     defer loaded.deinit();
+    try loaded.bundled();
     try std.testing.expect(loaded.providers().len > 1);
 }

@@ -60,6 +60,48 @@ previous installation, run `cpi-model-registry /path/to/models.lua > models.json
 and point `--model-registry` at the result (or install it as the user `models.json`).
 Other configuration files such as `mcp.lua` are unaffected.
 
+## Memory model
+
+`Registry` is a plain single-threaded value owned by the host loop. It holds
+exactly one catalog, materialized into a single exact-size allocation containing
+the provider records, model records, token name slices, and string bytes — so
+persistent memory is linear in the current catalog's size with no retained
+history, no slab/power-of-two rounding, and no reference counts or mutexes.
+
+```text
+Builder (std.heap.ArenaAllocator: source bytes, tokenizer window, temporary
+         records, and merge scratch)
+        -> materialize: one exact-size allocation holding providers, models,
+           token slices, and text bytes
+Registry.catalog -> single Catalog block
+        -> replace: free the previous block immediately after materializing
+```
+
+`std.heap.ArenaAllocator` holds only transient data for one ingest or mutation
+and is freed before returning. Plain borrowed accessors (`providers()`, `find()`,
+`findModel()`, `endpoint()`, `matchEndpoint()`) are host-thread only and valid
+until the next mutation; host code stores IDs or owned copies across mutations,
+and worker threads receive owned copies instead of reading the registry.
+
+### Origins and refresh
+
+There is no stored history of the documents that produced the current state.
+Each provider and model carries an `Origin`:
+
+| Origin     | Written by                                 | Public refresh         |
+| ---------- | ------------------------------------------ | ---------------------- |
+| `base`     | the bundled document and `data/providers/` | replaced by fresh data |
+| `user`     | a user document or `override_scope` layer  | retained               |
+| `injected` | `Registry.putProvider`                     | retained               |
+
+A public refresh replaces a `base` provider's route fields (`name`, `base_url`,
+`api_key_env`, `source_url`, `retrieved_at`) and base model listing, keeps
+`user`/`injected` models, and drops `base` models the listing no longer offers.
+A `user` or `injected` provider is left untouched. Route and metadata updates
+take effect at the next host selection point rather than mid-turn. That is why
+the load APIs take an explicit origin per source: `Registry.loadSources` states
+which documents are public catalog data and which are user overrides.
+
 ## Per-provider data and online refresh
 
 Built-in catalog data is stored as one version 2 JSON document per provider in
@@ -179,8 +221,9 @@ transports.
 ## Shared Zig APIs
 
 ```zig
-var catalog = try registry.Registry.loadMany(allocator, io, paths);
+var catalog = registry.Registry.init(allocator, io);
 defer catalog.deinit();
+try catalog.loadSources(&.{.{ .path = path, .origin = .user }}, true);
 const provider = catalog.find("deepseek").?;
 const model = provider.find("deepseek-flash").?;
 if (model.supports("openai-responses")) {
@@ -191,12 +234,15 @@ if (model.supports("openai-responses")) {
 }
 ```
 
-`Registry.parseMany` accepts raw JSON documents and `Registry.loadMany` accepts
-file paths; both take layers lowest priority first and apply each document's
-`override_scope`. `Registry.serialize` serializes the merged in-memory catalog.
-`CatalogRefresh` owns async online fetch, metadata merge, validation, and
-in-place registry updates; `providers.fetch`/`fetchDocument` perform the
-provider-specific HTTP fetch and conversion.
+`Registry.loadSources` accepts in-memory bytes or file paths with an explicit
+`Origin` per source, ordered lowest priority first, applying each document's
+`override_scope`; `load`, `parse`, `parseUser`, and `bundled` are convenience
+wrappers. `Registry.serialize` and `Registry.serializeScoped` serialize the
+merged in-memory catalog. `CatalogRefresh` owns async online fetch, and applies
+completed public provider updates (route fields and models for `base`-origin
+providers, retaining `user`/`injected` overrides) on the host thread;
+`providers.fetch`/`fetchDocument` perform provider-specific HTTP fetch and
+conversion.
 
 Match on endpoint and model ID, not name alone. See [selection](selection.zig)
 for limit overrides and provider defaults.

@@ -13,10 +13,117 @@ pub const DeferredRoute = struct {
     adapter: transport.DeferredAdapter,
 };
 
+pub const ModelInfo = struct {
+    context_window: ?u64 = null,
+    max_output_tokens: ?u32 = null,
+    image_resize: ?registry.ImageResize = null,
+    thinking: ?agent.thinking.Profile = null,
+};
+
+pub const ModelEntry = struct {
+    id: []const u8,
+    info: ModelInfo,
+};
+
+pub const RouteEntry = struct {
+    id: []const u8,
+    base_url: []const u8,
+    api_key_env: []const u8,
+    models: []const ModelEntry = &.{},
+
+    pub fn findModel(self: RouteEntry, id: []const u8) ?ModelInfo {
+        for (self.models) |entry| if (std.mem.eql(u8, entry.id, id)) return entry.info;
+        return null;
+    }
+};
+
+/// Owned, host-side route and model-limit snapshot shared with worker threads
+/// under `table_mutex`. `api_key_env` stays strictly here, never in VM state.
+pub const RouteTable = struct {
+    arena: ?*std.heap.ArenaAllocator = null,
+    routes: []const RouteEntry = &.{},
+
+    pub fn deinit(self: *RouteTable, gpa: std.mem.Allocator) void {
+        if (self.arena) |arena| {
+            arena.deinit();
+            gpa.destroy(arena);
+        }
+        self.* = .{};
+    }
+
+    pub fn build(
+        gpa: std.mem.Allocator,
+        providers: []const registry.Provider,
+        auth: ?*const Auth.Store,
+        active_base_url: ?[]const u8,
+        extra_provider_id: ?[]const u8,
+    ) !RouteTable {
+        if (providers.len == 0) return .{};
+        const arena_state = try gpa.create(std.heap.ArenaAllocator);
+        errdefer gpa.destroy(arena_state);
+        arena_state.* = .init(gpa);
+        errdefer arena_state.deinit();
+        const a = arena_state.allocator();
+        var list: std.ArrayListUnmanaged(RouteEntry) = .empty;
+        for (providers) |p| {
+            if (!shouldInclude(p, auth, active_base_url, extra_provider_id)) continue;
+            const models = try a.alloc(ModelEntry, p.models.len);
+            for (p.models, models) |m, *out| {
+                out.* = .{
+                    .id = try a.dupe(u8, m.id),
+                    .info = .{
+                        .context_window = m.context_window,
+                        .max_output_tokens = m.max_output_tokens,
+                        .image_resize = m.image_resize,
+                        .thinking = m.thinkingProfile() catch null,
+                    },
+                };
+            }
+            try list.append(a, .{
+                .id = try a.dupe(u8, p.id),
+                .base_url = try a.dupe(u8, p.base_url),
+                .api_key_env = try a.dupe(u8, p.api_key_env),
+                .models = models,
+            });
+        }
+        if (list.items.len == 0) {
+            arena_state.deinit();
+            gpa.destroy(arena_state);
+            return .{};
+        }
+        return .{ .arena = arena_state, .routes = list.items };
+    }
+};
+
+fn shouldInclude(
+    p: registry.Provider,
+    auth: ?*const Auth.Store,
+    active_base_url: ?[]const u8,
+    extra_provider_id: ?[]const u8,
+) bool {
+    const auth_store = auth orelse return true;
+    if (auth_store.environment) |env| {
+        if (p.api_key_env.len != 0 and env.get(p.api_key_env) != null) return true;
+    }
+    if (auth_store.environment_provider_id) |id| {
+        if (std.mem.eql(u8, id, p.id)) return true;
+    }
+    for (auth_store.document.profiles) |profile| {
+        if (sameUrl(profile.base_url, p.base_url)) return true;
+    }
+    if (active_base_url) |base| {
+        if (sameUrl(base, p.base_url)) return true;
+    }
+    if (extra_provider_id) |id| {
+        if (std.mem.eql(u8, id, p.id)) return true;
+    }
+    return false;
+}
+
+gpa: std.mem.Allocator,
+io: std.Io,
 workspace: []const u8,
 retry: transport.Retry,
-providers: []const registry.Provider,
-catalog: ?*const registry.Registry = null,
 auth_path: ?[]const u8,
 legacy_path: ?[]const u8,
 environment: ?*const std.process.Environ.Map,
@@ -25,10 +132,60 @@ base_url_override: ?[]const u8,
 size_warnings: Auth.SizeSink,
 auth_revision: *std.atomic.Value(u64),
 deferred_routes: []const DeferredRoute = &.{},
+table_mutex: std.Io.Mutex = .init,
+table: RouteTable = .{},
 
-pub fn providersNow(self: *const Routes) []const registry.Provider {
-    if (self.catalog) |catalog| return catalog.providers();
-    return self.providers;
+pub fn deinit(self: *Routes) void {
+    self.table.deinit(self.gpa);
+}
+
+pub fn syncFromCatalog(
+    self: *Routes,
+    catalog: ?*const registry.Registry,
+    auth: ?*const Auth.Store,
+    active_base_url: ?[]const u8,
+    extra_provider_id: ?[]const u8,
+) !void {
+    const providers = if (catalog) |c| c.providers() else &.{};
+    const next = try RouteTable.build(self.gpa, providers, auth, active_base_url, extra_provider_id);
+    self.table_mutex.lockUncancelable(self.io);
+    var old = self.table;
+    self.table = next;
+    self.table_mutex.unlock(self.io);
+    old.deinit(self.gpa);
+}
+
+pub fn environmentReference(
+    self: *Routes,
+    a: std.mem.Allocator,
+    selection: Selection,
+    provider: *const transport.Provider,
+    auth: *const Auth.Store,
+) !?[]const u8 {
+    self.table_mutex.lockUncancelable(self.io);
+    defer self.table_mutex.unlock(self.io);
+    const id = selection.environmentReference(provider, auth, self.table.routes) orelse return null;
+    return try a.dupe(u8, id);
+}
+
+pub fn modelInfo(self: *Routes, selection: Selection) ?ModelInfo {
+    self.table_mutex.lockUncancelable(self.io);
+    defer self.table_mutex.unlock(self.io);
+    if (selection.provider_ref) |id| {
+        for (self.table.routes) |entry| {
+            if (std.mem.eql(u8, entry.id, id)) return entry.findModel(selection.model);
+        }
+        return null;
+    }
+    var found: ?ModelInfo = null;
+    for (self.table.routes) |entry| {
+        if (!sameUrl(entry.base_url, selection.base_url)) continue;
+        if (entry.findModel(selection.model)) |info| {
+            if (found != null) return null;
+            found = info;
+        }
+    }
+    return found;
 }
 
 pub fn deferredFor(self: *const Routes, provider: *const transport.Provider) ?transport.DeferredAdapter {
@@ -73,18 +230,22 @@ fn store(self: *const Routes, a: std.mem.Allocator, io: std.Io) Auth.Store {
 }
 
 fn resolveCallback(raw: ?*anyopaque, call: services.Context, value: std.json.Value) !?transport.Route {
-    const self: *const Routes = @ptrCast(@alignCast(raw.?));
+    const self: *Routes = @ptrCast(@alignCast(raw.?));
     const selection = try std.json.parseFromValueLeaky(Selection, call.allocator, value, .{});
     return self.resolve(call.allocator, call.io, selection);
 }
 
-pub fn resolve(self: *const Routes, a: std.mem.Allocator, io: std.Io, selection: Selection) !?transport.Route {
+pub fn resolve(self: *Routes, a: std.mem.Allocator, io: std.Io, selection: Selection) !?transport.Route {
     var credentials = self.store(a, io);
     if (selection.source == .saved) {
         if (self.auth_path == null) return null;
         try credentials.reload();
     }
-    const provider = (try selection.resolveProviders(a, &credentials, self.providersNow(), null)) orelse return null;
+    const provider = blk: {
+        self.table_mutex.lockUncancelable(self.io);
+        defer self.table_mutex.unlock(self.io);
+        break :blk (try selection.resolveProviders(a, &credentials, self.table.routes, null)) orelse return null;
+    };
     const credential = try selection.credential(a);
     var effects = transport.Effects.initLive(self.workspace, provider);
     effects.credential_override = credential;

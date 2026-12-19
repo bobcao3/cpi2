@@ -17,6 +17,7 @@ pub const Choice = struct {
 };
 const Builder = struct {
     a: std.mem.Allocator,
+    catalog: ?*const registry.Registry,
     choices: std.ArrayList(Choice) = .empty,
     ids: std.StringHashMapUnmanaged(void) = .empty,
     keys: std.StringHashMapUnmanaged(void) = .empty,
@@ -39,6 +40,7 @@ const Builder = struct {
         });
     }
     fn route(self: *Builder, target: Routes.Target, live: ?[]const registry.Model) !void {
+        const ref = if (target.reference_id) |ref_id| if (self.catalog) |c| c.find(ref_id) else null else null;
         const id = switch (target.record.kind) {
             .openai => "openai-subscription",
             .deepseek => "deepseek",
@@ -49,9 +51,9 @@ const Builder = struct {
                 .current => "fireworks-current",
             },
             .compatible => blk: {
-                const base = if (target.reference) |p| p.id else "compatible";
+                const base = if (ref) |p| p.id else "compatible";
                 break :blk switch (target.source) {
-                    .saved => if (target.reference != null) try std.fmt.allocPrint(self.a, "{s}-compatible", .{base}) else base,
+                    .saved => if (ref != null) try std.fmt.allocPrint(self.a, "{s}-compatible", .{base}) else base,
                     .pending => try std.fmt.allocPrint(self.a, "{s}-pending", .{base}),
                     else => base,
                 };
@@ -64,8 +66,8 @@ const Builder = struct {
             unique = try std.fmt.allocPrint(self.a, "{s}-{d}", .{ id, suffix });
         }
         try self.ids.put(self.a, unique, {});
-        const name = if (target.reference) |p| p.name else try std.fmt.allocPrint(self.a, "Provider ({s})", .{target.record.base_url});
-        const models = live orelse if (target.reference) |p| p.models else &.{};
+        const name = if (ref) |p| p.name else try std.fmt.allocPrint(self.a, "Provider ({s})", .{target.record.base_url});
+        const models = live orelse if (ref) |p| p.models else &.{};
         for (models) |model| {
             if (!(live != null and model.transports.len == 0) and !model.supports(if (target.record.kind == .openai) "openai-codex-responses" else "openai-responses")) continue;
             const before = self.choices.items.len;
@@ -78,8 +80,8 @@ const Builder = struct {
 
 /// The projection borrows catalog and live snapshot data. Consume it before
 /// advancing discovery or reconciling routes.
-pub fn project(a: std.mem.Allocator, targets: []const Routes.Target, discovery: *const registry.Refresh, pending_only: bool) ![]const Choice {
-    var builder: Builder = .{ .a = a };
+pub fn project(a: std.mem.Allocator, catalog: ?*const registry.Registry, targets: []const Routes.Target, discovery: *const registry.Refresh, pending_only: bool) ![]const Choice {
+    var builder: Builder = .{ .a = a, .catalog = catalog };
     for (targets, 0..) |target, index| {
         if ((target.source == .pending) != pending_only) continue;
         const offer = discovery.offer(index);
@@ -87,18 +89,19 @@ pub fn project(a: std.mem.Allocator, targets: []const Routes.Target, discovery: 
     }
     return builder.choices.items;
 }
-pub fn hasMultipleProviders(targets: []const Routes.Target, discovery: *const registry.Refresh) bool {
+pub fn hasMultipleProviders(catalog: ?*const registry.Registry, targets: []const Routes.Target, discovery: *const registry.Refresh) bool {
     var first: ?[]const u8 = null;
     for (targets, 0..) |target, index| {
         if (target.source == .pending) continue;
+        const ref = if (target.reference_id) |ref_id| if (catalog) |c| c.find(ref_id) else null else null;
         const live = if (discovery.offer(index)) |offer| if (offer.fallback_reason == null) offer.models else null else null;
-        const models = live orelse if (target.reference) |provider| provider.models else &.{};
+        const models = live orelse if (ref) |provider| provider.models else &.{};
         const transport = if (target.record.kind == .openai) "openai-codex-responses" else "openai-responses";
         const has_models = for (models) |model| {
             if ((live != null and model.transports.len == 0) or model.supports(transport)) break true;
         } else live == null and target.record.model.len != 0 and !std.mem.eql(u8, target.record.model, "unconfigured");
         if (!has_models) continue;
-        const id = if (target.reference) |provider| provider.id else target.record.base_url;
+        const id = if (ref) |provider| provider.id else target.record.base_url;
         if (first) |seen| {
             if (!std.mem.eql(u8, seen, id)) return true;
         } else first = id;

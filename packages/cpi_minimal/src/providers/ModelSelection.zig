@@ -59,7 +59,7 @@ pub fn sameChoice(self: Self, other: Self) bool {
         eql(self.reasoning_effort orelse "", other.reasoning_effort orelse "");
 }
 
-pub fn environmentReference(self: Self, provider: *const Provider, auth: *const Auth.Store, providers: []const registry.Provider) ?[]const u8 {
+pub fn environmentReference(self: Self, provider: *const Provider, auth: *const Auth.Store, providers: anytype) ?[]const u8 {
     if (self.source != .environment or self.protocol != .responses) return null;
     const env = auth.environment orelse return null;
     var reference: ?[]const u8 = null;
@@ -144,7 +144,7 @@ pub fn resolve(self: Self, a: std.mem.Allocator, auth: *const Auth.Store, catalo
     return self.resolveProviders(a, auth, catalog.providers(), override_model);
 }
 
-pub fn resolveProviders(self: Self, a: std.mem.Allocator, auth: *const Auth.Store, providers: []const registry.Provider, override_model: ?[]const u8) !?*Provider {
+pub fn resolveProviders(self: Self, a: std.mem.Allocator, auth: *const Auth.Store, providers: anytype, override_model: ?[]const u8) !?*Provider {
     if (self.source == .saved) {
         const record = self.savedRecord(auth) orelse return null;
         var settings = Auth.providerOptions(record);
@@ -208,7 +208,7 @@ pub fn resolveProviders(self: Self, a: std.mem.Allocator, auth: *const Auth.Stor
     return self.load(a, selected orelse return null, override_model);
 }
 
-fn namedOptions(self: Self, auth: *const Auth.Store, env: *const std.process.Environ.Map, entry: registry.Provider, pinned: bool) ?Provider.Options {
+fn namedOptions(self: Self, auth: *const Auth.Store, env: *const std.process.Environ.Map, entry: anytype, pinned: bool) ?Provider.Options {
     if (entry.api_key_env.len == 0 or eql(entry.id, "openai-codex")) return null;
     const selected = eql(auth.environment_provider_id orelse "", entry.id);
     const base = if (selected) @import("ModelRoutes.zig").selectedEndpoint(auth, entry) else entry.base_url;
