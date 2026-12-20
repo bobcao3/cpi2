@@ -61,37 +61,42 @@ pub fn ellipsize(a: Allocator, bytes: []const u8, width: u16) ![]const u8 {
 
 fn statsLine(a: Allocator, columns: u16, palette: *const Theme.Palette, info: Info) ![]const u8 {
     const used = info.context_tokens;
-    const ratio: ?f64 = if (info.context_window == 0) 0 else if (used) |count|
-        @as(f64, @floatFromInt(count)) * 100 / @as(f64, @floatFromInt(info.context_window))
-    else
-        null;
-    const percent = if (ratio) |value| try std.fmt.allocPrint(a, "{d:.1}%", .{value}) else "?";
     const left = try Usage.summary(a, info.stats);
-    const cost: []const u8 = if (info.subscription) "$0.000 (sub) " else "";
-    const context = try std.fmt.allocPrint(a, "{s}/{s}{s}", .{
-        percent,
-        try Usage.formatTokens(a, info.context_window),
-        if (info.auto_compact) " (auto)" else "",
-    });
-    var warning: [96]u8 = undefined;
-    var normal: [96]u8 = undefined;
-    const dim = palette.style(.dim).sgr(&normal);
-    const unstyled = "\x1b[22;39m";
-    const decorated = if ((ratio orelse 0) > 70)
-        try std.fmt.allocPrint(a, "{s}{s}{s}{s}{s}", .{
-            unstyled,
-            palette.style(if (ratio.? > 90) .@"error" else .warning).sgr(&warning),
-            context,
-            unstyled,
-            dim,
-        })
-    else
-        context;
-    const stats = try std.mem.concat(a, u8, &.{ left, if (left.len != 0) " " else "", cost, decorated });
+    const cost: []const u8 = if (info.subscription) (if (info.context_window == 0) "(sub)" else "(sub) ") else "";
+    const decorated = if (info.context_window == 0) "" else blk: {
+        const ratio: ?f64 = if (used) |count|
+            @as(f64, @floatFromInt(count)) * 100 / @as(f64, @floatFromInt(info.context_window))
+        else
+            null;
+        const percent = if (ratio) |value| try std.fmt.allocPrint(a, "{d:.1}%", .{value}) else "?";
+        const context = try std.fmt.allocPrint(a, "{s}/{s}{s}", .{
+            percent,
+            try Usage.formatTokens(a, info.context_window),
+            if (info.auto_compact) " (auto)" else "",
+        });
+        var warning: [96]u8 = undefined;
+        var normal: [96]u8 = undefined;
+        const dim = palette.style(.dim).sgr(&normal);
+        const unstyled = "\x1b[22;39m";
+        break :blk if ((ratio orelse 0) > 70)
+            try std.fmt.allocPrint(a, "{s}{s}{s}{s}{s}", .{
+                unstyled,
+                palette.style(if (ratio.? > 90) .@"error" else .warning).sgr(&warning),
+                context,
+                unstyled,
+                dim,
+            })
+        else
+            context;
+    };
+    const sep: []const u8 = if (left.len != 0 and (cost.len != 0 or decorated.len != 0)) " " else "";
+    const stats = try std.mem.concat(a, u8, &.{ left, sep, cost, decorated });
     const cells = measure(stats);
     if (cells > columns) {
+        var normal: [96]u8 = undefined;
+        const dim = palette.style(.dim).sgr(&normal);
         const suffix = "..."[0..@min(columns, 3)];
-        return std.mem.concat(a, u8, &.{ tui.layout.clipColumns(stats, columns -| 3), unstyled, dim, suffix });
+        return std.mem.concat(a, u8, &.{ tui.layout.clipColumns(stats, columns -| 3), "\x1b[22;39m", dim, suffix });
     }
     const available = @as(usize, columns) -| (cells + 2);
     if (available == 0) return stats;

@@ -533,7 +533,10 @@ pub fn create(a: std.mem.Allocator, gpa: std.mem.Allocator, io: std.Io, settings
     errdefer self.shell_environment.deinit();
     var env = environ.iterator();
     while (env.next()) |entry| try self.shell_environment.put(entry.key_ptr.*, entry.value_ptr.*);
-    const snapshots = self.shell_environment.get("OPPI_OUTPUT_DIR") orelse "";
+    const snapshots = if (self.shell_environment.get("CPI_OUTPUT_DIR")) |dir|
+        (if (dir.len != 0) dir else self.shell_environment.get("OPPI_OUTPUT_DIR") orelse "")
+    else
+        self.shell_environment.get("OPPI_OUTPUT_DIR") orelse "";
     self.exec = .{
         .directory = output,
         .snapshot_directory = if (snapshots.len == 0) "/tmp/oppi-output" else try std.fs.path.resolve(a, &.{ settings.workspace, snapshots }),

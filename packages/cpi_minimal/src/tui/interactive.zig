@@ -383,6 +383,7 @@ const App = struct {
     requested_model: ?[]const u8 = null,
     metadata_refresh_pending: bool = false,
     notice: []const u8 = "",
+    notice_is_error: bool = false,
     model: []const u8 = "",
     path: []const u8 = "",
     quit: bool = false,
@@ -499,9 +500,17 @@ const App = struct {
         const child = try self.controller.forkConversation(self.arena, root, anchor);
         try self.setOutcome(try std.fmt.allocPrint(self.arena, "Fork created. Conversation ID {s}", .{child}));
     }
+    fn setNotice(self: *App, text: []const u8) void {
+        self.notice = text;
+        self.notice_is_error = false;
+    }
+    fn setErrorNotice(self: *App, text: []const u8) void {
+        self.notice = text;
+        self.notice_is_error = true;
+    }
     fn reportError(self: *App, err: anyerror) void {
         if (self.recovery_required) return;
-        self.notice = @errorName(err);
+        self.setErrorNotice(formatError(err));
     }
     fn history(self: *App) !void {
         std.debug.assert(self.job == null);
@@ -544,7 +553,7 @@ const App = struct {
         self.clearArguments();
         self.model = self.controller.modelName();
         self.path = self.controller.sessionPath();
-        self.notice = "";
+        self.setNotice("");
     }
     fn ownEvent(self: *App, event: Event) !Event {
         return copyEvent(self.view.allocator(), event);
@@ -570,7 +579,7 @@ const App = struct {
 
     fn startUserShell(self: *App, prefix: ShellInput.Prefix) !void {
         if (self.user_shell != null) {
-            self.notice = "A bash command is already running. Press Esc to cancel it first.";
+            self.setNotice("A bash command is already running. Press Esc to cancel it first.");
             return;
         }
         const deferred = self.job != null and self.manualCompaction() == null;
@@ -587,7 +596,7 @@ const App = struct {
             running.call_id = &job.id;
             self.transcript.appendAssumeCapacity(running);
         }
-        self.notice = "";
+        self.setNotice("");
         self.editor.clear();
     }
 
@@ -634,7 +643,7 @@ const App = struct {
             const fallback: Controller.UserShell = .{ .command = job.prefix.command, .excluded = job.prefix.excluded, .result = .{} };
             const data = data: {
                 const record = job.result catch |err| {
-                    self.notice = std.fmt.allocPrint(self.arena, "Bash command failed: {s}", .{@errorName(err)}) catch "Bash command failed";
+                    self.setErrorNotice(std.fmt.allocPrint(self.arena, "Bash command failed: {s}", .{formatError(err)}) catch "Bash command failed");
                     break :data try j.value(a, fallback);
                 };
                 break :data try self.controller.recordUserShell(a, &job.id, record);
@@ -650,10 +659,10 @@ const App = struct {
         if (self.shell_record_retry) |due| if (now.compare(.lt, due)) return false;
         self.flushUserShells() catch |err| {
             self.shell_record_retry = now.addDuration(.fromSeconds(1));
-            self.notice = std.fmt.allocPrint(self.arena, "Couldn't save bash result. Retrying ({s})", .{@errorName(err)}) catch "Couldn't save bash result. Retrying";
+            self.setErrorNotice(std.fmt.allocPrint(self.arena, "Couldn't save bash result. Retrying ({s})", .{formatError(err)}) catch "Couldn't save bash result. Retrying");
             return false;
         };
-        if (self.shell_record_retry != null) self.notice = "";
+        if (self.shell_record_retry != null) self.setNotice("");
         self.shell_record_retry = null;
         return true;
     }
@@ -704,7 +713,7 @@ const App = struct {
         self.closeFork();
         try self.installSession(&fork.replacement);
         self.editor.setPrepared(&draft);
-        self.notice = "";
+        self.setNotice("");
         try self.showStatus("Forked to new session");
     }
 
@@ -715,7 +724,7 @@ const App = struct {
         defer scratch.deinit();
         var branch = self.controller.prepareInteractiveBranch(scratch.allocator(), .current) catch |err| {
             if (err != error.UnsavedSession) return err;
-            self.notice = "";
+            self.setNotice("");
             return self.appendEvent(.{
                 .kind = .notice,
                 .name = error_notice,
@@ -724,7 +733,7 @@ const App = struct {
         };
         defer branch.replacement.deinit();
         try self.installSession(&branch.replacement);
-        self.notice = "";
+        self.setNotice("");
         try self.showStatus("Cloned to new session");
     }
 
@@ -766,7 +775,7 @@ const App = struct {
             .tokens = try sessionTokenCount(a, prompt +| usage.output),
         });
         try self.transcript.append(self.a, .{ .kind = .notice, .name = session_info_notice, .data = data });
-        self.notice = "";
+        self.setNotice("");
     }
 
     fn exportSession(self: *App, arg: []const u8) ![]const u8 {
@@ -790,7 +799,7 @@ const App = struct {
         const tree = try SessionTree.create(self.a, self.controller, self.picker_rows, selected);
         self.closeTree();
         self.tree = tree;
-        self.notice = "";
+        self.setNotice("");
         self.clearPointer();
     }
 
@@ -804,7 +813,7 @@ const App = struct {
         }
         if (self.manualCompaction() != null or self.branchSummaryActive() or self.controller.summarizing.load(.acquire)) {
             self.closeTree();
-            self.notice = "Wait for the current compaction or tree navigation to finish before navigating the session tree.";
+            self.setNotice("Wait for the current compaction or tree navigation to finish before navigating the session tree.");
             return;
         }
         if (self.job) |job| {
@@ -876,12 +885,12 @@ const App = struct {
                 const label = tree.label();
                 self.controller.labelTree(tree.target().?.id, label) catch |err| switch (err) {
                     error.ControllerBusy => {
-                        self.notice = "Wait for the current response to finish before saving a tree label.";
+                        self.setNotice("Wait for the current response to finish before saving a tree label.");
                         return;
                     },
                     else => return err,
                 };
-                self.notice = "";
+                self.setNotice("");
                 try tree.applyLabel(label, Io.Clock.real.now(self.io).toMilliseconds());
             },
             .copy => {
@@ -891,7 +900,7 @@ const App = struct {
                     else => if (entry.text.len != 0) entry.text else entry.diagnostic,
                 };
                 if (text.len == 0) {
-                    self.notice = "Selected entry has no text to copy";
+                    self.setNotice("Selected entry has no text to copy");
                 } else {
                     self.setClipboardText(try self.a.dupe(u8, text), true);
                 }
@@ -910,7 +919,7 @@ const App = struct {
         self.auto_compacting = null;
         self.turn_error = false;
         self.outcome_visible = false;
-        self.notice = "";
+        self.setNotice("");
     }
     fn stop(self: *App) void {
         self.closeDialog();
@@ -1019,11 +1028,11 @@ const App = struct {
     }
     fn editQueued(self: *App, current_text: ?[]const u8) !bool {
         const restored = try self.restoreQueued(current_text);
-        self.notice = if (restored == 0) "No queued messages to restore" else try std.fmt.allocPrint(
+        self.setNotice(if (restored == 0) "No queued messages to restore" else try std.fmt.allocPrint(
             self.arena,
             "Restored {d} queued message{s} to editor",
             .{ restored, if (restored == 1) "" else "s" },
-        );
+        ));
         if (restored > 0) try self.loadInbox();
         return restored > 0;
     }
@@ -1042,7 +1051,7 @@ const App = struct {
         self.interrupt = null;
         if (self.dialog) |dialog| return dialog.paste(bytes, self.controller);
         if (self.thinking_picker != null) {
-            self.notice = "Close thinking selection before pasting.";
+            self.setNotice("Close thinking selection before pasting.");
             return;
         }
         try self.editor.paste(bytes);
@@ -1140,13 +1149,13 @@ const App = struct {
                         const status = j.text(j.get(event.data, "status"));
                         try self.setOutcome(try std.fmt.allocPrint(self.arena, "Request failed: {s}", .{if (message.len != 0) message else if (code.len != 0) code else if (status.len != 0) status else "execution failed"}));
                         self.turn_error = true;
-                        self.notice = "";
+                        self.setNotice("");
                     } else try self.appendEvent(event);
                 },
                 .provider_retry => {
                     if (event.retry) |retry| {
                         self.retry_display = .{ .info = retry, .started = Io.Timestamp.now(self.io, .awake) };
-                    } else self.notice = try self.arena.dupe(u8, event.text);
+                    } else self.setNotice(try self.arena.dupe(u8, event.text));
                     if (event.resuming) continue;
                     self.resetPreview();
                     var index = self.arguments.items.len;
@@ -1333,42 +1342,47 @@ const App = struct {
                     try self.openTree(job.action.branch_summary.id);
                     try self.showStatus("Branch summarization cancelled");
                 } else {
-                    self.notice = switch (failure orelse error.BranchSummaryFailed) {
+                    self.setErrorNotice(switch (failure orelse error.BranchSummaryFailed) {
                         error.ModelUnavailable => "No model available for summarization",
                         error.BranchSummaryToolCall => "Branch summarization attempted to call a tool",
                         error.StaleTreeSelection => "The conversation changed while summarizing the branch",
                         else => "Branch summarization failed",
-                    };
+                    });
                 }
                 try self.loadInbox();
                 return;
             }
             if (compacted) {
                 const result_notice = if (failure) |err|
-                    if (err == error.Canceled) "Compaction cancelled" else @errorName(err)
+                    if (err == error.Canceled) "Compaction cancelled" else formatError(err)
                 else switch (compaction_result orelse .finished) {
                     .nothing_to_compact => "Nothing to compact (session too small)",
                     .declined => "Compaction cancelled",
                     .finished => "",
                 };
                 if (result_notice.len != 0) try self.transcript.append(self.a, .{ .kind = .notice, .text = result_notice });
-                self.notice = "";
+                self.setNotice("");
                 self.flushCompactionInputs() catch |err| {
-                    self.notice = try std.fmt.allocPrint(self.arena, "Failed to send queued messages: {s}", .{@errorName(err)});
+                    self.setErrorNotice(try std.fmt.allocPrint(self.arena, "Failed to send queued messages: {s}", .{formatError(err)}));
                 };
             }
             try self.loadInbox();
             self.routes_dirty = true;
-            if (!compacted) self.notice = if (failure) |err| switch (err) {
-                error.ApplicationFailed, error.WorkerCommandFailed => "This turn failed. You can retry or send another message.",
-                error.ContextOverflow => "Context is full. Use /compact or /new to continue.",
-                error.Canceled => "Stopped. You can keep working.",
-                else => @errorName(err),
-            } else "";
+            if (!compacted) {
+                if (failure) |err| {
+                    const text = switch (err) {
+                        error.ApplicationFailed, error.WorkerCommandFailed => "This turn failed. You can retry or send another message.",
+                        error.ContextOverflow => "Context is full. Use /compact or /new to continue.",
+                        error.Canceled => "Stopped. You can keep working.",
+                        else => formatError(err),
+                    };
+                    if (err == error.Canceled) self.setNotice(text) else self.setErrorNotice(text);
+                } else self.setNotice("");
+            }
             if (!compacted) if (failure) |err| {
                 if (err != error.ApplicationFailed and err != error.ContextOverflow and self.queue.items.len != 0) try self.setQueuePaused(true);
                 if (!self.turn_error) try self.setOutcome(self.notice);
-                self.notice = "";
+                self.setNotice("");
             };
         }
     }
@@ -1410,21 +1424,21 @@ const App = struct {
         if (local_command) |entry| {
             const arg = std.mem.trim(u8, text[command_end..], " \t\r\n");
             if (entry.arguments == .none and arg.len != 0) {
-                self.notice = "Unexpected argument. Draft preserved. Use /send TEXT to send literally.";
+                self.setNotice("Unexpected argument. Draft preserved. Use /send TEXT to send literally.");
                 return;
             }
             if (!try self.command(entry.action, arg)) return;
         } else {
             try self.syncAuth();
             if (!self.auth.configured) {
-                self.notice = if (self.auth.document.profiles.len > 0) "Use /model to select a saved provider and model before sending a message." else "Use /login to configure a provider before sending a message.";
+                self.setNotice(if (self.auth.document.profiles.len > 0) "Use /model to select a saved provider and model before sending a message." else "Use /login to configure a provider before sending a message.");
                 return;
             }
             const original = try self.arena.dupe(u8, text);
             var copies = [1]Controller.Prepared{if (literal) .{ .text = original, .original = original } else try self.controller.prepare(self.arena, original)};
             if (self.manualCompaction() != null or self.branchSummaryActive()) {
                 try self.compaction_inputs.append(self.a, .{ .input = copies[0], .steering = !follow_up });
-                self.notice = "Queued message for after compaction";
+                self.setNotice("Queued message for after compaction");
             } else {
                 try self.queue.ensureUnusedCapacity(self.a, 1);
                 const steered = !self.queue_paused and self.job != null and !follow_up and try self.controller.steer(copies[0]);
@@ -1434,7 +1448,7 @@ const App = struct {
                     self.queue.appendAssumeCapacity(copies[0]);
                     if (copies[0].compaction_seed) self.waiting_after_compaction = false;
                 }
-                self.notice = if (self.queue_paused) "Input retained in paused queue. /queue continue starts pending work." else "";
+                self.setNotice(if (self.queue_paused) "Input retained in paused queue. /queue continue starts pending work." else "");
             }
         }
         if (!self.preserve_editor) {
@@ -1448,10 +1462,10 @@ const App = struct {
             self.a.free(name);
             if (self.session_name) |title| {
                 try self.appendEvent(.{ .kind = .notice, .name = name_notice, .text = try std.fmt.allocPrint(self.arena, "Session name: {s}", .{title}) });
-                self.notice = "";
+                self.setNotice("");
             } else {
                 try self.appendEvent(.{ .kind = .notice, .name = name_warning, .text = "Warning: Usage: /name <name>" });
-                self.notice = "";
+                self.setNotice("");
             }
             return;
         }
@@ -1470,7 +1484,7 @@ const App = struct {
             });
         }
         try self.appendEvent(.{ .kind = .notice, .name = name_notice, .text = try std.fmt.allocPrint(self.arena, "Session name set: {s}", .{name}) });
-        self.notice = "";
+        self.setNotice("");
     }
 
     fn saveActiveTitle(self: *App, name: []const u8) !void {
@@ -1499,7 +1513,7 @@ const App = struct {
             else => false,
         };
         if (needs_idle and self.job != null) {
-            self.notice = "Working. Esc interrupts and restores queued messages to the editor.";
+            self.setNotice("Working. Esc interrupts and restores queued messages to the editor.");
             return false;
         }
         switch (action) {
@@ -1509,44 +1523,44 @@ const App = struct {
                 self.screen_selection.clear();
                 self.selection.clear();
                 self.closeTranscriptSearch();
-                self.notice = "";
+                self.setNotice("");
                 self.settings_list = .init(self.a);
                 self.settings_list.?.minimum_label_width = "Default thinking level per model".len;
             },
             .quit => self.quit = true,
             .copy => try self.copyLastAssistant(false),
-            .help, .hotkeys => self.notice = if (action == .help) self.presentation.help else self.presentation.hotkeys,
+            .help, .hotkeys => self.setNotice(if (action == .help) self.presentation.help else self.presentation.hotkeys),
             .name => try self.nameSession(arg),
             .session => try self.showSessionInfo(),
             .export_session => {
                 const labels = self.presentation.session_export;
                 const path = self.exportSession(arg) catch |err| {
-                    self.notice = try std.mem.concat(self.arena, u8, &.{ labels.failure, @errorName(err) });
+                    self.setErrorNotice(try std.mem.concat(self.arena, u8, &.{ labels.failure, formatError(err) }));
                     return false;
                 };
-                self.notice = "";
+                self.setNotice("");
                 try self.showStatus(try std.mem.concat(self.arena, u8, &.{ labels.success, path }));
             },
             .draft => {
                 self.editor.clear();
                 self.preserve_editor = self.editor.restoreDraft();
-                self.notice = if (self.preserve_editor) "Displaced draft restored." else "No displaced draft.";
+                self.setNotice(if (self.preserve_editor) "Displaced draft restored." else "No displaced draft.");
             },
             .outcome => {
                 if (std.mem.eql(u8, arg, "dismiss")) {
                     if (self.recovery_required) {
-                        self.notice = "Restart required; this recovery outcome cannot be dismissed.";
+                        self.setNotice("Restart required; this recovery outcome cannot be dismissed.");
                         return false;
                     }
                     if (self.outcome) |outcome| self.a.free(outcome);
                     self.outcome = null;
                     self.outcome_visible = false;
-                    self.notice = "";
+                    self.setNotice("");
                 } else if (arg.len == 0) {
                     self.outcome_visible = true;
-                    self.notice = if (self.outcome == null) "No previous outcome." else "";
+                    self.setNotice(if (self.outcome == null) "No previous outcome." else "");
                 } else {
-                    self.notice = "Use /outcome or /outcome dismiss.";
+                    self.setNotice("Use /outcome or /outcome dismiss.");
                     return false;
                 }
             },
@@ -1554,7 +1568,7 @@ const App = struct {
                 const id = try self.controller.enqueueReset(self.arena, arg);
                 if (self.job == null) {
                     try self.start(.{ .reset = id });
-                } else self.notice = "Reset queued for the turn boundary.";
+                } else self.setNotice("Reset queued for the turn boundary.");
             },
             .fork => {
                 if (arg.len == 0) {
@@ -1565,7 +1579,7 @@ const App = struct {
             .clone => try self.cloneSession(),
             .compact => {
                 if (self.branchSummaryActive()) {
-                    self.notice = "Wait for the current compaction or tree navigation to finish before compacting.";
+                    self.setNotice("Wait for the current compaction or tree navigation to finish before compacting.");
                     return false;
                 }
                 if (self.job != null and self.manualCompaction() == null) try self.controller.preserveSteeringForCompaction();
@@ -1588,7 +1602,7 @@ const App = struct {
                         .workspace = self.controller.settings.workspace,
                         .current = self.controller.session.path,
                     }, self.notification());
-                    self.notice = "";
+                    self.setNotice("");
                 } else try self.replaceSession(.{ .existing = .{ .path = arg } });
             },
             .tree => {
@@ -1598,14 +1612,14 @@ const App = struct {
                 }
                 const before = try std.fmt.parseInt(u64, arg, 10);
                 const page = try self.controller.treePage(self.arena, before, self.picker_rows);
-                self.notice = if (page.next) |next|
+                self.setNotice(if (page.next) |next|
                     try std.fmt.allocPrint(self.arena, "{s}Run /tree {d} for earlier entries.", .{ page.text, next })
                 else
-                    page.text;
+                    page.text);
             },
             .forget => {
                 const kind = std.meta.stringToEnum(Auth.Kind, arg) orelse {
-                    self.notice = "Use /forget openai, /forget deepseek, /forget fireworks, or /forget compatible.";
+                    self.setNotice("Use /forget openai, /forget deepseek, /forget fireworks, or /forget compatible.");
                     return false;
                 };
                 self.dialog = try Dialogs.create(self.a, .confirm);
@@ -1630,7 +1644,7 @@ const App = struct {
             .model => try self.openModels(if (arg.len == 0) null else arg),
             .@"continue" => {
                 if (!self.auth.configured) {
-                    self.notice = "Select a configured model before continuing.";
+                    self.setNotice("Select a configured model before continuing.");
                     return false;
                 }
                 try self.start(.{ .continue_turn = try self.controller.enqueueContinuation(self.arena) });
@@ -1638,16 +1652,16 @@ const App = struct {
             .reload => {
                 try self.controller.reloadSkills();
                 try self.reloadThemes(.replace);
-                self.notice = "Skills and themes reloaded.";
+                self.setNotice("Skills and themes reloaded.");
             },
             .thinking => {
                 const profile = (try self.controller.thinkingProfile()) orelse {
-                    self.notice = if (self.path.len != 0) try std.fmt.allocPrint(self.arena, "Thinking capabilities unknown. Copy any unsent draft, then restart with --thinking-levels off,low,high and --session PATH, where PATH is: {s}. Declare only levels your endpoint supports.", .{self.path}) else "Thinking capabilities unknown. Restart with --thinking-levels off,low,high, declaring only levels your endpoint supports. This memory-only session and unsent draft cannot be resumed; copy them first.";
+                    self.setNotice(if (self.path.len != 0) try std.fmt.allocPrint(self.arena, "Thinking capabilities unknown. Copy any unsent draft, then restart with --thinking-levels off,low,high and --session PATH, where PATH is: {s}. Declare only levels your endpoint supports.", .{self.path}) else "Thinking capabilities unknown. Restart with --thinking-levels off,low,high, declaring only levels your endpoint supports. This memory-only session and unsent draft cannot be resumed; copy them first.");
                     return false;
                 };
                 if (arg.len == 0) {
                     self.thinking_picker = self.controller.selected_effort orelse try profile.cycle(null);
-                    self.notice = "";
+                    self.setNotice("");
                 } else {
                     const level = effort.parse(arg) catch return self.unsupportedThinking(profile);
                     if (!profile.supports(level)) return self.unsupportedThinking(profile);
@@ -1657,7 +1671,7 @@ const App = struct {
             },
             .select => {
                 if (self.queue.items.len != 0 or self.compaction_inputs.items.len != 0) {
-                    self.notice = "Pending input: /queue edit or /queue discard before changing session/branch.";
+                    self.setNotice("Pending input: /queue edit or /queue discard before changing session/branch.");
                     return false;
                 }
                 if (arg.len == 0) return error.MissingArgument;
@@ -1674,7 +1688,7 @@ const App = struct {
             },
             .queue => return self.queueCommand(arg),
             .send, .unknown => {
-                self.notice = "Unknown command or missing argument. Use /help, or /send TEXT to send literally.";
+                self.setNotice("Unknown command or missing argument. Use /help, or /send TEXT to send literally.");
                 return false;
             },
         }
@@ -1684,13 +1698,13 @@ const App = struct {
         if (arg.len == 0) {
             const waiting = self.queue.items.len != 0 and (self.waiting_after_compaction or Controller.Prepared.firstReady(self.queue.items) == null);
             const state = if (self.queue_paused) "paused" else if (waiting) "waiting for new input" else "running";
-            self.notice = try std.fmt.allocPrint(self.arena, "Queue {s}: {d} follow-ups. /queue pause · /queue continue · /queue edit · /queue discard. Unconsumed steering is shown separately.", .{ state, self.queue.items.len });
+            self.setNotice(try std.fmt.allocPrint(self.arena, "Queue {s}: {d} follow-ups. /queue pause · /queue continue · /queue edit · /queue discard. Unconsumed steering is shown separately.", .{ state, self.queue.items.len }));
         } else if (std.mem.eql(u8, arg, "pause")) {
             try self.setQueuePaused(true);
-            self.notice = "Pending execution paused.";
+            self.setNotice("Pending execution paused.");
         } else if (std.mem.eql(u8, arg, "continue")) {
             if (self.job != null or !self.auth.configured) {
-                self.notice = "Wait for idle and choose a configured model before continuing.";
+                self.setNotice("Wait for idle and choose a configured model before continuing.");
                 return false;
             }
             try self.flushCompactionInputs();
@@ -1698,17 +1712,17 @@ const App = struct {
             self.waiting_after_compaction = false;
             try self.loadInbox();
             self.routes_dirty = true;
-            self.notice = "Pending execution resumed.";
+            self.setNotice("Pending execution resumed.");
         } else if (std.mem.eql(u8, arg, "discard")) {
             try self.controller.discardPendingInputs();
             self.queue.clearRetainingCapacity();
             self.compaction_inputs.clearRetainingCapacity();
             try self.setQueuePaused(false);
-            self.notice = "Pending input discarded. Active work was not rolled back.";
+            self.setNotice("Pending input discarded. Active work was not rolled back.");
         } else if (std.mem.eql(u8, arg, "edit")) {
             self.preserve_editor = try self.editQueued("");
         } else {
-            self.notice = "Use /queue pause, /queue continue, /queue edit, or /queue discard.";
+            self.setNotice("Use /queue pause, /queue continue, /queue edit, or /queue discard.");
             return false;
         }
         return true;
@@ -1720,12 +1734,12 @@ const App = struct {
             try text.appendSlice(self.arena, " ");
             try text.appendSlice(self.arena, @tagName(level));
         };
-        self.notice = text.items;
+        self.setNotice(text.items);
         return false;
     }
     fn cycleThinking(self: *App) !void {
         if (self.job != null) {
-            self.notice = "Working. Esc interrupts and restores queued messages to the editor.";
+            self.setNotice("Working. Esc interrupts and restores queued messages to the editor.");
             return;
         }
         const profile = try self.controller.thinkingProfile();
@@ -1734,11 +1748,11 @@ const App = struct {
             try self.controller.cycleThinking();
             return self.showThinkingLevel();
         };
-        self.notice = "";
+        self.setNotice("");
         try self.showStatus("Current model does not support thinking");
     }
     fn showThinkingLevel(self: *App) !void {
-        self.notice = "";
+        self.setNotice("");
         try self.showStatus(try std.fmt.allocPrint(self.arena, "Thinking level: {s}", .{self.controller.effortLabel()}));
     }
     fn clearCompletion(self: *App) void {
@@ -1776,7 +1790,7 @@ const App = struct {
         if (target == .new) {
             try self.appendEvent(.{ .kind = .notice, .text = "✓ New session started" });
         } else {
-            self.notice = "";
+            self.setNotice("");
             try self.showStatus("Resumed session");
         }
     }
@@ -1806,7 +1820,7 @@ const App = struct {
             },
             .cancel => unreachable,
         };
-        self.notice = "";
+        self.setNotice("");
         try self.showStatus(message);
     }
 
@@ -1921,7 +1935,7 @@ const App = struct {
             };
             if (refreshed) self.metadata_refresh_pending = false;
         }
-        if (catalog_update.failures != 0 and self.notice.len == 0) self.notice = "Some public model catalogs could not be refreshed.";
+        if (catalog_update.failures != 0 and self.notice.len == 0) self.setErrorNotice("Some public model catalogs could not be refreshed.");
         if (routes_changed or update.changed or catalog_update.changed) self.updateModelDialog() catch |err| self.reportError(err);
         if (update.changed or catalog_update.changed) if (self.completion) |menu| {
             if (menu.match.kind == .argument and menu.match.kind.argument == .model)
@@ -2167,14 +2181,14 @@ const App = struct {
         self.outcome_visible = false;
         self.closeDialog();
         try self.history();
-        self.notice = try std.fmt.allocPrint(self.arena, "Configured {s} · {s}. The first model request tests server authorization.", .{ self.controller.provider.base_url, self.controller.modelName() });
+        self.setNotice(try std.fmt.allocPrint(self.arena, "Configured {s} · {s}. The first model request tests server authorization.", .{ self.controller.provider.base_url, self.controller.modelName() }));
         if (!remembered_default) try self.setOutcome("Provider selected for this session. Could not save the default for new sessions.");
     }
     fn acceptChoice(self: *App, choice: ModelChoices.Choice) !void {
         const persisted = try self.selectChoice(choice);
         self.closeDialog();
         self.model = self.controller.modelName();
-        self.notice = if (persisted) "" else "Model selected for this session. Could not save preference.";
+        self.setNotice(if (persisted) "" else "Model selected for this session. Could not save preference.");
         try self.showStatus(try std.fmt.allocPrint(self.arena, "Model: {s}", .{self.model}));
         if (!persisted) try self.setOutcome(self.notice);
     }
@@ -2184,9 +2198,23 @@ const App = struct {
             .cancel => {
                 const remembered = if (self.dialog) |dialog| dialog.authorization_saved else false;
                 self.closeDialog();
-                self.notice = if (remembered) "Authorization saved. Model unchanged." else "";
+                self.setNotice(if (remembered) "Authorization saved. Model unchanged." else "");
             },
-            .login_models => self.routes_dirty = true,
+            .login_models => {
+                if (self.dialog) |dialog| {
+                    var credential = dialog.record;
+                    if (credential.model.len == 0) credential.model = "unconfigured";
+                    self.auth.remember(credential) catch |err| {
+                        dialog.step = .key;
+                        return err;
+                    };
+                    self.controller.syncScopedRoutes() catch |err| self.reportError(err);
+                    dialog.authorization_saved = true;
+                }
+                self.scope.catalog_refresh.trigger();
+                self.scope.discovery.trigger();
+                self.routes_dirty = true;
+            },
             .select_custom => |name| {
                 const owned = try self.arena.dupe(u8, name);
                 if (self.dialog.?.record.token.len != 0) {
@@ -2198,7 +2226,7 @@ const App = struct {
                     const persisted = try self.commitModel(owned, null);
                     self.closeDialog();
                     self.model = self.controller.modelName();
-                    self.notice = if (persisted) "" else "Model selected for this session. Could not save preference.";
+                    self.setNotice(if (persisted) "" else "Model selected for this session. Could not save preference.");
                     try self.showStatus(try std.fmt.allocPrint(self.arena, "Model: {s}", .{self.model}));
                     if (!persisted) try self.setOutcome(self.notice);
                 }
@@ -2263,7 +2291,7 @@ const App = struct {
         self.routes_dirty = true;
         _ = try self.syncRoutes();
         if (self.model_routes.len == 0) {
-            self.notice = "Use /login to configure a provider before selecting a model.";
+            self.setNotice("Use /login to configure a provider before selecting a model.");
             return;
         }
         self.scope.catalog_refresh.trigger();
@@ -2299,7 +2327,7 @@ const App = struct {
         const previous_mode = self.preferences.tui_mode;
         const saved = if (self.settings_path) |path|
             updated.save(self.a, self.io, path, item) catch |err| {
-                self.notice = try std.fmt.allocPrint(self.arena, "Failed to save settings: {s}", .{@errorName(err)});
+                self.setErrorNotice(try std.fmt.allocPrint(self.arena, "Failed to save settings: {s}", .{formatError(err)}));
                 return false;
             }
         else
@@ -2324,7 +2352,7 @@ const App = struct {
             if (self.search) |*search| search.index.invalidate();
         }
         if (self.preferences.fullscreen_scrollbar == .hidden) self.scrollbar = .{};
-        self.notice = "";
+        self.setNotice("");
         return true;
     }
 
@@ -2375,10 +2403,10 @@ const App = struct {
 
     fn idleEscape(self: *App) !void {
         if (try self.controller.abortManualCompactions()) {
-            self.notice = "Compaction stopped.";
+            self.setNotice("Compaction stopped.");
             return;
         }
-        self.notice = "";
+        self.setNotice("");
         if (self.editor.text().len != 0) return;
         const now = Io.Timestamp.now(self.io, .awake);
         if (self.last_escape) |last| {
@@ -2596,7 +2624,7 @@ const App = struct {
                 try self.finishTurn();
             } else if (self.job != null) {
                 try self.abort();
-                self.notice = "";
+                self.setNotice("");
             } else if (self.user_shell != null) {
                 self.collectUserShell(true);
             } else if (ShellInput.Prefix.parse(self.editor.text()) != null) {
@@ -2714,13 +2742,13 @@ const App = struct {
             const text = AssistantContent.trim(block.text);
             if (text.len == 0) continue;
             const node = if (block.kind == .prose)
-                try md.assistantBlock(a, &self.syntax, palette, text, width, .prose)
+                try md.assistantBlockWithOptions(a, &self.syntax, palette, text, width, .prose, .{ .hyperlinks = self.hyperlinks })
             else reasoning: {
                 defer thought_run.ordinal += 1;
                 const inverted = !exiting and std.sort.binarySearch(ThinkingRun, self.thinking_overrides.items, thought_run, ThinkingRun.order) != null;
                 const hidden = self.thinking == inverted;
                 if (hidden and kit.unicode.onlyEcmaWhitespace(label)) continue;
-                const summary = try md.assistantBlock(a, &self.syntax, palette, if (hidden) label else text, width, if (hidden) .placeholder else .reasoning);
+                const summary = try md.assistantBlockWithOptions(a, &self.syntax, palette, if (hidden) label else text, width, if (hidden) .placeholder else .reasoning, .{ .hyperlinks = self.hyperlinks });
                 const mouse_key = if (!exiting and fullscreen) thought_run.mouseKey() else null;
                 break :reasoning if (mouse_key) |id| try md.mouseRegion(a, id, summary) else summary;
             };
@@ -2775,7 +2803,7 @@ const App = struct {
                 .compacted, .branch_summary => blk: {
                     const kind: md.Summary = if (event.kind == .compacted) .{ .compacted = event.compaction_tokens_before } else .branch;
                     const expanded = self.expanded != self.tool_expansions.contains(event.entry_id);
-                    const summary = try md.summary(a, &self.syntax, palette, kind, event.text, columns, output_padding, expanded, expand_key);
+                    const summary = try md.summaryWithOptions(a, &self.syntax, palette, kind, event.text, columns, output_padding, expanded, expand_key, .{ .hyperlinks = self.hyperlinks });
                     break :blk if (!interactive) summary else try md.mouseRegion(a, slot + 1, summary);
                 },
                 .tool_start, .tool_end, .tool_arguments_start, .tool_arguments_delta, .tool_arguments_end => tool_card: {
@@ -2813,13 +2841,13 @@ const App = struct {
                     else if (std.mem.eql(u8, event.name, status_notice) or std.mem.eql(u8, event.name, name_notice))
                         .dim
                     else
-                        break :blk try md.event(a, &self.syntax, event.kind, event.text, self.expanded, columns, output_padding, palette, expand_key);
+                        break :blk try md.eventWithOptions(a, &self.syntax, event.kind, event.text, self.expanded, columns, output_padding, palette, expand_key, .{ .hyperlinks = self.hyperlinks });
                     break :blk tui.Node{ .box = .{
                         .padding = .{ .left = output_padding, .right = output_padding },
                         .children = try a.dupe(tui.Node, &.{palette.text(role, try md.clean(a, event.text))}),
                     } };
                 },
-                else => try md.event(a, &self.syntax, event.kind, event.text, self.expanded, columns, output_padding, palette, expand_key),
+                else => try md.eventWithOptions(a, &self.syntax, event.kind, event.text, self.expanded, columns, output_padding, palette, expand_key, .{ .hyperlinks = self.hyperlinks }),
             };
             const leading = switch (event.kind) {
                 .user => has_chat,
@@ -2905,7 +2933,7 @@ const App = struct {
             .cells, .none => null,
         };
         self.supports_images = image_protocol != null;
-        const inline_images = self.supports_images and (!exiting or image_protocol == .iterm2) and (self.preferences.show_images orelse true);
+        const inline_images = self.supports_images and (!exiting or image_protocol == .iterm2 or image_protocol == .kitty) and (self.preferences.show_images orelse true);
         var copied: tui.Selection.Copy = .{ .allocator = self.a };
         defer if (copied.text) |text| self.a.free(text);
         defer self.tool_images.endFrame(self.a);
@@ -2927,7 +2955,14 @@ const App = struct {
         if (self.user_shell) |job| {
             if (job.deferred) try children.append(a, try self.shellJobCard(a, job, shell_display, true));
         }
-        if (self.queue_paused and self.queue.items.len != 0) try children.append(a, tui.text(try std.fmt.allocPrint(a, "[ QUEUE PAUSED ] {d} pending · /queue continue · /queue edit · /queue discard", .{self.queue.items.len}), .strong));
+        if (self.queue_paused and self.queue.items.len != 0) {
+            var style = palette.style(.warning);
+            style.bold = true;
+            try children.append(a, .{ .text = .{
+                .bytes = try std.fmt.allocPrint(a, "[ QUEUE PAUSED ] {d} pending · /queue continue · /queue edit · /queue discard", .{self.queue.items.len}),
+                .style = style,
+            } });
+        }
         try self.queue_preview.refresh(self.controller);
         const active_submission = self.dispatchedInput();
         var has_pending = false;
@@ -2946,14 +2981,25 @@ const App = struct {
         }
         if (has_pending) try children.append(a, try pendingLine(a, self.presentation.pending_hint, columns, output_padding, palette));
         if (self.dialog == null and (self.outcome_visible or self.recovery_required)) {
-            if (self.outcome) |outcome| try children.append(a, tui.text(try md.clean(a, outcome), .strong));
+            if (self.outcome) |outcome| {
+                var style = palette.style(if (self.turn_error or self.recovery_required) .@"error" else .text);
+                style.bold = true;
+                try children.append(a, .{ .text = .{ .bytes = try md.clean(a, outcome), .style = style } });
+            }
         }
-        if (self.notice.len > 0) try children.append(a, palette.text(.muted, try md.clean(a, self.notice)));
+        if (self.notice.len > 0) try children.append(a, palette.text(if (self.notice_is_error) .@"error" else .muted, try md.clean(a, self.notice)));
         if (self.thinking_picker) |selected| {
             try UiPresentation.Frame.append(a, &children, pickers.thinking.before, columns, palette);
             const profile = (try self.controller.thinkingProfile()).?;
+            var selected_style = palette.style(.accent);
+            selected_style.bold = true;
+            selected_style.background = palette.color(.selectedBg);
+            const muted_style = palette.style(.muted);
             for (effort.levels) |level| if (profile.supports(level)) {
-                try children.append(a, tui.text(try std.fmt.allocPrint(a, "{s} {s}", .{ if (selected == level) ">" else " ", @tagName(level) }), if (selected == level) .accent else .muted));
+                try children.append(a, .{ .text = .{
+                    .bytes = try std.fmt.allocPrint(a, "{s} {s}", .{ if (selected == level) ">" else " ", @tagName(level) }),
+                    .style = if (selected == level) selected_style else muted_style,
+                } });
             };
             try UiPresentation.Frame.append(a, &children, pickers.thinking.after, columns, palette);
         }
@@ -2969,7 +3015,7 @@ const App = struct {
                     self.device_code_shown = true;
                 }
             }
-            try dialog.draw(a, &children, &pickers.dialog);
+            try dialog.draw(a, &children, palette, &pickers.dialog, self.hyperlinks);
         } else if (!exiting and self.session_selector != null) {
             try self.session_selector.?.draw(a, &children, columns, palette, self.home, Io.Clock.real.now(self.io).toMilliseconds(), hardware, pickers);
         } else if (!exiting and self.missing_workspace != null) {
@@ -3031,7 +3077,7 @@ const App = struct {
             var overlays: std.ArrayList(tui.layout.Overlay) = .empty;
             const search_paint: ?tui.layout.SearchPaint = if (self.search) |*search| paint: {
                 if (self.job != null) search.index.invalidate();
-                if (search.overlay(columns, screen.size.row, hardware)) |search_overlay| try overlays.append(a, search_overlay);
+                if (try search.overlay(a, columns, screen.size.row, hardware, palette)) |search_overlay| try overlays.append(a, search_overlay);
                 const foreground = palette.color(.searchMatchText);
                 const background = palette.color(.searchMatchBg);
                 break :paint .{
@@ -3043,8 +3089,16 @@ const App = struct {
             if (self.clipboard_flash) |flash| {
                 const message = try std.fmt.allocPrint(a, " {s} ", .{flash.message});
                 const width: u16 = @intCast(@min(columns, kit.terminal.span_display_width.measure(message)));
+                const bg = palette.color(.selectedBg);
                 try overlays.append(a, .{
-                    .node = .{ .text = .{ .bytes = message, .style = .{ .inverse = true }, .overflow = .clip } },
+                    .node = .{ .text = .{
+                        .bytes = message,
+                        .style = if (bg != null)
+                            .{ .foreground = palette.color(.text), .background = bg, .bold = true }
+                        else
+                            .{ .bold = true, .inverse = true },
+                        .overflow = .clip,
+                    } },
                     .column = columns - width,
                     .row = 0,
                     .width = width,
@@ -3262,7 +3316,7 @@ const App = struct {
         if (try self.controller.lastAssistantText(self.a)) |text|
             self.setClipboardText(text, flash)
         else
-            self.notice = "No agent messages to copy yet.";
+            self.setNotice("No agent messages to copy yet.");
     }
 
     fn startClipboardRead(self: *App, focus: ?ClipboardFocus) !void {
@@ -3381,7 +3435,11 @@ const App = struct {
                 .message = message,
                 .until = Io.Timestamp.now(self.io, .awake).addDuration(.fromMilliseconds(if (success) 1000 else 5000)),
             };
-        } else self.notice = if (success) "Copied last agent message to clipboard" else message;
+        } else if (success) {
+            self.setNotice("Copied last agent message to clipboard");
+        } else {
+            self.setErrorNotice(message);
+        }
     }
 
     fn viewportMouse(self: *App, width: u16, event: kit.terminal.keys.Mouse) bool {
@@ -3852,9 +3910,44 @@ fn requestTheme(app: *App, screen: *tui.Tui) !void {
     if (screen.interactive and screen.input != null) try app.theme.request(screen.writer(), Io.Timestamp.now(app.io, .awake));
 }
 
+fn formatError(err: anyerror) []const u8 {
+    return switch (err) {
+        error.FileNotFound => "File not found.",
+        error.AccessDenied, error.PermissionDenied => "Permission denied.",
+        error.IsDir => "Path is a directory.",
+        error.NotDir => "Path is not a directory.",
+        error.FileTooBig => "File is too large.",
+        error.NoSpaceLeft => "No space left on device.",
+        error.DiskQuota => "Disk quota exceeded.",
+        error.ReadOnlyFileSystem => "Filesystem is read-only.",
+        error.OutOfMemory => "Out of memory.",
+        error.SingleLineRequired => "Multi-line input is not allowed in this field.",
+        error.MissingCredential => "API key or token is required.",
+        error.MissingModel => "Model ID is required.",
+        error.MissingArgument => "Missing required argument.",
+        error.UnknownLoginProvider => "Unknown provider. Use openai, deepseek, fireworks, or compatible.",
+        error.UnknownRegistryModel => "Model not found in registry.",
+        error.LoginRequired => "Sign in with /login first.",
+        error.ForkRequiresSession => "Send a message first to create a saved session before forking.",
+        error.UnsavedSession => "This session has not been saved yet. Send a message first.",
+        error.ControllerBusy => "Wait for the current response to finish.",
+        error.InvalidEndpoint => "Invalid endpoint URL.",
+        error.InvalidArgument => "Invalid argument.",
+        error.ConnectionRefused => "Connection refused.",
+        error.ConnectionResetByPeer => "Connection reset by peer.",
+        error.TimedOut => "Request timed out.",
+        else => @errorName(err),
+    };
+}
+
+fn envWithFallback(env: *const std.process.Environ.Map, primary: []const u8, fallback: []const u8) []const u8 {
+    if (env.get(primary)) |value| if (value.len != 0) return value;
+    return env.get(fallback) orelse "";
+}
+
 fn roundTripDraft(app: *App, editor: *Editor, a: std.mem.Allocator, environ: *const std.process.Environ.Map, command: []const u8, draft: []const u8) !void {
     const result = ExternalEditor.edit(a, app.io, environ, command, draft) catch |err| {
-        app.notice = try std.fmt.allocPrint(app.arena, "External editor failed: {s}; prompt unchanged", .{@errorName(err)});
+        app.setErrorNotice(try std.fmt.allocPrint(app.arena, "External editor failed: {s}; prompt unchanged", .{formatError(err)}));
         return;
     };
     switch (result) {
@@ -3862,7 +3955,7 @@ fn roundTripDraft(app: *App, editor: *Editor, a: std.mem.Allocator, environ: *co
             try editor.replaceTextForEdit(text);
             app.clearCompletion();
         },
-        .failed => |message| app.notice = try app.arena.dupe(u8, message),
+        .failed => |message| app.setErrorNotice(try app.arena.dupe(u8, message)),
     }
 }
 
@@ -3886,7 +3979,7 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
     var wake: UiWake = .{ .io = io };
     const timings = options.timings;
     const editor_command = ExternalEditor.command(options.external_editor, environ);
-    const hyperlink_override = environ.get("PI_HYPERLINKS") orelse "";
+    const hyperlink_override = envWithFallback(environ, "CPI_HYPERLINKS", "PI_HYPERLINKS");
     const term = environ.get("TERM") orelse "";
     const multiplexer = environ.contains("TMUX") or environ.contains("ZELLIJ") or environ.contains("STY") or
         std.ascii.startsWithIgnoreCase(term, "tmux") or std.ascii.startsWithIgnoreCase(term, "screen");
@@ -3974,7 +4067,7 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
         for (pending.items) |owned| owned.destroy(a);
         pending.deinit(a);
     }
-    const protocol = environ.get("PI_IMAGE_PROTOCOL") orelse "";
+    const protocol = envWithFallback(environ, "CPI_IMAGE_PROTOCOL", "PI_IMAGE_PROTOCOL");
     const image_policy: tui.Tui.ImagePolicy = if (std.ascii.eqlIgnoreCase(protocol, "kitty"))
         .pixels
     else if (std.ascii.eqlIgnoreCase(protocol, "iterm2"))
@@ -4014,9 +4107,9 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
         defer kit.tracing.endEvent(scope);
         try app.history();
     }
-    if (!auth.configured) app.notice = if (auth.document.profiles.len > 0) "Signed in. Use /model to select a provider and model." else "Not signed in. Use /login to configure a provider.";
-    if (options.settings_error) |err| app.notice = try std.fmt.allocPrint(app.arena, "Failed to load settings: {s}", .{@errorName(err)});
-    if (options.presentation_warning) |err| app.notice = try std.fmt.allocPrint(app.arena, "Failed to load ui.luau ({s}). Using the bundled UI.", .{@errorName(err)});
+    if (!auth.configured) app.setNotice(if (auth.document.profiles.len > 0) "Signed in. Use /model to select a provider and model." else "Not signed in. Use /login to configure a provider.");
+    if (options.settings_error) |err| app.setErrorNotice(try std.fmt.allocPrint(app.arena, "Failed to load settings: {s}", .{formatError(err)}));
+    if (options.presentation_warning) |err| app.setErrorNotice(try std.fmt.allocPrint(app.arena, "Failed to load ui.luau ({s}). Using the bundled UI.", .{formatError(err)}));
     var input: Input = .init(a);
     defer input.deinit();
     var reading: ?Io.Future(void) = null;
@@ -4155,7 +4248,7 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
             error.EndOfStream => break,
             error.OutOfMemory => {
                 if (input.paste != .discarding) return err;
-                app.notice = waiting_for_paste;
+                app.setNotice(waiting_for_paste);
                 continue;
             },
             else => return err,
@@ -4200,7 +4293,7 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
             .paste => |bytes| {
                 app.controller.warnSize("terminal paste", "bytes", bytes.len, Input.paste_warning_bytes);
                 app.paste(bytes) catch |err| {
-                    app.notice = if (err == error.OutOfMemory) "Paste could not fit in memory. Your draft is unchanged." else @errorName(err);
+                    app.setErrorNotice(if (err == error.OutOfMemory) "Paste could not fit in memory. Your draft is unchanged." else formatError(err));
                 };
             },
             .mouse => |event_mouse| if (screen.mode == .fullscreen) app.mouse(screen, event_mouse) catch |err| app.reportError(err),
@@ -4217,19 +4310,19 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
                 try requestTheme(&app, screen);
             },
             .ignore => if (input.paste == .none and std.mem.eql(u8, app.notice, waiting_for_paste)) {
-                app.notice = "Paste discarded. You can continue.";
+                app.setNotice("Paste discarded. You can continue.");
             },
             else => {},
         }
         if (app.pending_mode) |updated| {
             app.pending_mode = null;
             if (screen.mode == .append) {
-                app.notice = "TUI mode requires a terminal.";
+                app.setNotice("TUI mode requires a terminal.");
                 continue;
             }
             const mode = updated.tui_mode.?;
             if (mode == .fullscreen and (app.job != null or app.user_shell != null)) {
-                app.notice = "Switch to fullscreen after the current turn or shell command finishes.";
+                app.setNotice("Switch to fullscreen after the current turn or shell command finishes.");
                 continue;
             }
             if (try app.applyPreference(updated, .tui_mode)) {

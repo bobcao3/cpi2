@@ -16,6 +16,11 @@ const edit_plan = @embedFile("builtins/edit_diff.luau") ++ "\n" ++ @embedFile("b
 pub const edit_preview_source = "local WORKSPACE, HOME = input.workspace, input.home\n" ++
     @embedFile("builtins/common.luau") ++ "\n" ++ edit_plan ++ "\n" ++ @embedFile("builtins/edit_preview.luau");
 
+fn envWithFallback(env: *const std.process.Environ.Map, primary: []const u8, fallback: []const u8) []const u8 {
+    if (env.get(primary)) |value| if (value.len != 0) return value;
+    return env.get(fallback) orelse "";
+}
+
 // Zig binds host data and source files. Each module owns its descriptor and implementation.
 pub fn definitions(a: std.mem.Allocator, workspace: []const u8, env: *const std.process.Environ.Map) ![]const agent.Capability {
     const sources = .{
@@ -38,7 +43,8 @@ pub fn definitions(a: std.mem.Allocator, workspace: []const u8, env: *const std.
         try j.encode(a, workspace), try j.encode(a, env.get("HOME") orelse ""),
     });
     const shell = try std.fmt.allocPrint(a, "local timeoutSetting, outputSetting = {s}, {s}\n", .{
-        try j.encode(a, env.get("OPPI_BASH_TIMEOUT") orelse ""), try j.encode(a, env.get("OPPI_MAX_OUTPUT_CHARS") orelse ""),
+        try j.encode(a, envWithFallback(env, "CPI_BASH_TIMEOUT", "OPPI_BASH_TIMEOUT")),
+        try j.encode(a, envWithFallback(env, "CPI_MAX_OUTPUT_CHARS", "OPPI_MAX_OUTPUT_CHARS")),
     });
     inline for (names, 0..) |name, i| {
         tools[i] = .{ .source_name = name, .source = try std.mem.concat(a, u8, &.{

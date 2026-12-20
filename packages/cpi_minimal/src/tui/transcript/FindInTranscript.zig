@@ -1,6 +1,7 @@
 const std = @import("std");
 const kit = @import("kit");
 const ComposerView = @import("../composer.zig").ComposerView;
+const Theme = @import("../style.zig").Theme;
 const tui = kit.tui;
 const Self = @This();
 const Allocator = std.mem.Allocator;
@@ -45,7 +46,7 @@ pub fn paste(self: *Self, a: Allocator, text: []const u8, top: u32) !void {
     if (before != self.input.revision) try self.index.setQuery(self.input.text(), top);
 }
 
-pub fn overlay(self: *Self, columns: u16, rows: u16, hardware: bool) ?tui.layout.Overlay {
+pub fn overlay(self: *Self, a: Allocator, columns: u16, rows: u16, hardware: bool, palette: *const Theme.Palette) tui.layout.Error!?tui.layout.Overlay {
     self.bounds = null;
     self.hardware_cursor = hardware;
     if (columns <= 1 or rows <= 1) return null;
@@ -53,7 +54,7 @@ pub fn overlay(self: *Self, columns: u16, rows: u16, hardware: bool) ?tui.layout
     const column = @max(1, columns -| width -| 1);
     const height = @min(rows - 1, 3);
     self.bounds = .{ .x = column, .y = 1, .width = width, .height = height };
-    return .{ .node = .{ .custom = tui.Component.init(Self, self) }, .column = column, .row = 1, .width = width, .height = height };
+    return .{ .node = try self.build(a, width, palette), .column = column, .row = 1, .width = width, .height = height };
 }
 
 pub fn mouse(self: *Self, event: kit.terminal.keys.Mouse) bool {
@@ -70,17 +71,20 @@ pub fn mouse(self: *Self, event: kit.terminal.keys.Mouse) bool {
     return hit;
 }
 
-pub fn build(self: *const Self, a: Allocator, width: u16) tui.layout.Error!tui.Node {
+pub fn build(self: *const Self, a: Allocator, width: u16, palette: *const Theme.Palette) tui.layout.Error!tui.Node {
+    const border_style = palette.style(.border);
+    const text_style = palette.style(.text);
+    const muted_style = palette.style(.muted);
     const rows = try a.alloc(tui.Node, 3);
     if (width == 1) {
-        rows[0] = lineNode("┌");
-        rows[1] = lineNode("│");
-        rows[2] = lineNode("└");
-        return .{ .stack = .{ .children = rows } };
+        rows[0] = styledLineNode("┌", border_style);
+        rows[1] = styledLineNode("│", border_style);
+        rows[2] = styledLineNode("└", border_style);
+        return .{ .box = .{ .background = palette.color(.toolPendingBg), .children = rows } };
     }
     const inner = width - 2;
     const rule = try repeat(a, "─", inner);
-    rows[0] = lineNode(try std.fmt.allocPrint(a, "┌{s}┐", .{rule}));
+    rows[0] = styledLineNode(try std.fmt.allocPrint(a, "┌{s}┐", .{rule}), border_style);
     const result = if (self.input.text().len == 0)
         ""
     else if (self.index.selected) |index|
@@ -89,39 +93,54 @@ pub fn build(self: *const Self, a: Allocator, width: u16) tui.layout.Error!tui.N
         "No matches";
     const visible_result = tui.layout.clipColumns(result, inner -| 3);
     const input_width = inner - @as(u16, @intCast(if (visible_result.len == 0) 0 else visible_result.len + 2));
-    const input_line = try self.inputLine(a, input_width);
+    const input_line = try self.inputLine(a, input_width, palette);
     const padding = try repeat(a, " ", input_width -| measure(input_line.bytes));
-    const counter = if (visible_result.len == 0) "" else try std.fmt.allocPrint(a, "\x1b[2m {s} \x1b[22m", .{visible_result});
-    rows[1] = lineNode(try std.fmt.allocPrint(a, "│{s}{s}{s}│", .{ input_line.bytes, padding, counter }));
+    var border_buf: [96]u8 = undefined;
+    var text_buf: [96]u8 = undefined;
+    var muted_buf: [96]u8 = undefined;
+    const border_sgr = border_style.sgr(&border_buf);
+    const text_sgr = text_style.sgr(&text_buf);
+    const muted_sgr = muted_style.sgr(&muted_buf);
+    const counter = if (visible_result.len == 0) "" else try std.fmt.allocPrint(a, "{s} {s} \x1b[22;39m", .{ muted_sgr, visible_result });
+    rows[1] = styledLineNode(try std.fmt.allocPrint(a, "{s}│\x1b[22;39m{s}{s}{s}{s}{s}│\x1b[22;39m", .{ border_sgr, text_sgr, input_line.bytes, padding, counter, border_sgr }), text_style);
     if (input_line.cursor_column) |column| rows[1].text.cursor_column = column + 1;
 
     const buttons = controls(width);
-    rows[2] = if (buttons.show) lineNode(try std.fmt.allocPrint(a, "└{s} {s}{s}{s} {s}┘", .{
+    rows[2] = if (buttons.show) styledLineNode(try std.fmt.allocPrint(a, "└{s} {s}{s}{s} {s}┘", .{
         rule[0 .. buttons.left_rule * "─".len],
-        try self.button(a, buttons.previous, .previous),
+        try self.button(a, buttons.previous, .previous, palette),
         buttons.separator,
-        try self.button(a, buttons.next, .next),
+        try self.button(a, buttons.next, .next, palette),
         rule[0 .. buttons.right_rule * "─".len],
-    })) else lineNode(try std.fmt.allocPrint(a, "└{s}┘", .{rule}));
-    return .{ .stack = .{ .children = rows } };
+    }), border_style) else styledLineNode(try std.fmt.allocPrint(a, "└{s}┘", .{rule}), border_style);
+    return .{ .box = .{ .background = palette.color(.toolPendingBg), .children = rows } };
 }
 
-fn button(self: *const Self, a: Allocator, text: []const u8, direction: Direction) ![]const u8 {
-    if (self.hovered != direction) return text;
-    return std.fmt.allocPrint(a, "\x1b[4m{s}\x1b[24m", .{text});
+fn button(self: *const Self, a: Allocator, text: []const u8, direction: Direction, palette: *const Theme.Palette) ![]const u8 {
+    var style_buf: [96]u8 = undefined;
+    var border_buf: [96]u8 = undefined;
+    const border_sgr = palette.style(.border).sgr(&border_buf);
+    if (self.hovered == direction) {
+        var hover = palette.style(.accent);
+        hover.underline = true;
+        return std.fmt.allocPrint(a, "{s}{s}\x1b[22;24;39m{s}", .{ hover.sgr(&style_buf), text, border_sgr });
+    }
+    return std.fmt.allocPrint(a, "{s}{s}\x1b[22;39m{s}", .{ palette.style(.text).sgr(&style_buf), text, border_sgr });
 }
 
-fn inputLine(self: *const Self, a: Allocator, width: u16) !tui.Text {
+fn inputLine(self: *const Self, a: Allocator, width: u16, palette: *const Theme.Palette) !tui.Text {
     if (width <= 1) return .{ .bytes = if (width == 0) "" else " " };
     const available = width - 1;
     const text = self.input.text();
     if (text.len == 0) {
         const placeholder = tui.layout.clipColumns("Find in transcript", available);
+        var muted_buf: [96]u8 = undefined;
+        const muted_sgr = palette.style(.muted).sgr(&muted_buf);
         return .{
             .bytes = if (self.hardware_cursor)
-                try std.fmt.allocPrint(a, " \x1b[2m{s}\x1b[22m", .{placeholder})
+                try std.fmt.allocPrint(a, " {s}{s}\x1b[22;39m", .{ muted_sgr, placeholder })
             else
-                try std.fmt.allocPrint(a, " \x1b[2;7m{s}\x1b[27m{s}\x1b[22m", .{ placeholder[0..1], placeholder[1..] }),
+                try std.fmt.allocPrint(a, " {s}\x1b[7m{s}\x1b[27m{s}\x1b[22;39m", .{ muted_sgr, placeholder[0..1], placeholder[1..] }),
             .cursor_column = 1,
         };
     }
@@ -174,6 +193,6 @@ fn repeat(a: Allocator, glyph: []const u8, count: usize) ![]const u8 {
     return out;
 }
 
-fn lineNode(bytes: []const u8) tui.Node {
-    return .{ .text = .{ .bytes = bytes, .overflow = .clip } };
+fn styledLineNode(bytes: []const u8, style: tui.Style) tui.Node {
+    return .{ .text = .{ .bytes = bytes, .style = style, .overflow = .clip } };
 }

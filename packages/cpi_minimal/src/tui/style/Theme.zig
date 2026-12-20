@@ -430,7 +430,7 @@ pub const Session = struct {
 
     pub fn request(self: *Session, writer: *Io.Writer, now: Io.Timestamp) !void {
         self.query = .{};
-        self.deadline = now.addDuration(.fromMilliseconds(100));
+        self.deadline = now.addDuration(.fromMilliseconds(250));
         self.receiving = true;
         try writer.writeAll(if (self.choice.followsTerminal()) terminal.notifications_on else terminal.notifications_off);
         try writer.writeAll(terminal.query);
@@ -559,13 +559,32 @@ fn colorFgBg(raw: ?[]const u8) ?terminal.Scheme {
     return if (index <= 6 or index == 8) .dark else .light;
 }
 
+fn containsIgnoreCase(haystack: []const u8, needle: []const u8) bool {
+    if (needle.len == 0 or needle.len > haystack.len) return false;
+    for (0..haystack.len - needle.len + 1) |start| {
+        if (std.ascii.eqlIgnoreCase(haystack[start..][0..needle.len], needle)) return true;
+    }
+    return false;
+}
+
 fn usesTruecolor(env: *const std.process.Environ.Map) bool {
     const term = env.get("TERM") orelse "";
     const program = env.get("TERM_PROGRAM") orelse "";
     const hint = env.get("COLORTERM") orelse "";
     const advertised = std.ascii.eqlIgnoreCase(hint, "truecolor") or std.ascii.eqlIgnoreCase(hint, "24bit") or std.ascii.endsWithIgnoreCase(term, "-direct");
+    const colorterm_disables = hint.len != 0 and !std.ascii.eqlIgnoreCase(hint, "truecolor") and !std.ascii.eqlIgnoreCase(hint, "24bit");
     if (env.contains("TMUX") or std.ascii.startsWithIgnoreCase(term, "tmux") or
-        std.ascii.startsWithIgnoreCase(term, "screen") or std.ascii.eqlIgnoreCase(program, "herdr")) return advertised;
+        std.ascii.startsWithIgnoreCase(term, "screen") or std.ascii.eqlIgnoreCase(program, "herdr"))
+    {
+        if (advertised) return true;
+        if (colorterm_disables) return false;
+        for ([_][]const u8{ "KITTY_WINDOW_ID", "GHOSTTY_RESOURCES_DIR", "WEZTERM_PANE" }) |name| {
+            if (env.get(name)) |value| {
+                if (value.len != 0) return true;
+            }
+        }
+        return containsIgnoreCase(term, "kitty") or containsIgnoreCase(term, "ghostty");
+    }
     if (advertised or builtin.os.tag == .windows) return true;
     for ([_][]const u8{ "rex", "kitty", "ghostty", "wezterm", "warpterminal", "iterm.app", "alacritty", "vscode", "zed" }) |known| {
         if (std.ascii.eqlIgnoreCase(program, known)) return true;
@@ -575,10 +594,8 @@ fn usesTruecolor(env: *const std.process.Environ.Map) bool {
             if (value.len != 0) return true;
         }
     }
-    for (0..term.len) |start| {
-        if (std.ascii.startsWithIgnoreCase(term[start..], "ghostty")) return true;
-    }
-    return std.ascii.startsWithIgnoreCase(term, "alacritty") or
+    return containsIgnoreCase(term, "kitty") or containsIgnoreCase(term, "ghostty") or
+        std.ascii.startsWithIgnoreCase(term, "alacritty") or
         std.ascii.eqlIgnoreCase(env.get("TERMINAL_EMULATOR") orelse "", "jetbrains-jediterm") or
         (std.ascii.eqlIgnoreCase(program, "orca") and std.mem.eql(u8, env.get("ORCA_IMAGE_PROTOCOL") orelse "", "kitty"));
 }

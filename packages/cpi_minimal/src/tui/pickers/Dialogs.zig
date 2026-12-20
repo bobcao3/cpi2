@@ -4,6 +4,7 @@ const Auth = @import("../../providers.zig").Auth;
 const Editor = @import("kit").tui.Editor;
 const Controller = @import("../../session.zig").Controller;
 const md = @import("../transcript.zig").markdown;
+const Theme = @import("../style.zig").Theme;
 const Presentation = @import("../UiPresentation.zig");
 const Self = @This();
 const tui = kit.tui;
@@ -315,7 +316,32 @@ pub fn key(self: *Self, k: kit.terminal.keys.Key, controller: *Controller) !Acti
     if (before != std.hash.Wyhash.hash(0, self.editor.text())) self.selected = 0;
     return .none;
 }
-pub fn draw(self: *Self, a: std.mem.Allocator, children: *std.ArrayList(tui.Node), layout: *const Presentation.DialogLabels) !void {
+fn rowStyle(palette: *const Theme.Palette, row: Presentation.DialogLabels.Widget) tui.Style {
+    return switch (row.component) {
+        .title => blk: {
+            var style = palette.style(.accent);
+            style.bold = true;
+            break :blk style;
+        },
+        .input => blk: {
+            var style = palette.style(.text);
+            style.bold = row.look == .strong;
+            break :blk style;
+        },
+        else => switch (row.look) {
+            .muted => palette.style(.muted),
+            .accent => palette.style(.accent),
+            .strong => blk: {
+                var style = palette.style(.text);
+                style.bold = true;
+                break :blk style;
+            },
+            else => palette.style(.text),
+        },
+    };
+}
+
+pub fn draw(self: *Self, a: std.mem.Allocator, children: *std.ArrayList(tui.Node), palette: *const Theme.Palette, layout: *const Presentation.DialogLabels, hyperlinks: bool) !void {
     for (layout.rows) |row| {
         const value = switch (row.component) {
             .title => switch (self.step) {
@@ -330,13 +356,21 @@ pub fn draw(self: *Self, a: std.mem.Allocator, children: *std.ArrayList(tui.Node
                 if (account.len == 0) continue;
                 break :account try md.clean(a, account);
             },
-            .message => if (self.message.len != 0) try md.clean(a, self.message) else continue,
+            .message => msg: {
+                if (self.message.len == 0) continue;
+                const cleaned = try md.clean(a, self.message);
+                if (hyperlinks and self.step == .waiting and std.mem.indexOf(u8, cleaned, Auth.verification_uri) != null) {
+                    const wrapped = try kit.terminal.hyperlink.wrap(a, Auth.verification_uri, Auth.verification_uri);
+                    break :msg try std.mem.replaceOwned(u8, a, cleaned, Auth.verification_uri, wrapped);
+                }
+                break :msg cleaned;
+            },
             .gap => {
                 try children.append(a, .{ .spacer = 1 });
                 continue;
             },
             .choices => {
-                try self.drawChoices(a, children, row);
+                try self.drawChoices(a, children, palette, row);
                 continue;
             },
             .input => {
@@ -345,7 +379,10 @@ pub fn draw(self: *Self, a: std.mem.Allocator, children: *std.ArrayList(tui.Node
                 const text = self.editor.text();
                 const shown = if (!secret) try md.clean(a, text) else if (text.len == 0) "" else "********";
                 const before = if (secret) shown else try md.clean(a, text[0..self.editor.cursor]);
-                var input = tui.text(try std.mem.concat(a, u8, &.{ row.text, shown }), row.look);
+                var input: tui.Node = .{ .text = .{
+                    .bytes = try std.mem.concat(a, u8, &.{ row.text, shown }),
+                    .style = rowStyle(palette, row),
+                } };
                 const measure = kit.terminal.span_display_width.measure;
                 input.text.cursor_column = std.math.cast(u16, measure(row.text) + measure(before));
                 try children.append(a, input);
@@ -353,13 +390,17 @@ pub fn draw(self: *Self, a: std.mem.Allocator, children: *std.ArrayList(tui.Node
             },
         };
         const text = if (row.text.len == 0) value else try std.mem.concat(a, u8, &.{ row.text, value });
-        try children.append(a, tui.text(text, row.look));
+        try children.append(a, .{ .text = .{ .bytes = text, .style = rowStyle(palette, row) } });
     }
 }
 
-fn drawChoices(self: *Self, a: std.mem.Allocator, children: *std.ArrayList(tui.Node), row: Presentation.DialogLabels.Widget) !void {
+fn drawChoices(self: *Self, a: std.mem.Allocator, children: *std.ArrayList(tui.Node), palette: *const Theme.Palette, row: Presentation.DialogLabels.Widget) !void {
     const choice_count = self.length();
     if (choice_count == 0 and self.step != .models) return;
+    const base_style = rowStyle(palette, row);
+    var selected_style = palette.style(.accent);
+    selected_style.bold = true;
+    selected_style.background = palette.color(.selectedBg);
     var visible: usize = 0;
     const first = self.selected -| 4;
     for (0..choice_count) |index| {
@@ -369,7 +410,7 @@ fn drawChoices(self: *Self, a: std.mem.Allocator, children: *std.ArrayList(tui.N
         if (visible == first + 8) break;
         const selected = visible == self.selected;
         const text = try std.mem.concat(a, u8, &.{ if (selected) "> " else "  ", try md.clean(a, self.label(index)) });
-        try children.append(a, tui.text(text, if (selected) .accent else row.look));
+        try children.append(a, .{ .text = .{ .bytes = text, .style = if (selected) selected_style else base_style } });
     }
-    if (visible == 0 and row.text.len != 0) try children.append(a, tui.text(row.text, row.look));
+    if (visible == 0 and row.text.len != 0) try children.append(a, .{ .text = .{ .bytes = row.text, .style = base_style } });
 }
