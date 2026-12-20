@@ -214,6 +214,7 @@ fn fetchFireworks(a: Allocator, io: std.Io, options: FetchOptions, warnings: Siz
     const value = try parseJson(a, body);
     if (value != .array) return error.InvalidModelList;
     var models: std.ArrayList(types.Model) = .empty;
+    var seen: std.StringHashMapUnmanaged(void) = .empty;
     for (value.array.items) |row| {
         const serverless = field(row, "serverless");
         if (serverless != .bool or !serverless.bool) continue;
@@ -237,9 +238,14 @@ fn fetchFireworks(a: Allocator, io: std.Io, options: FetchOptions, warnings: Siz
             .source_url = try a.dupe(u8, "https://app.fireworks.ai/api/models"),
         };
         if (stringField(row, "link")) |link| model.source_url = try std.fmt.allocPrint(a, "https://app.fireworks.ai{s}", .{link});
+        if ((try seen.getOrPut(a, model.id)).found_existing) continue;
         try models.append(a, model);
     }
     if (models.items.len == 0) return error.InvalidModelList;
+    appendFireworksRouters(a, io, &models, &seen, warnings) catch |err| switch (err) {
+        error.OutOfMemory, error.Canceled => return err,
+        else => {},
+    };
     sortModels(models.items);
     return .{
         .id = try a.dupe(u8, fireworks.id),
@@ -249,6 +255,20 @@ fn fetchFireworks(a: Allocator, io: std.Io, options: FetchOptions, warnings: Siz
         .source_url = try a.dupe(u8, "https://app.fireworks.ai/api/models"),
         .models = try models.toOwnedSlice(a),
     };
+}
+
+fn appendFireworksRouters(a: Allocator, io: std.Io, models: *std.ArrayList(types.Model), seen: *std.StringHashMapUnmanaged(void), warnings: SizeSink) !void {
+    const dev = try fetchModelsDevValue(a, io, warnings);
+    if (dev != .object) return;
+    const raw = dev.object.get("fireworks-ai") orelse return;
+    const provider = try parseModelsDevProvider(a, "fireworks-ai", raw, "https://models.dev/api.json");
+    for (provider.models) |entry| {
+        if (!std.mem.startsWith(u8, entry.id, "accounts/fireworks/routers/")) continue;
+        if ((try seen.getOrPut(a, entry.id)).found_existing) continue;
+        var router = entry;
+        router.transports = &.{ "openai-responses", "openai-chat" };
+        try models.append(a, router);
+    }
 }
 
 fn fetchFireworksAccount(a: Allocator, io: std.Io, base: []const u8, options: FetchOptions, warnings: SizeSink) !types.Provider {

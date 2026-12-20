@@ -47,14 +47,14 @@ const Builder = struct {
             .fireworks => switch (target.source) {
                 .saved => "fireworks",
                 .environment => "fireworks-env",
-                .pending => "fireworks-pending",
+                .pending => "fireworks",
                 .current => "fireworks-current",
             },
             .compatible => blk: {
                 const base = if (ref) |p| p.id else "compatible";
                 break :blk switch (target.source) {
                     .saved => if (ref != null) try std.fmt.allocPrint(self.a, "{s}-compatible", .{base}) else base,
-                    .pending => try std.fmt.allocPrint(self.a, "{s}-pending", .{base}),
+                    .pending => base,
                     else => base,
                 };
             },

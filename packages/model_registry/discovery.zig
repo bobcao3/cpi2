@@ -69,14 +69,49 @@ fn fetch(a: std.mem.Allocator, io: std.Io, base_url: []const u8, kind: Kind, tok
         parseBytes(a, response.body, kind, reference, target, warnings);
 }
 
-pub fn fireworksModelsUrl(a: std.mem.Allocator, base: []const u8, account: []const u8) ![]const u8 {
+fn fireworksAccountUrl(a: std.mem.Allocator, base: []const u8, account: []const u8, resource: []const u8) ![]const u8 {
     if (account.len == 0 or account.len > 63 or !std.ascii.isLower(account[0]) or account[account.len - 1] == '-') return error.InvalidAccountId;
     for (account) |c| if (!std.ascii.isLower(c) and !std.ascii.isDigit(c) and c != '-') return error.InvalidAccountId;
     const uri = try std.Uri.parse(base);
     if (uri.host == null or uri.user != null or uri.password != null or uri.query != null or uri.fragment != null) return error.InvalidDiscoveryUrl;
     const authority = std.mem.find(u8, base, "://") orelse return error.InvalidDiscoveryUrl;
     const end = std.mem.findScalarPos(u8, base, authority + 3, '/') orelse base.len;
-    return std.fmt.allocPrint(a, "{s}/v1/accounts/{s}/models", .{ base[0..end], account });
+    return std.fmt.allocPrint(a, "{s}/v1/accounts/{s}/{s}", .{ base[0..end], account, resource });
+}
+
+pub fn fireworksModelsUrl(a: std.mem.Allocator, base: []const u8, account: []const u8) ![]const u8 {
+    return fireworksAccountUrl(a, base, account, "models");
+}
+
+pub fn fireworksRoutersUrl(a: std.mem.Allocator, base: []const u8, account: []const u8) ![]const u8 {
+    return fireworksAccountUrl(a, base, account, "routers");
+}
+
+fn lookupModel(id: []const u8, fetched: []const registry.Model, reference: ?*const registry.Provider) ?*const registry.Model {
+    for (fetched) |*entry| if (std.mem.eql(u8, entry.id, id)) return entry;
+    if (reference) |provider| if (provider.find(id)) |entry| return entry;
+    return null;
+}
+
+fn findRouterBase(a: std.mem.Allocator, item: Value, router_id: []const u8, fetched: []const registry.Model, reference: ?*const registry.Provider) ?*const registry.Model {
+    const explicit = field(item, "model");
+    if (explicit == .string and explicit.string.len != 0) {
+        if (lookupModel(explicit.string, fetched, reference)) |entry| return entry;
+    }
+    if (std.mem.startsWith(u8, router_id, "accounts/")) {
+        if (std.mem.find(u8, router_id, "/routers/")) |pos| {
+            const prefix = router_id[0..pos];
+            const slug = router_id[pos + "/routers/".len ..];
+            const suffixes = [_][]const u8{ "-ultrafast", "-flex-spot", "-flex", "-fast", "-us-spot", "-spot", "-us" };
+            for (suffixes) |suffix| {
+                if (!std.mem.endsWith(u8, slug, suffix) or slug.len <= suffix.len) continue;
+                const base_slug = slug[0 .. slug.len - suffix.len];
+                const candidate = std.fmt.allocPrint(a, "{s}/models/{s}", .{ prefix, base_slug }) catch return null;
+                if (lookupModel(candidate, fetched, reference)) |entry| return entry;
+            }
+        }
+    }
+    return null;
 }
 
 fn servingTextModel(item: Value) bool {
@@ -162,6 +197,66 @@ fn fetchFireworks(a: std.mem.Allocator, io: std.Io, base_url: []const u8, token:
         if (next.string.len == 0) break;
         if (page_token) |previous| if (std.mem.eql(u8, previous, next.string)) return error.RepeatedPageToken;
         page_token = next.string;
+    }
+    const routers_endpoint = try fireworksRoutersUrl(a, base_url, account);
+    var router_page_token: ?[]const u8 = null;
+    var router_pages: usize = 0;
+    while (router_pages < 1024) : (router_pages += 1) {
+        const target = if (router_page_token) |next|
+            try std.fmt.allocPrint(a, "{s}?pageSize=200&pageToken={s}", .{ routers_endpoint, try encodeComponent(a, next) })
+        else
+            try std.fmt.allocPrint(a, "{s}?pageSize=200", .{routers_endpoint});
+        const response = get(a, io, target, &headers, warnings) catch |err| switch (err) {
+            error.OutOfMemory, error.Canceled => return err,
+            else => return models.items,
+        };
+        if (response.status != 200) return models.items;
+        const value = switch (@TypeOf(response.body)) {
+            Value => response.body,
+            else => json_text.parseFromSliceLeaky(Value, a, response.body, .{ .allocate = .alloc_always, .duplicate_field_behavior = .@"error" }) catch |err| switch (err) {
+                error.OutOfMemory => return err,
+                else => return models.items,
+            },
+        };
+        const rows = field(value, "routers");
+        if (rows != .array) return models.items;
+        for (rows.array.items) |item| {
+            const id = field(item, "name");
+            if (id != .string or !registry.token(id.string)) continue;
+            if ((try seen.getOrPut(a, id.string)).found_existing) continue;
+            const state = field(item, "state");
+            if (state == .string and (std.mem.eql(u8, state.string, "DELETING") or std.mem.eql(u8, state.string, "FAILED"))) continue;
+            const known = if (reference) |provider| provider.find(id.string) else null;
+            const meta = known orelse findRouterBase(a, item, id.string, models.items, reference);
+            const display = field(item, "displayName");
+            const name = if (display == .string and display.string.len != 0)
+                display.string
+            else if (known) |entry|
+                (if (entry.name.len != 0) entry.name else id.string)
+            else
+                id.string;
+            var model: registry.Model = .{
+                .id = id.string,
+                .name = name,
+            };
+            if (meta) |entry| {
+                model.context_window = entry.context_window;
+                model.max_output_tokens = entry.max_output_tokens;
+                model.reasoning_efforts = entry.reasoning_efforts;
+                model.transports = entry.transports;
+            }
+            if (known) |entry| {
+                model.pricing = entry.pricing;
+                model.image_resize = entry.image_resize;
+                model.source_url = entry.source_url;
+            }
+            if (model.transports.len == 0) model.transports = &.{ "openai-responses", "openai-chat" };
+            try models.append(a, try registry.cloneModel(a, model));
+        }
+        const next = field(value, "nextPageToken");
+        if (next != .string or next.string.len == 0) break;
+        if (router_page_token) |previous| if (std.mem.eql(u8, previous, next.string)) break;
+        router_page_token = next.string;
     }
     return models.items;
 }
