@@ -79,89 +79,176 @@ const Options = struct {
     timings: bool = false,
 };
 
-fn usage() void {
-    std.debug.print(
-        "cpi-minimal [options] [@file ...] [prompt]\n" ++
-            "  -p, --print                 Print the response and exit\n" ++
-            "  --prompt TEXT               Batch turn and exit; may repeat\n" ++
-            "  --request-id ID             Deduplicate one prompt within its session\n" ++
-            "  --receipt ID                Print the status of a named prompt\n" ++
-            "  --receipt-json              Include the run outcome and entry IDs as JSON\n" ++
-            "  --inspect                   Read a committed session snapshot as JSON\n" ++
-            "  --watch                     Follow changes to that snapshot as JSON lines\n" ++
-            "  --view-conversation ID      Select a conversation for --inspect or --watch\n" ++
-            "  --fork ENTRY_ID             Create a conversation from a historical entry\n" ++
-            "  --conversation ID           Address batch input, receipts, or a fork's parent\n" ++
-            "  --interactive               Run initial prompts, then stay in the TUI\n" ++
-            "  --tui-mode MODE             Regular terminal scrollback (default) or fullscreen\n" ++
-            "  --theme PATH                Load a theme file or directory; may repeat\n" ++
-            "  --workspace DIR             Working directory for all four tools\n" ++
-            "  --session PATH              Open or create a Worker session file\n" ++
-            "  --session ID                Find a saved session by ID or prefix\n" ++
-            "  -r, --resume                Choose an existing session\n" ++
-            "  -c, --continue              Continue the latest session for this workspace\n" ++
-            "  --continue-queue            Release a paused follow-up queue\n" ++
-            "  CPI_AFTER_FAILED_RUN        keep (default), continue, or withdraw\n" ++
-            "  CPI_FOLLOW_UP_MODE          one-at-a-time (default) or all\n" ++
-            "  --continue-turn             Answer the unresolved context without a new prompt\n" ++
-            "  --reset-context TEXT        Reset the context with an optional note (pass '' for none)\n" ++
-            "  --session-dir DIR           Store new sessions in DIR\n" ++
-            "  --no-session                Keep the conversation in memory\n" ++
-            "  --memory-bytes N            Shared allocation warning threshold in bytes\n" ++
-            "  --compact                   Compact after the supplied turns\n" ++
-            "  --skill PATH                Load a skill file or directory; may repeat\n" ++
-            "  --no-skills, -ns            Disable discovery, keeping explicit paths\n" ++
-            "  --tools, -t LIST            Tool names or * patterns, or +name/-name modifiers\n" ++
-            "  --exclude-tools, -xt LIST   Exclude tool names or * patterns\n" ++
-            "  --no-tools, -nt             Start with no active tools\n" ++
-            "  --no-builtin-tools, -nbt    Start with built-in tools inactive\n" ++
-            "  --config PATH               Load a key = value user config file\n" ++
-            "  --no-config                 Do not load the user config file\n" ++
-            "  --mcp-config PATH           Load MCP servers from a Lua registration file\n" ++
-            "  --no-mcp                    Disable MCP servers entirely\n" ++
-            "  --mcp-project               Allow .pi/mcp.lua from the workspace\n" ++
-            "  --model NAME                Select the provider's model for this process\n" ++
-            "  --provider ID               Select provider, e.g. deepseek (CPI_PROVIDER)\n" ++
-            "  --model-registry PATH       Load a JSON registry (CPI_MODEL_REGISTRY)\n" ++
-            "  --list-models               Sync configured providers; print registry JSON (local fallback)\n" ++
-            "  --base-url URL              Explicit provider endpoint override\n" ++
-            "  --reasoning-effort VALUE    Select thinking effort\n" ++
-            "  --thinking-levels LIST      Override capabilities, comma-separated levels\n" ++
-            "  --context-window N          Override registry context window, fallback 128000\n" ++
-            "  --reserve-tokens N          Compaction reserve, default 16384\n" ++
-            "  --keep-recent-tokens N      Recent context to retain, default 20000\n" ++
-            "  --background-compaction-tokens N  Lead before blocking compaction, default 32768 (0 disables)\n" ++
-            "  --max-output-tokens N       Override registry-aware output default (<=16384)\n" ++
-            "  --provider-retries N        Limit fresh retries after a transient failure (default unlimited)\n" ++
-            "  --provider-retry-delay-ms N Initial retry delay, doubled per attempt (default 500)\n" ++
-            "  --provider-retry-max-delay-ms N  Maximum retry delay (default 30000)\n" ++
-            "  --env-file PATH             Load an explicit dotenv file; may repeat\n" ++
-            "  --no-env                    Do not load dotenv files\n" ++
-            "  --timings                   Report TUI latency statistics on stderr at exit\n" ++
-            "  --trace                     Record startup spans (boolean, no path)\n" ++
-            "  --trace-file PATH           Enable tracing to an explicit Chrome trace\n" ++
-            "                              and prints a latency summary on exit\n" ++
-            "  -h, --help                  Show this help\n\n" ++
-            "Positional prompts open the TUI on a terminal. Use --prompt or --print for batch mode.\n" ++
-            "Positional @file arguments attach text or images to the first prompt.\n" ++
-            "Batch slash text is model input, not interactive local commands.\n" ++
-            "DeepSeek: --provider deepseek; DEEPSEEK_API_KEY or /login deepseek.\n" ++
-            "DEEPSEEK_MODEL selects its model (default deepseek-flash); --model overrides.\n" ++
-            "Named DeepSeek settings do not consume OpenAI keys, model, or transport.\n" ++
-            "Fireworks: --provider fireworks; FIREWORKS_API_KEY or /login fireworks.\n" ++
-            "FIREWORKS_MODEL selects the model. Fireworks always uses HTTP Responses.\n" ++
-            "OpenAI-compatible servers use OPENAI_API_KEY and OPENAI_MODEL.\n" ++
-            "OPENAI_BASE_URL defaults to\n" ++
-            "https://api.openai.com/v1. OPENAI_TRANSPORT selects http, websocket,\n" ++
-            "or websocket-cached (Codex only).\n" ++
-            "OPENAI_PROTOCOL=codex selects subscription access and requires\n" ++
-            "OPENAI_ACCESS_TOKEN and CHATGPT_ACCOUNT_ID instead of OPENAI_API_KEY.\n" ++
-            "Loads .env from the launch directory unless --no-env or --env-file is given.\n" ++
-            "Loads external model metadata from --model-registry, CPI_MODEL_REGISTRY,\n" ++
-            "the per-user ~/.cpi-minimal/models.json, ~/.cpi-minimal/models_by_provider/*.json,\n" ++
-            "or the installed share/cpi/models.json.\n",
-        .{},
+fn cliError(comptime fmt: []const u8, args: anytype) error{InvalidCliArguments} {
+    std.debug.print("error: " ++ fmt ++ "\nRun 'cpi-minimal --help' for usage.\n", args);
+    return error.InvalidCliArguments;
+}
+
+fn parseIntArg(comptime T: type, flag: []const u8, value: []const u8) error{InvalidCliArguments}!T {
+    return std.fmt.parseInt(T, value, 10) catch cliError("invalid integer for {s}: '{s}'", .{ flag, value });
+}
+
+fn noColor(env: *const std.process.Environ.Map) bool {
+    const value = env.get("NO_COLOR") orelse return false;
+    return value.len != 0;
+}
+
+fn usage(a: std.mem.Allocator, io: std.Io, env: *const std.process.Environ.Map) !void {
+    const agent = @import("agent");
+    const stdout = std.Io.File.stdout();
+    const stdout_tty = stdout.isTty(io) catch false;
+    const color = stdout_tty and !noColor(env);
+    const bold = if (color) "\x1b[1m" else "";
+    const dim = if (color) "\x1b[2m" else "";
+    const reset = if (color) "\x1b[0m" else "";
+    var out: std.Io.Writer.Allocating = .init(a);
+    defer out.deinit();
+    const w = &out.writer;
+    try w.print(
+        "{s}Usage{s}\n" ++
+            "  cpi-minimal [options] [@file ...] [prompt]\n\n" ++
+            "  Positional prompts open the TUI on a terminal; use -p/--print or --prompt for batch mode.\n" ++
+            "  Positional @file arguments attach text or images to the first prompt.\n" ++
+            "  Batch slash text is sent to the model, not executed as local UI commands.\n\n" ++
+            "{s}Modes{s}\n" ++
+            "  -p, --print                       Print the response and exit\n" ++
+            "  --prompt TEXT                     Submit a turn in batch mode (or on startup with --interactive); may repeat\n" ++
+            "  --interactive                     Run initial prompts, then stay in the TUI\n" ++
+            "  --tui-mode MODE                   Interface mode: regular {s}(default, terminal scrollback){s} or fullscreen\n" ++
+            "  --theme PATH                      Load a theme file or directory; may repeat\n" ++
+            "  --list-models                     Query configured providers and print model registry JSON {s}(falls back to local catalog){s}\n" ++
+            "  -h, --help                        Show this help and exit\n\n" ++
+            "{s}Sessions & Conversations{s}\n" ++
+            "  --workspace DIR                   Working directory for tools, skills, and project MCP config\n" ++
+            "  --session PATH|ID                 Open or create a session file, or find a saved session by ID or prefix\n" ++
+            "  --session-dir DIR                 Store new sessions in DIR\n" ++
+            "  --no-session                      Keep the conversation in memory\n" ++
+            "  -r, --resume                      Choose an existing session interactively\n" ++
+            "  -c, --continue                    Continue the latest session for this workspace\n" ++
+            "  --conversation ID                 Select conversation for batch input, receipts, forks, --inspect, and --watch\n" ++
+            "  --fork ENTRY_ID                   Create a conversation from a historical entry\n" ++
+            "  --request-id ID                   Deduplicate one prompt within its session\n" ++
+            "  --receipt ID                      Print the status of a named prompt\n" ++
+            "  --receipt-json                    Print run outcome and entry IDs as JSON\n" ++
+            "  --inspect                         Read a committed session snapshot as JSON\n" ++
+            "  --watch                           Follow changes to that snapshot as JSON lines\n" ++
+            "  --continue-queue                  Resume a paused input queue\n" ++
+            "  --continue-turn                   Continue an unfinished turn without a new prompt\n" ++
+            "  --reset-context [TEXT]            Reset context with an optional note {s}(omit or pass '' for none){s}\n\n" ++
+            "{s}Tools, Skills & MCP{s}\n" ++
+            "  -t, --tools LIST                  Tool names or * patterns, or +name/-name modifiers; may repeat\n" ++
+            "  --exclude-tools LIST              Exclude tool names or * patterns; may repeat\n" ++
+            "  --no-tools                        Start with no active tools\n" ++
+            "  --no-builtin-tools                Start with built-in tools inactive\n" ++
+            "  --skill PATH                      Load a skill file or directory; may repeat\n" ++
+            "  --no-skills                       Disable skill discovery, keeping explicit paths\n" ++
+            "  --mcp-config PATH                 Load MCP servers from a Lua registration file\n" ++
+            "  --no-mcp                          Disable MCP servers entirely\n" ++
+            "  --mcp-project                     Allow .pi/mcp.lua from the workspace\n\n" ++
+            "{s}Models & Providers{s}\n" ++
+            "  --model NAME                      Select the provider's model for this process\n" ++
+            "  --provider ID                     Select provider, e.g. deepseek {s}(or CPI_PROVIDER){s}\n" ++
+            "  --model-registry PATH             Load a JSON model registry {s}(or CPI_MODEL_REGISTRY){s}\n" ++
+            "  --base-url URL                    Explicit provider endpoint override\n" ++
+            "  --reasoning-effort VALUE          Set thinking effort (off, minimal, low, medium, high, xhigh, max)\n" ++
+            "  --thinking-levels LIST            Override supported thinking levels (comma-separated)\n\n" ++
+            "  DeepSeek: --provider deepseek with DEEPSEEK_API_KEY or /login deepseek; DEEPSEEK_MODEL overrides registry default.\n" ++
+            "  Fireworks: --provider fireworks with FIREWORKS_API_KEY or /login fireworks; FIREWORKS_MODEL overrides registry default.\n" ++
+            "  OpenAI-compatible: OPENAI_API_KEY and OPENAI_MODEL; OPENAI_BASE_URL defaults to https://api.openai.com/v1.\n" ++
+            "  OPENAI_PROTOCOL=codex uses subscription access and requires OPENAI_ACCESS_TOKEN and CHATGPT_ACCOUNT_ID.\n\n",
+        .{
+            bold, reset,
+            bold, reset,
+            dim,  reset,
+            dim,  reset,
+            bold, reset,
+            dim,  reset,
+            bold, reset,
+            bold, reset,
+            dim,  reset,
+            dim,  reset,
+        },
     );
+    try w.print(
+        "{s}Context, Compaction & Retries{s}\n" ++
+            "  --compact                         Compact session context (runs after any supplied turns)\n" ++
+            "  --context-window N                Override registry context window {s}(fallback 128000){s}\n" ++
+            "  --reserve-tokens N                Compaction reserve tokens {s}(default 16384){s}\n" ++
+            "  --keep-recent-tokens N            Recent context tokens to retain {s}(default 20000){s}\n" ++
+            "  --background-compaction-tokens N  Lead before blocking compaction {s}(default 32768; 0 disables){s}\n" ++
+            "  --max-output-tokens N             Override max output tokens {s}(default uses registry, capped at 16384){s}\n" ++
+            "  --provider-retries N              Max retry attempts after transient provider failures {s}(default unlimited){s}\n" ++
+            "  --provider-retry-delay-ms N       Initial retry delay, doubled per attempt {s}(default 500){s}\n" ++
+            "  --provider-retry-max-delay-ms N   Maximum retry delay {s}(default 30000){s}\n" ++
+            "  --memory-bytes N                  Advisory allocator warning threshold in bytes {s}(default {d}){s}\n\n",
+        .{
+            bold, reset,
+            dim,  reset,
+            dim,  reset,
+            dim,  reset,
+            dim,  reset,
+            dim,  reset,
+            dim,  reset,
+            dim,  reset,
+            dim,  reset,
+            dim,  agent.default_memory_bytes, reset,
+        },
+    );
+    try w.print(
+        "{s}Configuration{s}\n" ++
+            "  --config PATH                     Load a key = value config file {s}(default ~/.cpi-minimal/config.conf){s}\n" ++
+            "  --no-config                       Do not load the user config file\n" ++
+            "  --env-file PATH                   Load an explicit dotenv file; may repeat\n" ++
+            "  --no-env                          Do not load dotenv files\n\n" ++
+            "  Loads .env from the session workspace directory unless --no-env or --env-file is given.\n" ++
+            "  Explicit --model-registry or CPI_MODEL_REGISTRY replaces layers; otherwise merges\n" ++
+            "  ~/.cpi-minimal/models.json -> ~/.cpi-minimal/models_by_provider/*.json -> share/cpi/models.json or embedded fallback.\n\n" ++
+            "{s}Diagnostics{s}\n" ++
+            "  --timings                         Report TUI latency statistics on stderr at exit\n" ++
+            "  --trace                           Record startup trace to <session-dir>/cpi-trace.json (or ./cpi-trace.json with --no-session) and print latency summary on exit\n" ++
+            "  --trace-file PATH                 Record startup trace to PATH and print latency summary on exit\n\n" ++
+            "{s}Environment{s}\n" ++
+            "  CPI_PROVIDER                      Default provider ID\n" ++
+            "  CPI_MODEL_REGISTRY                Explicit model registry JSON path\n" ++
+            "  CPI_PROVIDER_RETRIES              Default max retry attempts after transient failures\n" ++
+            "  CPI_PROVIDER_RETRY_DELAY_MS       Default initial retry delay in ms\n" ++
+            "  CPI_PROVIDER_RETRY_MAX_DELAY_MS   Default maximum retry delay in ms\n" ++
+            "  CPI_AFTER_FAILED_RUN              keep {s}(default){s}, continue, or withdraw\n" ++
+            "  CPI_FOLLOW_UP_MODE                one-at-a-time {s}(default){s} or all (overrides settings.json)\n" ++
+            "  OPENAI_API_KEY                    API key for OpenAI-compatible servers\n" ++
+            "  OPENAI_MODEL                      Model name for OpenAI-compatible servers\n" ++
+            "  OPENAI_BASE_URL                   Endpoint URL {s}(default https://api.openai.com/v1){s}\n" ++
+            "  OPENAI_TRANSPORT                  http, websocket, or websocket-cached (Codex only)\n" ++
+            "  OPENAI_PROTOCOL                   responses {s}(default){s} or codex\n" ++
+            "  OPENAI_ACCESS_TOKEN               Subscription access token (with OPENAI_PROTOCOL=codex)\n" ++
+            "  CHATGPT_ACCOUNT_ID                Account ID required for Codex subscription access\n" ++
+            "  DEEPSEEK_API_KEY                  API key for DeepSeek\n" ++
+            "  DEEPSEEK_MODEL                    Model name for DeepSeek {s}(registry default){s}\n" ++
+            "  FIREWORKS_API_KEY                 API key for Fireworks\n" ++
+            "  FIREWORKS_MODEL                   Model name for Fireworks {s}(registry default){s}\n" ++
+            "  FIREWORKS_ACCOUNT_ID              Account ID for Fireworks {s}(default fireworks){s}\n" ++
+            "  CPI_HARDWARE_CURSOR               1 or 0 to override hardware cursor setting\n" ++
+            "  CPI_CLEAR_ON_SHRINK               1 or 0 to override clear-on-shrink setting\n" ++
+            "  CPI_HYPERLINKS                    1 or 0 to force OSC 8 hyperlinks on or off\n" ++
+            "  CPI_IMAGE_PROTOCOL                Override inline image protocol detection\n" ++
+            "  CPI_BASH_TIMEOUT                  Default bash tool timeout in seconds\n" ++
+            "  CPI_MAX_OUTPUT_CHARS              Maximum tool output characters before truncation\n" ++
+            "  CPI_OUTPUT_DIR                    Directory for spilled large tool outputs\n",
+        .{
+            bold, reset,
+            dim,  reset,
+            bold, reset,
+            bold, reset,
+            dim,  reset,
+            dim,  reset,
+            dim,  reset,
+            dim,  reset,
+            dim,  reset,
+            dim,  reset,
+            dim,  reset,
+        },
+    );
+    try stdout.writeStreamingAll(io, out.written());
 }
 
 fn options(a: std.mem.Allocator, args: []const []const u8, config: Config) !Options {
@@ -186,8 +273,12 @@ fn options(a: std.mem.Allocator, args: []const []const u8, config: Config) !Opti
     };
     try out.env_files.appendSlice(a, config.env_files);
     var positional: std.ArrayList([]const u8) = .empty;
+    var tool_selection: std.ArrayList([]const u8) = .empty;
+    var tool_excluded: std.ArrayList([]const u8) = .empty;
+    var has_tool_selection = false;
     var explicit_env = false;
     var explicit_mcp = false;
+    var explicit_session_dir = false;
     var i: usize = 1;
     while (i < args.len) : (i += 1) {
         const arg = args[i];
@@ -229,13 +320,16 @@ fn options(a: std.mem.Allocator, args: []const []const u8, config: Config) !Opti
             continue;
         }
         if (std.mem.eql(u8, arg, "--reset-context")) {
-            if (i + 1 >= args.len) return error.MissingArgument;
-            i += 1;
-            out.reset_context = args[i];
+            if (i + 1 < args.len and !std.mem.startsWith(u8, args[i + 1], "-")) {
+                i += 1;
+                out.reset_context = args[i];
+            } else {
+                out.reset_context = "";
+            }
             continue;
         }
         if (std.mem.eql(u8, arg, "--request-id") or std.mem.eql(u8, arg, "--receipt")) {
-            if (i + 1 >= args.len) return error.MissingArgument;
+            if (i + 1 >= args.len) return cliError("missing value for {s}", .{arg});
             i += 1;
             if (std.mem.eql(u8, arg, "--request-id")) out.request_id = args[i] else out.receipt_id = args[i];
             continue;
@@ -245,20 +339,19 @@ fn options(a: std.mem.Allocator, args: []const []const u8, config: Config) !Opti
             continue;
         }
         if (std.mem.eql(u8, arg, "--inspect") or std.mem.eql(u8, arg, "--watch")) {
-            if (out.view != null) return error.ConflictingViewOptions;
+            if (out.view != null) return cliError("--inspect and --watch cannot be combined", .{});
             out.view = if (std.mem.eql(u8, arg, "--inspect")) .inspect else .watch;
             continue;
         }
         if (std.mem.eql(u8, arg, "--view-conversation")) {
-            if (i + 1 >= args.len) return error.MissingArgument;
+            if (i + 1 >= args.len) return cliError("missing value for {s}", .{arg});
             i += 1;
             out.view_conversation = args[i];
             continue;
         }
         if (std.mem.eql(u8, arg, "--fork") or std.mem.eql(u8, arg, "--conversation")) {
-            if (i + 1 >= args.len) return error.MissingArgument;
+            if (i + 1 >= args.len or args[i + 1].len == 0) return cliError("missing value for {s}", .{arg});
             i += 1;
-            if (args[i].len == 0) return error.MissingArgument;
             if (std.mem.eql(u8, arg, "--fork")) out.fork_at = args[i] else out.conversation = args[i];
             continue;
         }
@@ -272,7 +365,7 @@ fn options(a: std.mem.Allocator, args: []const []const u8, config: Config) !Opti
         }
         if (std.mem.eql(u8, arg, "--no-config")) continue;
         if (std.mem.eql(u8, arg, "--config")) {
-            if (i + 1 >= args.len) return error.MissingArgument;
+            if (i + 1 >= args.len) return cliError("missing value for {s}", .{arg});
             i += 1;
             continue;
         }
@@ -286,7 +379,7 @@ fn options(a: std.mem.Allocator, args: []const []const u8, config: Config) !Opti
             continue;
         }
         if (std.mem.eql(u8, arg, "--trace-file")) {
-            if (i + 1 >= args.len) return error.MissingArgument;
+            if (i + 1 >= args.len) return cliError("missing value for {s}", .{arg});
             i += 1;
             out.trace = true;
             out.trace_path = args[i];
@@ -313,14 +406,14 @@ fn options(a: std.mem.Allocator, args: []const []const u8, config: Config) !Opti
             continue;
         }
         if (std.mem.eql(u8, arg, "--mcp-config")) {
-            if (i + 1 >= args.len) return error.MissingArgument;
+            if (i + 1 >= args.len) return cliError("missing value for {s}", .{arg});
             i += 1;
             out.mcp = args[i];
             explicit_mcp = true;
             continue;
         }
         if (std.mem.eql(u8, arg, "--skill")) {
-            if (i + 1 >= args.len) return error.MissingArgument;
+            if (i + 1 >= args.len) return cliError("missing value for {s}", .{arg});
             i += 1;
             try out.skills.append(a, args[i]);
             continue;
@@ -333,21 +426,24 @@ fn options(a: std.mem.Allocator, args: []const []const u8, config: Config) !Opti
             try collectPositional(a, &out, &positional, arg);
             continue;
         }
-        if (i + 1 >= args.len) return error.MissingArgument;
+        if (!takesValue(arg)) return cliError("unknown option '{s}'", .{arg});
+        if (i + 1 >= args.len) return cliError("missing value for {s}", .{arg});
         i += 1;
         const value = args[i];
         if (std.mem.eql(u8, arg, "--tui-mode")) {
-            out.tui_mode = std.meta.stringToEnum(Settings.TuiMode, value) orelse return error.InvalidTuiMode;
+            out.tui_mode = std.meta.stringToEnum(Settings.TuiMode, value) orelse return cliError("invalid --tui-mode '{s}' (expected regular or fullscreen)", .{value});
             continue;
         }
         if (std.mem.eql(u8, arg, "--tools") or std.mem.eql(u8, arg, "-t")) {
+            has_tool_selection = true;
             const entries = try ToolLoadout.split(a, value);
-            try ToolLoadout.validateSelection(entries);
-            out.tool_loadout.selection = entries;
+            try tool_selection.appendSlice(a, entries);
+            ToolLoadout.validateSelection(tool_selection.items) catch return cliError("invalid {s} selection '{s}'", .{ arg, value });
             continue;
         }
         if (std.mem.eql(u8, arg, "--exclude-tools") or std.mem.eql(u8, arg, "-xt")) {
-            out.tool_loadout.excluded = try ToolLoadout.split(a, value);
+            const entries = try ToolLoadout.split(a, value);
+            try tool_excluded.appendSlice(a, entries);
             continue;
         }
         if (std.mem.eql(u8, arg, "--theme")) {
@@ -355,39 +451,40 @@ fn options(a: std.mem.Allocator, args: []const []const u8, config: Config) !Opti
             continue;
         }
         if (std.mem.eql(u8, arg, "--env-file")) explicit_env = true;
-        if (std.mem.eql(u8, arg, "--memory-bytes")) out.memory_bytes = try std.fmt.parseInt(usize, value, 10) else if (std.mem.eql(u8, arg, "--workspace")) out.workspace = value else if (std.mem.eql(u8, arg, "--session")) out.session = value else if (std.mem.eql(u8, arg, "--session-dir")) out.session_directory = value else if (std.mem.eql(u8, arg, "--prompt")) try out.prompts.append(a, value) else if (std.mem.eql(u8, arg, "--env-file")) try out.env_files.append(a, value) else if (std.mem.eql(u8, arg, "--model")) out.model = value else if (std.mem.eql(u8, arg, "--provider")) out.provider = value else if (std.mem.eql(u8, arg, "--model-registry")) out.model_registry = value else if (std.mem.eql(u8, arg, "--base-url")) out.base_url = value else if (std.mem.eql(u8, arg, "--reasoning-effort")) out.effort = value else if (std.mem.eql(u8, arg, "--thinking-levels")) out.thinking_levels = value else if (std.mem.eql(u8, arg, "--context-window")) out.context_window = try std.fmt.parseInt(u64, value, 10) else if (std.mem.eql(u8, arg, "--reserve-tokens")) out.reserve_tokens = try std.fmt.parseInt(u64, value, 10) else if (std.mem.eql(u8, arg, "--keep-recent-tokens")) out.keep_recent_tokens = try std.fmt.parseInt(u64, value, 10) else if (std.mem.eql(u8, arg, "--background-compaction-tokens")) out.background_compaction_tokens = try std.fmt.parseInt(u64, value, 10) else if (std.mem.eql(u8, arg, "--max-output-tokens")) out.max_output_tokens = try std.fmt.parseInt(u32, value, 10) else if (std.mem.eql(u8, arg, "--provider-retries")) out.provider_retries = try std.fmt.parseInt(u8, value, 10) else if (std.mem.eql(u8, arg, "--provider-retry-delay-ms")) out.provider_retry_delay_ms = try std.fmt.parseInt(u32, value, 10) else if (std.mem.eql(u8, arg, "--provider-retry-max-delay-ms")) out.provider_retry_max_delay_ms = try std.fmt.parseInt(u32, value, 10) else return error.UnknownArgument;
+        if (std.mem.eql(u8, arg, "--session-dir")) explicit_session_dir = true;
+        if (std.mem.eql(u8, arg, "--memory-bytes")) out.memory_bytes = try parseIntArg(usize, arg, value) else if (std.mem.eql(u8, arg, "--workspace")) out.workspace = value else if (std.mem.eql(u8, arg, "--session")) out.session = value else if (std.mem.eql(u8, arg, "--session-dir")) out.session_directory = value else if (std.mem.eql(u8, arg, "--prompt")) try out.prompts.append(a, value) else if (std.mem.eql(u8, arg, "--env-file")) try out.env_files.append(a, value) else if (std.mem.eql(u8, arg, "--model")) out.model = value else if (std.mem.eql(u8, arg, "--provider")) out.provider = value else if (std.mem.eql(u8, arg, "--model-registry")) out.model_registry = value else if (std.mem.eql(u8, arg, "--base-url")) out.base_url = value else if (std.mem.eql(u8, arg, "--reasoning-effort")) out.effort = value else if (std.mem.eql(u8, arg, "--thinking-levels")) out.thinking_levels = value else if (std.mem.eql(u8, arg, "--context-window")) out.context_window = try parseIntArg(u64, arg, value) else if (std.mem.eql(u8, arg, "--reserve-tokens")) out.reserve_tokens = try parseIntArg(u64, arg, value) else if (std.mem.eql(u8, arg, "--keep-recent-tokens")) out.keep_recent_tokens = try parseIntArg(u64, arg, value) else if (std.mem.eql(u8, arg, "--background-compaction-tokens")) out.background_compaction_tokens = try parseIntArg(u64, arg, value) else if (std.mem.eql(u8, arg, "--max-output-tokens")) out.max_output_tokens = try parseIntArg(u32, arg, value) else if (std.mem.eql(u8, arg, "--provider-retries")) out.provider_retries = try parseIntArg(u8, arg, value) else if (std.mem.eql(u8, arg, "--provider-retry-delay-ms")) out.provider_retry_delay_ms = try parseIntArg(u32, arg, value) else if (std.mem.eql(u8, arg, "--provider-retry-max-delay-ms")) out.provider_retry_max_delay_ms = try parseIntArg(u32, arg, value) else return cliError("unknown option '{s}'", .{arg});
     }
+    if (has_tool_selection) out.tool_loadout.selection = try tool_selection.toOwnedSlice(a);
+    out.tool_loadout.excluded = try tool_excluded.toOwnedSlice(a);
     out.explicit_prompts = out.prompts.items.len != 0;
-    if (out.files.items.len > 0) {
-        try out.prompts.appendSlice(a, positional.items);
-    } else if (positional.items.len > 0) try out.prompts.append(a, try std.mem.join(a, " ", positional.items));
+    if (positional.items.len > 0) try out.prompts.append(a, try std.mem.join(a, " ", positional.items));
     const prompt_count = if (out.prompts.items.len == 0 and out.files.items.len > 0) 1 else out.prompts.items.len;
-    if (out.no_session and (out.session != null or out.continue_session or out.resume_picker)) return error.ConflictingSessionOptions;
-    if (out.session != null and out.continue_session) return error.ConflictingSessionOptions;
-    if (out.resume_picker and (out.session != null or out.continue_session or out.receipt_id != null or out.view != null or out.fork_at != null or out.conversation != null)) return error.ConflictingSessionOptions;
-    if (out.no_env and explicit_env) return error.ConflictingEnvironmentOptions;
-    if (out.no_mcp and explicit_mcp) return error.ConflictingMcpOptions;
+    if (out.no_session and (out.session != null or out.continue_session or out.resume_picker or explicit_session_dir)) return cliError("--no-session cannot be combined with --session, --continue, --resume, or --session-dir", .{});
+    if (out.session != null and out.continue_session) return cliError("--session and --continue cannot be combined", .{});
+    if (out.resume_picker and (out.session != null or out.continue_session or out.receipt_id != null or out.view != null or out.fork_at != null or out.conversation != null)) return cliError("--resume cannot be combined with session selection, receipt, fork, conversation, or view options", .{});
+    if (out.no_env and explicit_env) return cliError("--no-env cannot be combined with --env-file", .{});
+    if (out.no_mcp and explicit_mcp) return cliError("--no-mcp cannot be combined with --mcp-config", .{});
     if (out.no_env) out.env_files.clearRetainingCapacity();
     if (out.no_mcp) out.mcp = null;
-    if (out.interactive and (out.print or out.compact or out.continue_turn or out.reset_context != null)) return error.ConflictingInteractionOptions;
-    if (out.request_id != null and (prompt_count != 1 or out.interactive or out.no_session)) return error.RequestIdRequiresOneDurablePrompt;
-    if (out.receipt_json and out.receipt_id == null) return error.ReceiptJsonRequiresReceipt;
+    if (out.interactive and (out.print or out.compact or out.continue_turn or out.reset_context != null)) return cliError("--interactive cannot be combined with --print, --compact, --continue-turn, or --reset-context", .{});
+    if (out.request_id != null and (prompt_count != 1 or out.interactive or out.no_session)) return cliError("--request-id requires exactly one durable non-interactive prompt", .{});
+    if (out.receipt_json and out.receipt_id == null) return cliError("--receipt-json requires --receipt", .{});
     if (out.receipt_id != null and (prompt_count != 0 or out.interactive or out.compact or out.no_session or out.continue_queue or out.continue_turn or out.reset_context != null))
-        return error.ConflictingReceiptOptions;
+        return cliError("--receipt cannot be combined with prompts, --interactive, --compact, --no-session, --continue-queue, --continue-turn, or --reset-context", .{});
     if (out.fork_at != null and (prompt_count != 0 or out.receipt_id != null or out.print or out.list_models or out.compact))
-        return error.ConflictingForkOptions;
+        return cliError("--fork cannot be combined with prompts, --receipt, --print, --list-models, or --compact", .{});
     if (out.fork_at != null or out.conversation != null) {
-        if (out.session == null and !out.continue_session) return error.ConversationRequiresSession;
+        if (out.session == null and !out.continue_session) return cliError("--fork and --conversation require --session or --continue", .{});
         if (out.interactive or out.continue_turn or out.continue_queue or out.reset_context != null or out.list_models)
-            return error.ConflictingConversationOptions;
+            return cliError("--fork and --conversation cannot be combined with --interactive, --continue-turn, --continue-queue, --reset-context, or --list-models", .{});
     }
-    if (out.view_conversation != null and out.view == null) return error.ConversationRequiresView;
+    if (out.view_conversation != null and out.view == null) return cliError("--view-conversation requires --inspect or --watch", .{});
     if (out.view != null) {
-        if (out.session == null and !out.continue_session) return error.ViewRequiresSession;
+        if (out.session == null and !out.continue_session) return cliError("--inspect and --watch require --session or --continue", .{});
         if (prompt_count != 0 or out.receipt_id != null or out.interactive or out.print or out.list_models or
             out.compact or out.continue_queue or out.continue_turn or out.reset_context != null or out.trace or
             out.fork_at != null or (out.conversation != null and out.view_conversation != null))
-            return error.ConflictingViewOptions;
+            return cliError("--inspect and --watch cannot be combined with prompts, actions, tracing, or conflicting conversation options", .{});
     }
     return out;
 }
@@ -405,13 +502,13 @@ fn looksLikeSessionPath(value: []const u8) bool {
 }
 
 fn resumePathAlias(value: []const u8) bool {
-    return !std.mem.startsWith(u8, value, "-") and looksLikeSessionPath(value) and
+    return !std.mem.startsWith(u8, value, "-") and !std.mem.startsWith(u8, value, "@") and looksLikeSessionPath(value) and
         (std.fs.path.isAbsolute(value) or std.mem.indexOfAny(u8, value, " \t\r\n") == null);
 }
 
 fn takesValue(arg: []const u8) bool {
     if (std.mem.eql(u8, arg, "--request-id") or std.mem.eql(u8, arg, "--receipt") or
-        std.mem.eql(u8, arg, "--reset-context") or std.mem.eql(u8, arg, "--view-conversation") or
+        std.mem.eql(u8, arg, "--view-conversation") or
         std.mem.eql(u8, arg, "--fork") or std.mem.eql(u8, arg, "--conversation") or std.mem.eql(u8, arg, "--tui-mode") or
         std.mem.eql(u8, arg, "--theme") or std.mem.eql(u8, arg, "--tools") or std.mem.eql(u8, arg, "-t") or
         std.mem.eql(u8, arg, "--exclude-tools") or std.mem.eql(u8, arg, "-xt")) return true;
@@ -426,7 +523,9 @@ fn helpRequested(args: []const []const u8) bool {
     while (i < args.len) : (i += 1) {
         if (std.mem.eql(u8, args[i], "--")) break;
         if (std.mem.eql(u8, args[i], "--help") or std.mem.eql(u8, args[i], "-h")) return true;
-        if (takesValue(args[i])) i += 1;
+        if (std.mem.eql(u8, args[i], "--reset-context")) {
+            if (i + 1 < args.len and !std.mem.startsWith(u8, args[i + 1], "-")) i += 1;
+        } else if (takesValue(args[i])) i += 1;
     }
     return false;
 }
@@ -443,16 +542,18 @@ fn configSelection(a: std.mem.Allocator, args: []const []const u8, env: *const s
     while (i < args.len) : (i += 1) {
         if (std.mem.eql(u8, args[i], "--")) break;
         if (std.mem.eql(u8, args[i], "--no-config")) disabled = true else if (std.mem.eql(u8, args[i], "--config")) {
-            if (i + 1 >= args.len) return error.MissingArgument;
+            if (i + 1 >= args.len) return cliError("missing value for --config", .{});
             i += 1;
             explicit = args[i];
+        } else if (std.mem.eql(u8, args[i], "--reset-context")) {
+            if (i + 1 < args.len and !std.mem.startsWith(u8, args[i + 1], "-")) i += 1;
         } else if (takesValue(args[i])) {
-            if (i + 1 >= args.len) return error.MissingArgument;
+            if (i + 1 >= args.len) return cliError("missing value for {s}", .{args[i]});
             i += 1;
         }
     }
     if (disabled) {
-        if (explicit != null) return error.ConflictingConfigOptions;
+        if (explicit != null) return cliError("--no-config cannot be combined with --config", .{});
         return .{ .path = null };
     }
     if (explicit) |path| return .{ .path = path, .required = true };
@@ -579,20 +680,46 @@ fn forkStartupSession(a: std.mem.Allocator, gpa: std.mem.Allocator, io: std.Io, 
 const Printer = struct {
     io: std.Io,
     a: std.mem.Allocator,
+    stdout_tty: bool,
+    stderr_color: bool,
+
+    fn status(self: *Printer, comptime fmt: []const u8, args: anytype) void {
+        if (self.stderr_color) {
+            std.debug.print("\x1b[2m" ++ fmt ++ "\x1b[0m\n", args);
+        } else {
+            std.debug.print(fmt ++ "\n", args);
+        }
+    }
+
     fn emit(raw: ?*anyopaque, event: Controller.Event) !void {
         const self: *Printer = @ptrCast(@alignCast(raw.?));
         switch (event.kind) {
             .assistant => {
                 const stdout = std.Io.File.stdout();
                 var wrote = false;
+                var prev_ended_newline = false;
                 var blocks = event.reply.iterator();
                 while (blocks.next()) |block| {
                     if (block.kind != .prose) continue;
-                    try stdout.writeStreamingAll(self.io, block.text);
+                    const text = if (self.stdout_tty) try ui.cleanText(self.a, block.text) else block.text;
+                    defer if (self.stdout_tty) self.a.free(text);
+                    if (text.len == 0) continue;
+                    if (wrote) {
+                        try stdout.writeStreamingAll(self.io, if (prev_ended_newline) "\n" else "\n\n");
+                    }
+                    try stdout.writeStreamingAll(self.io, text);
                     wrote = true;
+                    prev_ended_newline = text[text.len - 1] == '\n';
                 }
-                if (wrote) try stdout.writeStreamingAll(self.io, "\n");
+                if (wrote and !prev_ended_newline) try stdout.writeStreamingAll(self.io, "\n");
             },
+            .tool_start => {
+                const raw_name = if (event.name.len != 0) event.name else "tool";
+                const name = try ui.cleanText(self.a, raw_name);
+                defer self.a.free(name);
+                self.status("· running {s}...", .{name});
+            },
+            .compacting => self.status("· compacting context...", .{}),
             .notice, .provider_retry, .size_warning => {
                 const text = try ui.cleanText(self.a, event.text);
                 defer self.a.free(text);
@@ -611,19 +738,38 @@ fn sessionView(gpa: std.mem.Allocator, io: std.Io, path: []const u8, conversatio
     var query: agent.SessionView.Query = .{ .session = .{} };
     if (conversation) |id| query.session.id = id;
     var watch = viewer.watch(query);
+    const stdout = std.Io.File.stdout();
+    const pretty = !follow and (stdout.isTty(io) catch false);
     var buffer: [4096]u8 = undefined;
-    var output = std.Io.File.stdout().writer(io, &buffer);
+    var output = stdout.writer(io, &buffer);
     while (true) {
         var snapshot = if (follow) try watch.next(gpa) else try viewer.snapshot(gpa, query);
         defer snapshot.deinit();
-        try agent.session_protocol.json.write(gpa, &output.interface, snapshot.value);
+        if (pretty) {
+            var encoded: std.Io.Writer.Allocating = .init(gpa);
+            defer encoded.deinit();
+            try agent.session_protocol.json.write(gpa, &encoded.writer, snapshot.value);
+            var parsed = try std.json.parseFromSlice(std.json.Value, gpa, encoded.written(), .{ .parse_numbers = false });
+            defer parsed.deinit();
+            try std.json.Stringify.value(parsed.value, .{ .whitespace = .indent_2 }, &output.interface);
+        } else {
+            try agent.session_protocol.json.write(gpa, &output.interface, snapshot.value);
+        }
         try output.interface.writeByte('\n');
         try output.interface.flush();
         if (!follow) break;
     }
 }
 
-pub fn main(init: std.process.Init) !void {
+pub fn main(init: std.process.Init) !u8 {
+    run(init) catch |err| switch (err) {
+        error.InvalidCliArguments => return 1,
+        else => return err,
+    };
+    return 0;
+}
+
+fn run(init: std.process.Init) !void {
     const main_at = std.Io.Clock.awake.now(init.io);
     const started = kit.timing.Timestamp.now();
     const agent = @import("agent");
@@ -646,20 +792,17 @@ pub fn main(init: std.process.Init) !void {
         return ClipboardX11.run(gpa, init.io, mode);
     }
     if (helpRequested(args)) {
-        usage();
+        try usage(a, init.io, init.environ_map);
         return;
     }
     const selection = try configSelection(a, args, init.environ_map);
     const user_config = if (selection.path) |path| try Config.load(a, init.io, path, selection.required, startup_warnings.sink()) else Config{};
     const opt = options(a, args, user_config) catch |err| switch (err) {
         error.Help => {
-            usage();
+            try usage(a, init.io, init.environ_map);
             return;
         },
-        else => {
-            usage();
-            return err;
-        },
+        else => return err,
     };
     if (opt.memory_bytes) |bytes| try budget.configure(bytes);
     const root = agent.TaskJournal.main_conversation;
@@ -667,7 +810,8 @@ pub fn main(init: std.process.Init) !void {
     const scoped = !std.mem.eql(u8, conversation, root);
     const context_command = opt.continue_turn or opt.reset_context != null;
     const stdin_tty = try std.Io.File.stdin().isTty(init.io);
-    const tty = stdin_tty and (try std.Io.File.stdout().isTty(init.io));
+    const stdout_tty = try std.Io.File.stdout().isTty(init.io);
+    const tty = stdin_tty and stdout_tty;
     const implicit_composer = (opt.prompts.items.len == 0 and opt.files.items.len == 0) or (tty and !opt.explicit_prompts);
     const interactive = opt.interactive or (!opt.print and implicit_composer and !opt.compact and !context_command and
         opt.request_id == null and opt.receipt_id == null and opt.fork_at == null and opt.conversation == null);
@@ -679,14 +823,41 @@ pub fn main(init: std.process.Init) !void {
     const paths = try Paths.init(a, init.environ_map);
     const session_root = try paths.sessionsPath();
     const local_directory = opt.session_directory orelse try WorkspaceSession.defaultDirectory(a, session_root, invocation_workspace);
+    const session_source: SessionIndex.Source = .{
+        .directory = local_directory,
+        .root = if (opt.session_directory == null) session_root else null,
+        .workspace = invocation_workspace,
+        .current = null,
+    };
+    var picked: ?ui.StartupSelection = null;
+    var fork_into_current = false;
+    var path = opt.session;
+    if (!opt.list_models) {
+        if (opt.session) |argument| if (!looksLikeSessionPath(argument)) {
+            const existing_path = if (std.Io.Dir.cwd().statFile(init.io, argument, .{})) |_| true else |err| switch (err) {
+                error.FileNotFound => false,
+                else => return err,
+            };
+            if (!existing_path) {
+                const match = (try SessionIndex.lookup(a, gpa, init.io, session_source, argument)) orelse {
+                    std.debug.print("error: no session found matching '{s}'\n", .{argument});
+                    return error.InvalidCliArguments;
+                };
+                picked = .{ .session = match.target, .workspace_known = match.workspace.len != 0 };
+                path = match.target.path;
+                fork_into_current = match.global;
+            }
+        };
+    }
     if (opt.view) |view| {
-        const requested = opt.session orelse (try latest(a, init.io, local_directory) orelse return error.NoPreviousSession);
+        const requested = path orelse (try latest(a, init.io, local_directory) orelse return error.NoPreviousSession);
         const target = try Controller.writableSessionPath(a, init.io, requested);
         return sessionView(gpa, init.io, target, opt.view_conversation orelse opt.conversation, view == .watch);
     }
-    const trace_path = if (opt.trace) try trace.init(init.io, a, opt.trace_path, local_directory) else null;
+    const trace_directory = if (opt.no_session) invocation_workspace else local_directory;
+    const trace_path = if (opt.trace) try trace.init(init.io, a, opt.trace_path, trace_directory) else null;
     defer if (trace_path) |out| {
-        const summary = trace.finish(init.io, a, out);
+        const summary = trace.finish(init.io, a, init.environ_map, out);
         if (trace.format(a, summary) catch null) |summary_text| {
             std.debug.print("{s}", .{summary_text});
             a.free(summary_text);
@@ -714,19 +885,11 @@ pub fn main(init: std.process.Init) !void {
         .home = paths.home,
         .hyperlinks = false,
     }, opt.files.items) else .{};
-    const launch_stdin = if (has_launch_files and !stdin_tty) try StartupFiles.pipedText(a, init.io) else "";
+    const read_launch_stdin = !stdin_tty and !interactive and opt.view == null and !opt.list_models and opt.receipt_id == null and opt.fork_at == null;
+    const launch_stdin = if (read_launch_stdin) try StartupFiles.pipedText(a, init.io) else "";
     if (opt.request_id != null and opt.prompts.items.len == 0 and launch_files.text.len == 0 and launch_stdin.len == 0)
-        return error.RequestIdRequiresOneDurablePrompt;
+        return cliError("--request-id requires a non-empty prompt, @file, or piped stdin", .{});
     var session_scope = kit.tracing.begin("cpi.startup.session");
-    const session_source: SessionIndex.Source = .{
-        .directory = local_directory,
-        .root = if (opt.session_directory == null) session_root else null,
-        .workspace = invocation_workspace,
-        .current = null,
-    };
-    var picked: ?ui.StartupSelection = null;
-    var fork_into_current = false;
-    var path = opt.session;
     if (opt.resume_picker and !opt.list_models) {
         if (!tty) return error.SessionPickerRequiresTerminal;
         const display = try presentation.get();
@@ -741,21 +904,6 @@ pub fn main(init: std.process.Init) !void {
     if (opt.list_models) {
         path = null;
     } else {
-        if (opt.session) |argument| if (!looksLikeSessionPath(argument) and opt.receipt_id == null and opt.conversation == null and opt.fork_at == null) {
-            const existing_path = if (std.Io.Dir.cwd().statFile(init.io, argument, .{})) |_| true else |err| switch (err) {
-                error.FileNotFound => false,
-                else => return err,
-            };
-            if (!existing_path) {
-                const match = (try SessionIndex.lookup(a, gpa, init.io, session_source, argument)) orelse {
-                    std.debug.print("No session found matching '{s}'\n", .{argument});
-                    return error.SessionNotFound;
-                };
-                picked = .{ .session = match.target, .workspace_known = match.workspace.len != 0 };
-                path = match.target.path;
-                fork_into_current = match.global;
-            }
-        };
         if (opt.continue_session or (path == null and opt.receipt_id != null)) {
             if (opt.continue_session and opt.receipt_id == null) {
                 if (try SessionIndex.latestInWorkspace(a, gpa, init.io, session_source)) |target| {
@@ -774,7 +922,10 @@ pub fn main(init: std.process.Init) !void {
         var writer = std.Io.File.stdout().writer(init.io, &buffer);
         if (opt.receipt_json) {
             const receipt = try Controller.readConversationRunReceipt(a, init.io, path.?, conversation, id);
-            try std.json.Stringify.value(receipt, .{ .emit_null_optional_fields = false }, &writer.interface);
+            try std.json.Stringify.value(receipt, .{
+                .emit_null_optional_fields = false,
+                .whitespace = if (stdout_tty) .indent_2 else .minified,
+            }, &writer.interface);
             try writer.interface.writeByte('\n');
         } else {
             const status = if (try Controller.readConversationInputReceipt(gpa, init.io, path.?, conversation, id)) |value| @tagName(value) else "unknown";
@@ -832,7 +983,7 @@ pub fn main(init: std.process.Init) !void {
         const list = try a.alloc(dotenv.File, opt.env_files.items.len);
         for (opt.env_files.items, 0..) |env_path, i| list[i] = .{ .path = env_path };
         break :blk list;
-    } else &.{.{ .path = if (recovered_journal == null) ".env" else try std.fs.path.join(a, &.{ workspace, ".env" }), .required = false }};
+    } else &.{.{ .path = try std.fs.path.join(a, &.{ workspace, ".env" }), .required = false }};
     var dotenv_scope = kit.tracing.begin("cpi.startup.dotenv");
     const size_sink = startup_warnings.sink();
     var loaded = try dotenv.load(a, init.io, init.environ_map, .{
@@ -1002,12 +1153,15 @@ pub fn main(init: std.process.Init) !void {
     };
     try retry.validate();
     if (!interactive) if (settings_error) |err| std.log.warn("Failed to load settings: {s}", .{@errorName(err)});
+    const env_follow_up: ?Controller.QueueMode = if (loaded.get("CPI_FOLLOW_UP_MODE")) |mode|
+        if (std.mem.eql(u8, mode, "one-at-a-time")) .one_at_a_time else if (std.mem.eql(u8, mode, "all")) .all else return error.InvalidFollowUpMode
+    else
+        null;
     const run_defaults: Controller.RunPolicy = .{ .queue = .{
-        .follow_up = if (loaded.get("CPI_FOLLOW_UP_MODE")) |mode|
-            if (std.mem.eql(u8, mode, "one-at-a-time")) .one_at_a_time else if (std.mem.eql(u8, mode, "all")) .all else return error.InvalidFollowUpMode
-        else
-            .one_at_a_time,
+        .follow_up = env_follow_up orelse .one_at_a_time,
     } };
+    var run_policy = preferences.runPolicy(run_defaults);
+    if (env_follow_up) |mode| run_policy.queue.follow_up = mode;
     var codex_sessions: agent.provider.CodexSessions = .{ .allocator = gpa, .io = init.io };
     defer codex_sessions.deinit();
     const configured_transport = if (credential_environment.get("OPENAI_TRANSPORT")) |name|
@@ -1048,7 +1202,7 @@ pub fn main(init: std.process.Init) !void {
             std.meta.stringToEnum(Controller.AfterFailedRun, policy) orelse return error.InvalidAfterFailedRun
         else
             .keep,
-        .run_policy = preferences.runPolicy(run_defaults),
+        .run_policy = run_policy,
         .codex_sessions = &codex_sessions,
         .image_processing = true,
         .codex_transport_preference = &codex_transport_preference,
@@ -1084,14 +1238,24 @@ pub fn main(init: std.process.Init) !void {
     if (opt.continue_queue) try controller.resumeQueue();
     const initial: StartupFiles.Inputs = .{ .prompts = opt.prompts.items, .files = launch_files, .stdin_text = launch_stdin };
     if (!interactive) {
-        var printer: Printer = .{ .io = init.io, .a = std.heap.smp_allocator };
+        const stderr_tty = std.Io.File.stderr().isTty(init.io) catch false;
+        const stderr_color = stderr_tty and !noColor(init.environ_map);
+        const osc_progress = stderr_tty and (preferences.terminal_progress orelse Settings.oscProgressTerminal(init.environ_map)) and Settings.oscProgressTerminal(init.environ_map);
+        if (osc_progress) std.Io.File.stderr().writeStreamingAll(init.io, "\x1b]9;4;3;0\x07") catch {};
+        defer if (osc_progress) std.Io.File.stderr().writeStreamingAll(init.io, "\x1b]9;4;0;0\x07") catch {};
+        var printer: Printer = .{
+            .io = init.io,
+            .a = std.heap.smp_allocator,
+            .stdout_tty = stdout_tty,
+            .stderr_color = stderr_color,
+        };
         controller.setSink(.{ .context = &printer, .emit = Printer.emit });
         defer controller.setSink(null);
         try controller.reportSkills();
         const submissions = try initial.prepare(a, controller, if (scoped) conversation else null);
         if (scoped) {
             var inputs = submissions;
-            if (opt.print and inputs.len == 0 and !has_launch_files) {
+            if (!read_launch_stdin and opt.print and inputs.len == 0 and !has_launch_files) {
                 var buffer: [4096]u8 = undefined;
                 var reader = std.Io.File.stdin().reader(init.io, &buffer);
                 const text = try reader.interface.allocRemaining(a, .unlimited);
@@ -1119,7 +1283,7 @@ pub fn main(init: std.process.Init) !void {
             const index = Controller.Prepared.firstReady(inputs) orelse break;
             try controller.runPrepared(inputs[index]);
         };
-        if (opt.print and submissions.len == 0 and !has_launch_files and !opt.compact and !context_command) {
+        if (!read_launch_stdin and opt.print and submissions.len == 0 and !has_launch_files and !opt.compact and !context_command) {
             var buffer: [4096]u8 = undefined;
             var reader = std.Io.File.stdin().reader(init.io, &buffer);
             const text = try reader.interface.allocRemaining(a, .unlimited);
@@ -1159,9 +1323,18 @@ pub fn main(init: std.process.Init) !void {
     if (runtime.current.session.leaf != null) {
         if (runtime.current.session.path) |session_path| {
             const output = std.Io.File.stdout();
-            const message = if (try output.isTty(init.io)) blk: {
+            const out_tty = try output.isTty(init.io);
+            const color = out_tty and !noColor(init.environ_map);
+            const message = if (out_tty) blk: {
+                const full_id = runtime.current.sessionIdentifier(a) catch "";
+                if (full_id.len != 0) {
+                    const short_id = if (full_id.len > 12) full_id[0..12] else full_id;
+                    const dim = if (color) "\x1b[2m" else "";
+                    const reset = if (color) "\x1b[0m" else "";
+                    break :blk try std.fmt.allocPrint(a, "To resume this session:\n  cpi-minimal --session {s}\n  {s}{s}{s}\n", .{ short_id, dim, session_path, reset });
+                }
                 const quoted = try std.mem.replaceOwned(u8, a, session_path, "'", "'\"'\"'");
-                break :blk try std.fmt.allocPrint(a, "To resume this session:\ncpi-minimal --session '{s}'\n", .{quoted});
+                break :blk try std.fmt.allocPrint(a, "To resume this session:\n  cpi-minimal --session '{s}'\n", .{quoted});
             } else try std.fmt.allocPrint(a, "Session: {s}\n", .{session_path});
             try output.writeStreamingAll(init.io, message);
         }

@@ -28,7 +28,7 @@ pub const TuiMode = enum {
 };
 pub const ExitOutput = enum { transcript, @"resume-hint" };
 pub const Wheel = enum { auto, @"1", @"2", @"3", @"5", @"10" };
-pub const Transport = enum { sse, websocket, @"websocket-cached", auto };
+pub const Transport = enum { http, websocket, @"websocket-cached", auto };
 
 auto_compact: ?bool = null,
 show_images: ?bool = null,
@@ -151,16 +151,41 @@ pub fn runPolicy(self: Settings, defaults: Controller.RunPolicy) Controller.RunP
 
 pub fn codexTransportPreference(self: Settings) Controller.CodexTransportPreference {
     return switch (self.transport orelse return .configured) {
-        .sse => .http,
+        .http => .http,
         .websocket => .websocket,
         .@"websocket-cached", .auto => .@"websocket-cached",
     };
 }
 
+fn envToggle(env: *const std.process.Environ.Map, primary: []const u8, fallback: []const u8) ?bool {
+    if (env.get(primary)) |value| {
+        if (std.mem.eql(u8, value, "1")) return true;
+        if (std.mem.eql(u8, value, "0")) return false;
+    }
+    if (env.get(fallback)) |value| {
+        if (std.mem.eql(u8, value, "1")) return true;
+        if (std.mem.eql(u8, value, "0")) return false;
+    }
+    return null;
+}
+
+fn hasEnv(env: *const std.process.Environ.Map, name: []const u8) bool {
+    const value = env.get(name) orelse return false;
+    return value.len != 0;
+}
+
+pub fn oscProgressTerminal(env: *const std.process.Environ.Map) bool {
+    return hasEnv(env, "KITTY_WINDOW_ID") or
+        hasEnv(env, "GHOSTTY_RESOURCES_DIR") or
+        hasEnv(env, "WEZTERM_PANE") or
+        hasEnv(env, "WT_SESSION");
+}
+
 pub fn withTerminalDefaults(self: Settings, env: *const std.process.Environ.Map) Settings {
     var settings = self;
-    settings.show_hardware_cursor = self.show_hardware_cursor orelse std.mem.eql(u8, env.get("PI_HARDWARE_CURSOR") orelse "", "1");
-    settings.clear_on_shrink = self.clear_on_shrink orelse std.mem.eql(u8, env.get("PI_CLEAR_ON_SHRINK") orelse "", "1");
+    settings.show_hardware_cursor = envToggle(env, "CPI_HARDWARE_CURSOR", "PI_HARDWARE_CURSOR") orelse self.show_hardware_cursor orelse false;
+    settings.clear_on_shrink = envToggle(env, "CPI_CLEAR_ON_SHRINK", "PI_CLEAR_ON_SHRINK") orelse self.clear_on_shrink orelse false;
+    settings.terminal_progress = self.terminal_progress orelse oscProgressTerminal(env);
     return settings;
 }
 
@@ -238,9 +263,34 @@ pub fn load(a: std.mem.Allocator, io: Io, path: []const u8) !Loaded {
             if (seen.contains(field)) return error.DuplicateField;
             seen.insert(field);
             switch (field) {
+                .transport => {
+                    const raw = try cursor.capture();
+                    if (raw.kind == .null) {
+                        parsed.transport = null;
+                    } else {
+                        const name = (try raw.string(scratch)) orelse return error.InvalidSettings;
+                        parsed.transport = if (std.mem.eql(u8, name, "sse"))
+                            .http
+                        else
+                            std.meta.stringToEnum(Transport, name) orelse return error.InvalidSettings;
+                    }
+                },
+                .quiet_startup => {
+                    const raw = try cursor.capture();
+                    parsed.quiet_startup = switch (raw.kind) {
+                        .null => null,
+                        .true => .true,
+                        .false => .false,
+                        .string => blk: {
+                            const name = (try raw.string(scratch)) orelse return error.InvalidSettings;
+                            break :blk std.meta.stringToEnum(QuietStartup, name) orelse return error.InvalidSettings;
+                        },
+                        else => return error.InvalidSettings,
+                    };
+                },
                 inline else => |f| @field(parsed, @tagName(f)) = try cursor.read(@FieldType(Settings, @tagName(f)), scratch, .{}),
             }
-        } else if (std.mem.eql(u8, key, "defaultTools")) {
+        } else if (std.mem.eql(u8, key, "default_tools") or std.mem.eql(u8, key, "defaultTools")) {
             if (defaults != null) return error.DuplicateField;
             defaults = .empty;
             cursor.beginArray() catch |err| switch (err) {
@@ -269,6 +319,20 @@ pub fn ownTheme(self: Settings, a: std.mem.Allocator) !Settings {
     var copy = self;
     if (self.theme) |name| copy.theme = try a.dupe(u8, name);
     return copy;
+}
+
+fn parseDocument(scratch: std.mem.Allocator, document: std.json.Value) !Settings {
+    var normalized = document;
+    if (document.object.get("transport") != null or document.object.get("quiet_startup") != null) {
+        normalized.object = try document.object.clone(scratch);
+        if (normalized.object.getPtr("transport")) |val| {
+            if (val.* == .string and std.mem.eql(u8, val.string, "sse")) val.* = .{ .string = "http" };
+        }
+        if (normalized.object.getPtr("quiet_startup")) |val| {
+            if (val.* == .bool) val.* = .{ .string = if (val.bool) "true" else "false" };
+        }
+    }
+    return std.json.parseFromValueLeaky(Settings, scratch, normalized, .{ .ignore_unknown_fields = true });
 }
 
 pub fn save(self: Settings, a: std.mem.Allocator, io: Io, path: []const u8, item: Item) !Settings {
@@ -300,7 +364,7 @@ pub fn save(self: Settings, a: std.mem.Allocator, io: Io, path: []const u8, item
             } else _ = document.object.orderedRemove(name);
         },
     }
-    const parsed = try std.json.parseFromValueLeaky(Settings, scratch, document, .{ .ignore_unknown_fields = true });
+    const parsed = try parseDocument(scratch, document);
     const settings = try parsed.ownTheme(a);
     errdefer if (settings.theme) |name| a.free(name);
     const json = try std.json.Stringify.valueAlloc(scratch, document, .{ .whitespace = .indent_2 });

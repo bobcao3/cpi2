@@ -76,7 +76,8 @@ pub const Inputs = struct {
         const inputs = try a.alloc(Controller.Prepared, @max(prompts.len, offset));
         if (prefix) {
             const prompt = if (prompts.len == 0) "" else prompts[0];
-            const initial = try std.mem.concat(a, u8, &.{ stdin_text, files.text, prompt });
+            const sep = if (stdin_text.len != 0 and (files.text.len != 0 or prompt.len != 0)) "\n\n" else "";
+            const initial = try std.mem.concat(a, u8, &.{ stdin_text, sep, files.text, prompt });
             var prepared = try controller.prepare(a, initial);
             try files.attach(a, controller, conversation, &prepared);
             inputs[0] = prepared;

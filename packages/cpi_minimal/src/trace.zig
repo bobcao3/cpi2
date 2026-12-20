@@ -12,6 +12,8 @@
 
 const std = @import("std");
 const kit = @import("kit");
+const paths = @import("tools.zig").paths;
+const ui = @import("tui.zig");
 
 const tracing = kit.tracing;
 
@@ -73,7 +75,7 @@ pub fn init(io: std.Io, gpa: std.mem.Allocator, path: ?[]const u8, directory: []
     const out = if (path) |named|
         try gpa.dupe(u8, named)
     else
-        try std.fmt.allocPrint(gpa, "{s}/cpi-trace.json", .{directory});
+        try std.fs.path.join(gpa, &.{ directory, "cpi-trace.json" });
     errdefer gpa.free(out);
     if (std.fs.path.dirname(out)) |parent| try std.Io.Dir.cwd().createDirPath(io, parent);
     tracing.setEnabled(true);
@@ -83,19 +85,43 @@ pub fn init(io: std.Io, gpa: std.mem.Allocator, path: ?[]const u8, directory: []
 
 var root_scope: ?tracing.Scope = null;
 
+fn hyperlinksSupported(gpa: std.mem.Allocator, io: std.Io, env: *const std.process.Environ.Map) bool {
+    const override = env.get("CPI_HYPERLINKS") orelse env.get("PI_HYPERLINKS");
+    if (override) |value| {
+        if (std.mem.eql(u8, value, "1")) return true;
+        if (std.mem.eql(u8, value, "0")) return false;
+    }
+    return kit.terminal.hyperlink.supported(gpa, io, env);
+}
+
 /// Ends the root span, writes the Chrome trace to `path` and returns the
 /// summary. Always call it once tracing started, including on error paths.
-pub fn finish(io: std.Io, gpa: std.mem.Allocator, path: []const u8) Summary {
+pub fn finish(io: std.Io, gpa: std.mem.Allocator, env: *const std.process.Environ.Map, path: []const u8) Summary {
     if (root_scope) |*scope| {
         _ = scope.end();
         root_scope = null;
     }
     tracing.setEnabled(false);
     tracing.writeChromeTraceFile(io, gpa, path) catch |err| {
-        std.debug.print("Could not write trace {f}: {s}\n", .{ std.zig.fmtString(path), @errorName(err) });
+        const display = ui.cleanText(gpa, path) catch path;
+        defer if (display.ptr != path.ptr) gpa.free(display);
+        std.debug.print("Could not write trace {s}: {s}\n", .{ display, @errorName(err) });
         return .{ .entries = &.{} };
     };
-    std.debug.print("Trace file: {f}\n", .{std.zig.fmtString(path)});
+    const display = ui.cleanText(gpa, path) catch path;
+    defer if (display.ptr != path.ptr) gpa.free(display);
+    const stderr_tty = std.Io.File.stderr().isTty(io) catch false;
+    if (stderr_tty and hyperlinksSupported(gpa, io, env)) {
+        const abs = std.Io.Dir.cwd().realPathFileAlloc(io, path, gpa) catch null;
+        defer if (abs) |value| gpa.free(value);
+        const uri = if (abs) |value| paths.fileUri(gpa, value) catch null else null;
+        defer if (uri) |value| gpa.free(value);
+        if (uri) |link| {
+            std.debug.print("Trace file: \x1b]8;;{s}\x07{s}\x1b]8;;\x07\n", .{ link, display });
+            return summarize(gpa, io, path) catch .{ .entries = &.{} };
+        }
+    }
+    std.debug.print("Trace file: {s}\n", .{display});
     return summarize(gpa, io, path) catch .{ .entries = &.{} };
 }
 
