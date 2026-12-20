@@ -148,13 +148,68 @@ fn encodeComponent(a: std.mem.Allocator, text: []const u8) ![]u8 {
 fn fetchFireworks(a: std.mem.Allocator, io: std.Io, base_url: []const u8, token: []const u8, account_id: ?[]const u8, reference: ?*const registry.Provider, warnings: registry.SizeSink, comptime get: anytype) ![]const registry.Model {
     if (!registry.token(token)) return error.InvalidCredential;
     const account = account_id orelse "fireworks";
-    const endpoint = try fireworksModelsUrl(a, base_url, account);
     const bearer = try std.fmt.allocPrint(a, "Bearer {s}", .{token});
     defer std.crypto.secureZero(u8, bearer);
     const headers = [_]std.http.Header{.{ .name = "Authorization", .value = bearer }};
     var models: std.ArrayList(registry.Model) = .empty;
     var seen: std.StringHashMapUnmanaged(void) = .empty;
     defer seen.deinit(a);
+    var inference_ok = false;
+    if (url(a, base_url, .standard)) |inference_endpoint| {
+        const response = get(a, io, inference_endpoint, &headers, warnings) catch |err| switch (err) {
+            error.OutOfMemory, error.Canceled => return err,
+            else => null,
+        };
+        if (response) |res| {
+            if (res.status == 401 or res.status == 403) return error.LoginRequired;
+            if (res.status == 200) {
+                const value = switch (@TypeOf(res.body)) {
+                    Value => res.body,
+                    else => json_text.parseFromSliceLeaky(Value, a, res.body, .{ .allocate = .alloc_always, .duplicate_field_behavior = .@"error" }) catch |err| switch (err) {
+                        error.OutOfMemory => return err,
+                        else => Value.null,
+                    },
+                };
+                const rows = field(value, "data");
+                if (rows == .array) {
+                    inference_ok = true;
+                    for (rows.array.items) |item| {
+                        const id = field(item, "id");
+                        if (id != .string or !registry.token(id.string)) continue;
+                        if ((try seen.getOrPut(a, id.string)).found_existing) continue;
+                        const kind = field(item, "kind");
+                        if (kind == .string) {
+                            const skip = for ([_][]const u8{ "EMBEDDING", "FLUMINA", "RERANK", "IMAGE", "AUDIO", "SPEECH" }) |tag| {
+                                if (std.mem.find(u8, kind.string, tag) != null) break true;
+                            } else false;
+                            if (skip) continue;
+                        }
+                        const known = if (reference) |provider| provider.find(id.string) else null;
+                        const meta = known orelse findRouterBase(a, item, id.string, models.items, reference);
+                        var model: registry.Model = if (known) |entry| entry.* else .{ .id = id.string, .name = id.string };
+                        if (meta) |entry| {
+                            if (model.context_window == null) model.context_window = entry.context_window;
+                            if (model.max_output_tokens == null) model.max_output_tokens = entry.max_output_tokens;
+                            if (model.reasoning_efforts.len == 0) model.reasoning_efforts = entry.reasoning_efforts;
+                            if (model.transports.len == 0) model.transports = entry.transports;
+                        }
+                        const context = field(item, "context_length");
+                        if (model.context_window == null and context == .integer and context.integer > 0) {
+                            model.context_window = @intCast(context.integer);
+                        }
+                        if (model.transports.len == 0) model.transports = &.{ "openai-responses", "openai-chat" };
+                        try models.append(a, try registry.cloneModel(a, model));
+                    }
+                }
+            }
+        }
+    } else |err| switch (err) {
+        error.OutOfMemory => return err,
+        else => {},
+    }
+    const custom_account = !std.mem.eql(u8, account, "fireworks");
+    if (inference_ok and !custom_account) return models.items;
+    const endpoint = try fireworksModelsUrl(a, base_url, account);
     var page_token: ?[]const u8 = null;
     var pages: usize = 0;
     while (true) : (pages += 1) {
