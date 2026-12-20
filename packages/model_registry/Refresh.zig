@@ -118,6 +118,8 @@ const Job = struct {
             self.listing.fallback_reason = err;
             return;
         };
+        const retained_models = self.listing.models.len + (if (target.reference) |ref| ref.models.len else 0);
+        @import("ownership.zig").checkRetainedArena("retained model discovery arena bytes", self.arena.queryCapacity(), retained_models, self.warnings.sink());
     }
 
     fn ownModels(self: *Job, models: []const registry.Model) ![]const registry.Model {

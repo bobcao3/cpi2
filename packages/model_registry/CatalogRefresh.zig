@@ -67,10 +67,20 @@ const Job = struct {
     fn run(self: *Job, io: Io, id: []const u8, wake: Notification) void {
         defer wake.notify(wake.context);
         defer self.done.set(io);
-        self.provider = providers.fetch(self.arena.allocator(), io, id, .{}, self.warnings.sink()) catch |err| {
+        var scratch = std.heap.ArenaAllocator.init(self.arena.child_allocator);
+        defer scratch.deinit();
+        const fetched = providers.fetch(scratch.allocator(), io, id, .{}, self.warnings.sink()) catch |err| {
             self.failure = err;
             return;
         };
+        const ownership = @import("ownership.zig");
+        const owned = ownership.provider(self.arena.allocator(), fetched) catch |err| {
+            self.failure = err;
+            return;
+        };
+        ownership.checkRetainedProvider(owned, self.warnings.sink());
+        ownership.checkRetainedArena("retained provider catalog arena bytes", self.arena.queryCapacity(), owned.models.len, self.warnings.sink());
+        self.provider = owned;
     }
 
     fn destroy(self: *Job, a: Allocator, io: Io) void {

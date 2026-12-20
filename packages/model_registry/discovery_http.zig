@@ -63,6 +63,5 @@ fn getOnce(a: std.mem.Allocator, io: Io, url: []const u8, headers: []const std.h
         return err;
     };
     warnings.report("model discovery response trailer bytes", request.reader.trailers.len, HttpResponseReader.expected_bytes);
-    warnings.report("model discovery response bytes", bytes.len, 1024 * 1024);
     return .{ .status = status, .body = bytes };
 }

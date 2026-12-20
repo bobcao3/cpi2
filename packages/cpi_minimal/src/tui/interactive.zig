@@ -1917,7 +1917,7 @@ const App = struct {
         var routes_changed = try self.syncRoutes();
         try self.syncCatalogRefresh();
         const catalog_update: registry.CatalogRefresh.Update = if (self.controller.settings.registry) |catalog|
-            self.scope.catalog_refresh.advance(catalog, self.scope.warnings)
+            self.scope.catalog_refresh.advance(catalog, self.controller.registrySizeSink())
         else
             .{};
         if (catalog_update.changed) {
@@ -1925,7 +1925,7 @@ const App = struct {
             self.routes_dirty = true;
             routes_changed = (try self.syncRoutes()) or routes_changed;
         }
-        const update = self.scope.discovery.advance(self.scope.warnings);
+        const update = self.scope.discovery.advance(self.controller.registrySizeSink());
         self.scope.drainWarnings(self.controller.authSizeSink());
         if (update.changed or catalog_update.changed) self.metadata_refresh_pending = true;
         if (self.metadata_refresh_pending and self.job == null) {

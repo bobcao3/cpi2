@@ -4439,6 +4439,15 @@ fn warnAuthSize(raw: ?*anyopaque, measurement: []const u8, actual: usize, thresh
     self.warnSize("authorization", measurement, actual, threshold);
 }
 
+pub fn registrySizeSink(self: *Self) Auth.SizeSink {
+    return .{ .context = self, .notify = warnRegistrySize };
+}
+
+fn warnRegistrySize(raw: ?*anyopaque, measurement: []const u8, actual: usize, threshold: usize) void {
+    const self: *Self = @ptrCast(@alignCast(raw.?));
+    self.warnSize("model registry", measurement, actual, threshold);
+}
+
 fn emitSizeWarning(self: *Self, warning: services.SizeWarning) !void {
     var arena = std.heap.ArenaAllocator.init(self.gpa);
     defer arena.deinit();

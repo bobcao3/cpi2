@@ -42,6 +42,7 @@ pub fn list(a: std.mem.Allocator, io: std.Io, route: Route, reference: ?*const r
         error.OutOfMemory, error.Canceled => return err,
         else => return .{ .models = if (reference) |p| p.models else &.{}, .fallback_reason = err },
     };
+    @import("ownership.zig").checkRetainedModels(models, warnings);
     return .{ .models = models };
 }
 
