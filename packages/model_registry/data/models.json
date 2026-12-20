@@ -35887,7 +35887,7 @@
       "base_url": "https://api.fireworks.ai/inference/v1",
       "api_key_env": "FIREWORKS_API_KEY",
       "source_url": "https://app.fireworks.ai/api/models",
-      "retrieved_at": "2026-12-20T01:26:59Z",
+      "retrieved_at": "2026-12-20T02:24:54Z",
       "models": [
         {
           "id": "accounts/fireworks/models/deepseek-v4p1-flash",
@@ -35896,8 +35896,14 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
+          "max_output_tokens": 384000,
           "pricing": {
             "input": 0.3,
             "output": 1.2,
@@ -35912,8 +35918,14 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
+          "max_output_tokens": 384000,
           "pricing": {
             "input": 0.3,
             "output": 1.2,
@@ -35928,8 +35940,14 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
+          "max_output_tokens": 384000,
           "pricing": {
             "input": 0.15,
             "output": 0.6,
@@ -35944,8 +35962,15 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
+          "max_output_tokens": 131072,
           "pricing": {
             "input": 3,
             "output": 15,
@@ -35960,8 +35985,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
+          "max_output_tokens": 262144,
           "pricing": {
             "input": 1.4,
             "output": 4.4,
@@ -35976,8 +36006,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
+          "max_output_tokens": 131072,
           "pricing": {
             "input": 0.15,
             "output": 0.5,
@@ -35992,8 +36027,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "high"
+          ],
           "context_window": 524288,
+          "max_output_tokens": 65536,
           "pricing": {
             "input": 0.07,
             "output": 0.281,
@@ -36008,8 +36047,16 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
           "context_window": 1048576,
+          "max_output_tokens": 65536,
           "pricing": {
             "input": 0.15,
             "output": 0.5,
@@ -36024,8 +36071,17 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
           "context_window": 1048576,
+          "max_output_tokens": 262144,
           "pricing": {
             "input": 0.3,
             "output": 1,
@@ -36040,8 +36096,15 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
+          "max_output_tokens": 1048576,
           "pricing": {
             "input": 3,
             "output": 15,
@@ -36056,8 +36119,15 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
+          "max_output_tokens": 1048576,
           "pricing": {
             "input": 2,
             "output": 10,
@@ -36072,8 +36142,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
           "context_window": 512000,
+          "max_output_tokens": 512000,
           "pricing": {
             "input": 0.3,
             "output": 1.2,
@@ -36088,8 +36163,15 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
           "context_window": 1048576,
+          "max_output_tokens": 524288,
           "pricing": {
             "input": 0.15,
             "output": 0.6,
@@ -36104,8 +36186,15 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
           "context_window": 1048576,
+          "max_output_tokens": 262144,
           "pricing": {
             "input": 0.8,
             "output": 3.1,
@@ -36120,8 +36209,14 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
           "context_window": 1048576,
+          "max_output_tokens": 131072,
           "pricing": {
             "input": 1.25,
             "output": 4.25,
@@ -36136,8 +36231,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "medium",
+            "high"
+          ],
           "context_window": 262144,
+          "max_output_tokens": 128000,
           "pricing": {
             "input": 0.6,
             "output": 2.4,
@@ -36152,8 +36252,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "high"
+          ],
           "context_window": 262144,
+          "max_output_tokens": 262144,
           "pricing": {
             "input": 0.05,
             "output": 0.2,
@@ -36168,7 +36272,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "xhigh"
+          ],
+          "max_output_tokens": 131072,
           "pricing": {
             "input": 2,
             "output": 6,
@@ -36183,8 +36293,14 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "xhigh"
+          ],
           "context_window": 262144,
+          "max_output_tokens": 262144,
           "pricing": {
             "input": 1.5,
             "output": 4.5,
@@ -36215,8 +36331,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
+          "max_output_tokens": 131072,
           "pricing": {
             "input": 0.15,
             "output": 0.5,
@@ -36231,7 +36352,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1000000,
           "max_output_tokens": 384000,
           "pricing": {
@@ -36248,7 +36374,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 384000,
           "pricing": {
@@ -36265,7 +36396,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 384000,
           "pricing": {
@@ -36282,7 +36418,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1000000,
           "max_output_tokens": 384000,
           "pricing": {
@@ -36299,7 +36440,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1000000,
           "max_output_tokens": 384000,
           "pricing": {
@@ -36316,7 +36462,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 384000,
           "pricing": {
@@ -36333,7 +36484,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 384000,
           "pricing": {
@@ -36350,7 +36506,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 384000,
           "pricing": {
@@ -36367,7 +36528,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 384000,
           "pricing": {
@@ -36384,7 +36550,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 384000,
           "pricing": {
@@ -36401,7 +36572,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 384000,
           "pricing": {
@@ -36418,7 +36594,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 384000,
           "pricing": {
@@ -36435,7 +36616,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 384000,
           "pricing": {
@@ -36452,7 +36638,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1000000,
           "max_output_tokens": 384000,
           "pricing": {
@@ -36469,7 +36660,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 384000,
           "pricing": {
@@ -36486,7 +36682,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 384000,
           "pricing": {
@@ -36503,7 +36704,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 131072,
           "pricing": {
@@ -36520,7 +36727,11 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048572,
           "max_output_tokens": 262144,
           "pricing": {
@@ -36537,7 +36748,11 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048573,
           "max_output_tokens": 131072,
           "pricing": {
@@ -36554,7 +36769,11 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048573,
           "max_output_tokens": 131072,
           "pricing": {
@@ -36571,7 +36790,11 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048573,
           "max_output_tokens": 131072,
           "pricing": {
@@ -36588,7 +36811,11 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048573,
           "max_output_tokens": 131072,
           "pricing": {
@@ -36605,7 +36832,11 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048573,
           "max_output_tokens": 131072,
           "pricing": {
@@ -36622,7 +36853,11 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048573,
           "max_output_tokens": 262144,
           "pricing": {
@@ -36639,7 +36874,11 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048573,
           "max_output_tokens": 262144,
           "pricing": {
@@ -36656,7 +36895,11 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048573,
           "max_output_tokens": 262144,
           "pricing": {
@@ -36673,7 +36916,11 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048573,
           "max_output_tokens": 262144,
           "pricing": {
@@ -36690,7 +36937,11 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048573,
           "max_output_tokens": 262144,
           "pricing": {
@@ -36707,7 +36958,11 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048572,
           "max_output_tokens": 262144,
           "pricing": {
@@ -36724,7 +36979,11 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048573,
           "max_output_tokens": 131072,
           "pricing": {
@@ -36741,7 +37000,11 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
           "context_window": 1048573,
           "max_output_tokens": 262144,
           "pricing": {
@@ -36758,7 +37021,10 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "high"
+          ],
           "context_window": 524288,
           "max_output_tokens": 65536,
           "pricing": {
@@ -36775,7 +37041,14 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 65536,
           "pricing": {
@@ -36792,7 +37065,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 1048576,
           "pricing": {
@@ -36809,7 +37088,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 1048576,
           "pricing": {
@@ -36826,7 +37111,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 1048576,
           "pricing": {
@@ -36843,7 +37134,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 1048576,
           "pricing": {
@@ -36860,7 +37157,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 1048576,
           "pricing": {
@@ -36877,7 +37180,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 1048576,
           "pricing": {
@@ -36894,7 +37203,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 1048576,
           "pricing": {
@@ -36911,7 +37226,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 1048576,
           "pricing": {
@@ -36928,7 +37249,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 1048576,
           "pricing": {
@@ -36945,7 +37272,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 1048576,
           "pricing": {
@@ -36962,7 +37295,11 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
           "context_window": 512000,
           "max_output_tokens": 512000,
           "pricing": {
@@ -36979,7 +37316,13 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 524288,
           "pricing": {
@@ -36996,7 +37339,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
           "context_window": 1048576,
           "max_output_tokens": 131072,
           "pricing": {
@@ -37013,7 +37361,11 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "medium",
+            "high"
+          ],
           "context_window": 262144,
           "max_output_tokens": 128000,
           "pricing": {
@@ -37030,7 +37382,10 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "high"
+          ],
           "context_window": 262144,
           "max_output_tokens": 262144,
           "pricing": {
@@ -37047,7 +37402,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "xhigh"
+          ],
           "context_window": 262144,
           "max_output_tokens": 131072,
           "pricing": {
@@ -37064,7 +37424,12 @@
             "openai-responses",
             "openai-chat"
           ],
-          "reasoning_efforts": [],
+          "reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "xhigh"
+          ],
           "context_window": 262144,
           "max_output_tokens": 262144,
           "pricing": {

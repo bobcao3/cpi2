@@ -242,7 +242,7 @@ fn fetchFireworks(a: Allocator, io: std.Io, options: FetchOptions, warnings: Siz
         try models.append(a, model);
     }
     if (models.items.len == 0) return error.InvalidModelList;
-    appendFireworksRouters(a, io, &models, &seen, warnings) catch |err| switch (err) {
+    mergeFireworksModelsDev(a, io, &models, &seen, warnings) catch |err| switch (err) {
         error.OutOfMemory, error.Canceled => return err,
         else => {},
     };
@@ -257,14 +257,23 @@ fn fetchFireworks(a: Allocator, io: std.Io, options: FetchOptions, warnings: Siz
     };
 }
 
-fn appendFireworksRouters(a: Allocator, io: std.Io, models: *std.ArrayList(types.Model), seen: *std.StringHashMapUnmanaged(void), warnings: SizeSink) !void {
+fn mergeFireworksModelsDev(a: Allocator, io: std.Io, models: *std.ArrayList(types.Model), seen: *std.StringHashMapUnmanaged(void), warnings: SizeSink) !void {
     const dev = try fetchModelsDevValue(a, io, warnings);
     if (dev != .object) return;
     const raw = dev.object.get("fireworks-ai") orelse return;
     const provider = try parseModelsDevProvider(a, "fireworks-ai", raw, "https://models.dev/api.json");
     for (provider.models) |entry| {
+        if (seen.contains(entry.id)) {
+            for (models.items) |*existing| {
+                if (!std.mem.eql(u8, existing.id, entry.id)) continue;
+                if (existing.reasoning_efforts.len == 0 and entry.reasoning_efforts.len != 0) existing.reasoning_efforts = entry.reasoning_efforts;
+                if (existing.max_output_tokens == null and entry.max_output_tokens != null) existing.max_output_tokens = entry.max_output_tokens;
+                break;
+            }
+            continue;
+        }
         if (!std.mem.startsWith(u8, entry.id, "accounts/fireworks/routers/")) continue;
-        if ((try seen.getOrPut(a, entry.id)).found_existing) continue;
+        try seen.put(a, entry.id, {});
         var router = entry;
         router.transports = &.{ "openai-responses", "openai-chat" };
         try models.append(a, router);
@@ -383,6 +392,49 @@ pub fn fetchModelsDevAll(a: Allocator, io: std.Io, warnings: SizeSink) ![]types.
     return providers.toOwnedSlice(a);
 }
 
+fn parseModelsDevReasoningEfforts(a: Allocator, row: Value) ![]const []const u8 {
+    const options = field(row, "reasoning_options");
+    if (options != .array) return &.{};
+    var has_toggle = false;
+    var has_none = false;
+    var list: std.ArrayList([]const u8) = .empty;
+    for (options.array.items) |opt| {
+        const kind = stringField(opt, "type") orelse continue;
+        if (std.mem.eql(u8, kind, "toggle")) {
+            has_toggle = true;
+            continue;
+        }
+        if (!std.mem.eql(u8, kind, "effort")) continue;
+        const values = field(opt, "values");
+        if (values != .array) continue;
+        for (values.array.items) |item| {
+            if (item != .string) continue;
+            const raw_level = item.string;
+            const level = @import("agent").thinking.parse(raw_level) catch continue;
+            const normalized = if (level == .off) "none" else @tagName(level);
+            var duplicate = false;
+            for (list.items) |existing| {
+                if (std.mem.eql(u8, existing, normalized)) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (duplicate) continue;
+            if (level == .off) has_none = true;
+            try list.append(a, try a.dupe(u8, normalized));
+        }
+    }
+    if (has_toggle) {
+        if (list.items.len == 0) {
+            try list.append(a, try a.dupe(u8, "none"));
+            try list.append(a, try a.dupe(u8, "high"));
+        } else if (!has_none) {
+            try list.insert(a, 0, try a.dupe(u8, "none"));
+        }
+    }
+    return list.toOwnedSlice(a);
+}
+
 fn parseModelsDevProvider(a: Allocator, id: []const u8, raw: Value, source_url: []const u8) !types.Provider {
     if (raw != .object) return error.InvalidRegistryShape;
     const provider_id = stringField(raw, "id") orelse return error.InvalidProvider;
@@ -412,6 +464,7 @@ fn parseModelsDevProvider(a: Allocator, id: []const u8, raw: Value, source_url: 
         try models.append(a, .{
             .id = try a.dupe(u8, model_id),
             .name = try a.dupe(u8, stringField(row, "name") orelse model_id),
+            .reasoning_efforts = try parseModelsDevReasoningEfforts(a, row),
             .context_window = if (context) |limit| if (limit > 0) @intCast(limit) else null else null,
             .max_output_tokens = if (output) |limit| if (limit > 0) @intCast(@min(limit, std.math.maxInt(u32))) else null else null,
             .pricing = .{
