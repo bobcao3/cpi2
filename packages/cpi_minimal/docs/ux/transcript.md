@@ -36,9 +36,9 @@ not execution evidence. Ctrl+O globally expands retained results; [+] is not a
 mouse button. Ctrl+T only changes reasoning-summary visibility. Compaction
 retains archive/branches; incomplete summaries do not replace context.
 
-Replies keep reasoning and prose in order. In fullscreen, click a reasoning run
-or its placeholder to toggle that run. Ctrl+T resets individual overrides and
-changes the global preference.
+Replies keep reasoning and prose in order. Click a reasoning run or its
+placeholder to toggle that run. Ctrl+T resets individual overrides and changes
+the global preference.
 
 Show elapsed time and bounded, sanitized output on running shell cards when
 available. Observations are provisional, not durable receipts or proof of
@@ -127,11 +127,11 @@ column widths plus gaps exceed the space inside the card, each row becomes a
 text or receiving a terminal resize report recalculates the fit. On terminals
 without resize reports, the next input or update redraws at the new size.
 
-Regular mode resumes with the latest 48 history records and prints completed
-cards once. Use the terminal's own scrollback to revisit printed output.
 Fullscreen includes the whole selected transcript, even across a resume; use
-normal scrolling or Ctrl+Home to reach the start. Neither mode changes the
-saved conversation or model input. Batch replies keep their Markdown.
+normal scrolling or Ctrl+Home to reach the start. Exiting prints a capped
+recent transcript (up to 128 entries and 1024 rows) to the main screen unless
+`fullscreen_exit_output` is set to `"resume-hint"`. Neither affects the saved
+conversation or model input. Batch replies keep their Markdown.
 
 ## Code highlighting
 
@@ -157,9 +157,10 @@ Inline previews sit below the tool card in both collapsed and expanded views.
 Kitty displays PNG directly and receives a converted PNG for JPEG, WebP, GIF,
 and BMP. Kitty conversion applies EXIF orientation where present and uses the
 first frame of animated GIF and WebP. Kitty inline images remain enabled when
-exiting fullscreen with recent output (`fullscreen_exit_output != "resume-hint"`).
-iTerm2 receives the original image bytes in regular mode. Fullscreen uses the
-text fallback on iTerm2. Image width and terminal cell size affect placement.
+exiting with recent output (`fullscreen_exit_output != "resume-hint"`).
+iTerm2 uses the text fallback in fullscreen mode and receives the original
+image bytes when printing the exit transcript. Image width and terminal cell
+size affect placement.
 
 Tool results go through inline image preparation after the final tool hook. When
 conversion or resizing succeeds, the saved transcript and subsequent model

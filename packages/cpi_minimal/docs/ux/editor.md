@@ -118,7 +118,7 @@ long text.
 On Linux, Minimal can read the X11 clipboard through the system's `libxcb.so.1`
 when `xclip` and `xsel` are unavailable.
 
-On Windows, an unmodified right-click in fullscreen can paste text into the
+On Windows, an unmodified right-click can paste text into the
 focused field. VS Code and Tabby handle their own right-click paste.
 
 Bracketed paste never submits by itself. It normalizes line endings and tabs,

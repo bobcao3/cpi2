@@ -334,7 +334,7 @@ fn record_failure(self: *App, err: anyerror) void {
 
 fn writePty(handler: *ghostty.TerminalStream.Handler, data: []const u8) void {
     const stream: *ghostty.TerminalStream = @fieldParentPtr("handler", handler);
-    const self: *App = @fieldParentPtr("session", @as(*Session, @fieldParentPtr("stream", stream)));
+    const self: *App = @fieldParentPtr("session", @as(*Session, @alignCast(@fieldParentPtr("stream", stream))));
     self.send(data) catch |err| {
         self.response_error = err;
     };
@@ -348,6 +348,6 @@ fn deviceAttributes(_: *ghostty.TerminalStream.Handler) Attributes {
 
 fn sizeReport(handler: *ghostty.TerminalStream.Handler) ?ghostty.size_report.Size {
     const stream: *ghostty.TerminalStream = @fieldParentPtr("handler", handler);
-    const self: *App = @fieldParentPtr("session", @as(*Session, @fieldParentPtr("stream", stream)));
+    const self: *App = @fieldParentPtr("session", @as(*Session, @alignCast(@fieldParentPtr("stream", stream))));
     return .{ .columns = self.cols, .rows = self.rows, .cell_width = self.cell_width, .cell_height = self.cell_height };
 }

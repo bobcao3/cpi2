@@ -40,19 +40,15 @@ menu inserts a value. A subsequent Enter submits the command.
 | /outcome [dismiss]                      | Inspect/dismiss the in-process outcome; restart-required outcomes cannot be dismissed.                                                                                                                                                                                                                                                                                                                  |
 | /skill:NAME [args]                      | Skill input follows prompt readiness/queue rules; expansion failure preserves input.                                                                                                                                                                                                                                                                                                                    |
 
-TUI mode switches between fullscreen and the terminal's regular scrollback while
-the settings picker stays open. Enter fullscreen after any active turn or shell
-command finishes. `--tui-mode regular` and `--tui-mode fullscreen` choose a mode
-for the current launch. Regular scrollback is the default.
-Fullscreen hardware cursor uses the terminal cursor instead of the drawn
-composer caret (fullscreen mode only).
-Clear on shrink clears empty rows when content shrinks in regular mode (may
-cause flicker).
+`cpi-minimal` always uses fullscreen mode interactively and prints a capped
+recent transcript to the main screen on exit unless Exit output is set to
+`resume-hint`.
+Hardware cursor uses the terminal cursor instead of the drawn composer caret.
 Terminal progress shows a progress indicator in the terminal tab bar (when
 supported). It defaults to on in OSC 9;4-capable terminals (`kitty`, `Ghostty`,
 `WezTerm`, `Windows Terminal`) unless explicitly set in `settings.json`.
-Fullscreen exit output chooses whether exiting fullscreen mode prints recent
-output (`transcript`) or only a session resume hint (`resume-hint`).
+Exit output chooses whether exiting prints a capped recent transcript
+(`transcript`) or only a session resume hint (`resume-hint`).
 
 Theme previews each highlighted palette. Select a theme to save it, or choose
 automatic and apply separate light and dark themes. Escape discards the preview.

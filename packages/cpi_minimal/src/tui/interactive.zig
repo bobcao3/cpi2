@@ -98,6 +98,7 @@ const WorkspacePrompt = struct {
 const Syntax = @import("style.zig").Syntax;
 const ToolImages = @import("transcript.zig").ToolImages;
 const TranscriptSelection = @import("transcript.zig").TranscriptSelection;
+const TranscriptViewport = @import("transcript.zig").TranscriptViewport;
 const FindInTranscript = @import("transcript.zig").FindInTranscript;
 const Clipboard = @import("composer.zig").Clipboard;
 const EditPreview = @import("transcript.zig").EditPreview;
@@ -305,9 +306,9 @@ const App = struct {
     session_selector: ?SessionSelector = null,
     missing_workspace: ?MissingWorkspace = null,
     transcript: std.ArrayList(Event) = .empty,
-    fullscreen_history: bool = false,
-    printed_chat: bool = false,
-    printed_header: bool = false,
+    viewport: TranscriptViewport = .{},
+    theme_epoch: u64 = 0,
+    last_columns: u16 = 80,
     tool_images: ToolImages = .{},
     syntax: Syntax.Engine,
     presentation: UiPresentation,
@@ -319,7 +320,6 @@ const App = struct {
     preview: AssistantContent.Builder = .{},
     preview_index: ?usize = null,
     arguments: std.ArrayList(Arguments) = .empty,
-    scroll: tui.ScrollState = .{},
     scrollbar: tui.ScrollBar = .{},
     wheel: tui.WheelScroll = .{},
     follow_button: ?tui.Buffer.Rect = null,
@@ -334,6 +334,7 @@ const App = struct {
     clipboard_reads: std.ArrayList(struct { job: *Clipboard.ReadJob, focus: ?ClipboardFocus }) = .empty,
     clipboard_modal_lifetime: u64 = 0,
     selection_scroll_word: bool = false,
+    selection_drag_pending: bool = false,
     queue: std.ArrayList(Controller.Prepared) = .empty,
     queue_preview: Controller.QueuePreview,
     compaction_inputs: std.ArrayList(Controller.CompactionMessage) = .empty,
@@ -357,7 +358,6 @@ const App = struct {
     startup_default: QuietStartup,
     settings_path: ?[]const u8,
     preferences: Settings,
-    pending_mode: ?Settings = null,
     run_defaults: Controller.RunPolicy,
     settings_list: ?tui.SettingsList = null,
     supports_images: bool = false,
@@ -390,50 +390,53 @@ const App = struct {
     edit_external: bool = false,
     interrupt: ?Io.Timestamp = null,
 
-    const recent_history_size = 48;
+    const exit_max_events = 128;
+    const exit_max_rows = 1024;
 
     fn resetViewport(self: *App) void {
         self.clearPointer();
         self.closeTranscriptSearch();
         self.selection = .{};
         self.screen_selection = .{};
+        self.selection_drag_pending = false;
         self.composer_rows = 0;
-        self.scroll = .{};
+        self.viewport.resetScroll();
         self.scrollbar = .{};
         self.follow_button = null;
     }
 
     fn scrollBy(self: *App, rows: i64, now: Io.Timestamp) void {
-        const top: i64 = @intCast(self.scroll.top);
-        const bottom: i64 = @intCast(self.scroll.content_rows -| self.scroll.viewport_rows);
+        const top: i64 = @intCast(self.viewport.top);
+        const bottom: i64 = @intCast(self.viewport.content_rows -| self.viewport.viewport_rows);
         const destination = std.math.clamp(top + rows, 0, bottom);
         if (top == destination) {
-            if (self.scroll.suppress_follow_at_end) self.scroll.scroll(rows);
+            if (self.viewport.suppress_follow_at_end) self.viewport.scrollBy(rows);
             return;
         }
-        self.scroll.scroll(destination - top);
+        self.viewport.scrollBy(destination - top);
         self.scrollbar.reveal(now);
     }
 
     fn scrollTo(self: *App, row: usize, now: Io.Timestamp) void {
-        const target = @min(row, self.scroll.content_rows -| self.scroll.viewport_rows);
-        if (target == self.scroll.top and self.scroll.suppress_follow_at_end) {
+        const target = @min(row, self.viewport.content_rows -| self.viewport.viewport_rows);
+        if (target == self.viewport.top and self.viewport.suppress_follow_at_end) {
             self.followEnd(now);
             return;
         }
-        self.scrollBy(@as(i64, @intCast(target)) - @as(i64, @intCast(self.scroll.top)), now);
+        self.viewport.jumpToRow(target);
+        self.scrollbar.reveal(now);
     }
 
     fn followEnd(self: *App, now: Io.Timestamp) void {
-        if (self.scroll.follow_end) return;
-        self.scroll.end();
+        if (self.viewport.follow_end) return;
+        self.viewport.followEnd();
         self.scrollbar.reveal(now);
     }
 
     fn viewportKey(self: *App, keypress: kit.terminal.keys.Key) bool {
         if (keypress.mods.alt or keypress.mods.super) return false;
         const now = Io.Timestamp.now(self.io, .awake);
-        const page: i64 = @max(1, @as(i64, self.scroll.viewport_rows) - 4);
+        const page: i64 = @max(1, @as(i64, self.viewport.viewport_rows) - 4);
         switch (keypress.code) {
             .page_up, .page_down => {
                 if (keypress.mods.ctrl or keypress.mods.shift) return false;
@@ -441,12 +444,21 @@ const App = struct {
             },
             .home, .end => {
                 if (!keypress.mods.ctrl or keypress.mods.shift) return false;
-                if (keypress.code == .home) self.scrollTo(0, now) else self.followEnd(now);
+                if (keypress.code == .home) {
+                    self.viewport.scrollHome();
+                    self.scrollbar.reveal(now);
+                } else self.followEnd(now);
             },
             .up, .down => {
                 if (!keypress.mods.ctrl) return false;
-                const prompt_row = if (keypress.code == .up) self.scroll.previous_stop else self.scroll.next_stop;
-                if (prompt_row) |row| self.scrollTo(row, now);
+                const prompt_slot = if (keypress.code == .up)
+                    self.viewport.previousPromptSlot(self.transcript.items)
+                else
+                    self.viewport.nextPromptSlot(self.transcript.items);
+                if (prompt_slot) |slot| {
+                    self.viewport.jumpToSlot(slot);
+                    self.scrollbar.reveal(now);
+                }
             },
             else => return false,
         }
@@ -484,7 +496,7 @@ const App = struct {
         {
             search.index.navigate(if (k.mods.shift) .previous else .next);
         } else if (!self.viewportKey(k)) {
-            try search.key(k, @intCast(self.scroll.top));
+            try search.key(k, @intCast(self.viewport.top));
         }
         return true;
     }
@@ -516,14 +528,14 @@ const App = struct {
         std.debug.assert(self.job == null);
         var next = std.heap.ArenaAllocator.init(self.a);
         errdefer next.deinit();
-        const records: usize = if (self.fullscreen_history) std.math.maxInt(usize) else recent_history_size;
-        const page = try self.controller.historyPage(next.allocator(), null, records);
+        const page = try self.controller.historyPage(next.allocator(), null, std.math.maxInt(usize));
         const title = try self.controller.sessionName(self.a);
         errdefer if (title) |label| self.a.free(label);
         self.clearCompletion();
         self.resetViewport();
         self.queue_preview.batch = null;
         try self.transcript.ensureTotalCapacity(self.a, page.events.len);
+        try self.viewport.reset(self.a, page.events, self.last_columns);
         self.thinking_overrides.clearRetainingCapacity();
         self.transcript.clearRetainingCapacity();
         self.transcript.appendSliceAssumeCapacity(page.events);
@@ -545,8 +557,6 @@ const App = struct {
         self.session_name = title;
         self.view.deinit();
         self.view = next;
-        self.printed_chat = false;
-        self.printed_header = false;
         self.tool_images.clear(self.a);
         self.preview_index = null;
         self.preview.deinit(self.a);
@@ -573,8 +583,15 @@ const App = struct {
         return owned;
     }
 
+    fn pushEvent(self: *App, event: Event) !void {
+        try self.transcript.ensureUnusedCapacity(self.a, 1);
+        try self.viewport.ensureUnusedCapacity(self.a, 1);
+        self.transcript.appendAssumeCapacity(event);
+        self.viewport.onAppendAssumeCapacity(event);
+    }
+
     fn appendEvent(self: *App, event: Event) !void {
-        try self.transcript.append(self.a, try self.ownEvent(event));
+        try self.pushEvent(try self.ownEvent(event));
     }
 
     fn startUserShell(self: *App, prefix: ShellInput.Prefix) !void {
@@ -588,6 +605,7 @@ const App = struct {
         var running: Event = undefined;
         if (!deferred) {
             try self.transcript.ensureUnusedCapacity(self.a, 1);
+            try self.viewport.ensureUnusedCapacity(self.a, 1);
             running = try self.ownEvent(.{ .kind = .user_shell, .text = prefix.command, .name = if (prefix.excluded) "excluded" else "" });
         }
         const job = try ShellInput.Job.start(self.a, &self.scope.tasks, self.controller, self.mailbox.wake, prefix, deferred);
@@ -595,6 +613,7 @@ const App = struct {
         if (!deferred) {
             running.call_id = &job.id;
             self.transcript.appendAssumeCapacity(running);
+            self.viewport.onAppendAssumeCapacity(running);
         }
         self.setNotice("");
         self.editor.clear();
@@ -612,11 +631,15 @@ const App = struct {
 
     fn showUserShell(self: *App, job: *ShellInput.Job, data: j.Value) !void {
         const event = Event{ .kind = .user_shell, .text = job.prefix.command, .data = data };
-        for (self.transcript.items) |*entry| {
+        var slot = self.transcript.items.len;
+        while (slot > 0) {
+            slot -= 1;
+            const entry = &self.transcript.items[slot];
             if (entry.kind != .user_shell or !std.mem.eql(u8, entry.call_id, &job.id)) continue;
             // The running card borrows the ID from its job until this replacement.
             entry.data = try j.copy(self.view.allocator(), data);
             entry.call_id = "";
+            self.viewport.invalidateSlot(slot);
             return;
         }
         try self.appendEvent(event);
@@ -740,13 +763,15 @@ const App = struct {
     fn showStatus(self: *App, message: []const u8) !void {
         const copy = try self.view.allocator().dupe(u8, message);
         if (self.transcript.items.len != 0) {
-            const last = &self.transcript.items[self.transcript.items.len - 1];
+            const slot = self.transcript.items.len - 1;
+            const last = &self.transcript.items[slot];
             if (last.kind == .notice and std.mem.eql(u8, last.name, status_notice)) {
                 last.text = copy;
+                self.viewport.invalidateSlot(slot);
                 return;
             }
         }
-        try self.transcript.append(self.a, .{ .kind = .notice, .name = status_notice, .text = copy });
+        try self.pushEvent(.{ .kind = .notice, .name = status_notice, .text = copy });
     }
 
     fn showSessionInfo(self: *App) !void {
@@ -774,7 +799,7 @@ const App = struct {
             .output = try sessionTokenCount(a, usage.output),
             .tokens = try sessionTokenCount(a, prompt +| usage.output),
         });
-        try self.transcript.append(self.a, .{ .kind = .notice, .name = session_info_notice, .data = data });
+        try self.pushEvent(.{ .kind = .notice, .name = session_info_notice, .data = data });
         self.setNotice("");
     }
 
@@ -1045,7 +1070,7 @@ const App = struct {
         if (self.search) |*search| {
             var scratch = std.heap.ArenaAllocator.init(self.a);
             defer scratch.deinit();
-            return search.paste(scratch.allocator(), bytes, @intCast(self.scroll.top));
+            return search.paste(scratch.allocator(), bytes, @intCast(self.viewport.top));
         }
         self.clearCompletion();
         self.interrupt = null;
@@ -1078,16 +1103,20 @@ const App = struct {
         errdefer self.a.free(name);
         try self.arguments.append(self.a, .{ .call_id = call_id, .name = name, .slot = slot });
         errdefer _ = self.arguments.pop();
-        try self.transcript.append(self.a, .{ .kind = .tool_arguments_start, .name = name, .call_id = call_id });
+        try self.pushEvent(.{ .kind = .tool_arguments_start, .name = name, .call_id = call_id });
         return self.arguments.items.len - 1;
     }
     fn closeArguments(self: *App, index: usize) void {
         var stream = self.arguments.orderedRemove(index);
-        if (stream.slot < self.transcript.items.len) self.transcript.items[stream.slot].text = "";
+        if (stream.slot < self.transcript.items.len) {
+            self.transcript.items[stream.slot].text = "";
+            self.viewport.invalidateSlot(stream.slot);
+        }
         stream.deinit(self.a);
     }
     fn removeEntry(self: *App, index: usize) void {
         _ = self.transcript.orderedRemove(index);
+        self.viewport.onRemove(index);
         const slots = &self.thinking_overrides;
         const first = std.sort.lowerBound(ThinkingRun, slots.items, ThinkingRun{ .slot = index, .ordinal = 0 }, ThinkingRun.order);
         const end = std.sort.lowerBound(ThinkingRun, slots.items, ThinkingRun{ .slot = index + 1, .ordinal = 0 }, ThinkingRun.order);
@@ -1182,11 +1211,16 @@ const App = struct {
                     if (self.preview_index == null) {
                         const slot = self.transcript.items.len;
                         self.preview.clear();
-                        try self.transcript.append(self.a, .{ .kind = .assistant });
+                        try self.pushEvent(.{ .kind = .assistant });
                         self.preview_index = slot;
                     }
-                    const slot = &self.transcript.items[self.preview_index.?];
-                    defer slot.reply = self.preview.view();
+                    const slot_index = self.preview_index.?;
+                    const slot = &self.transcript.items[slot_index];
+                    defer {
+                        slot.reply = self.preview.view();
+                        self.viewport.invalidateSlot(slot_index);
+                        self.viewport.updateEstimate(slot_index, slot.*);
+                    }
                     try self.preview.append(self.a, if (event.kind == .reasoning_delta) .reasoning else .prose, event.text);
                     if (owned.emitted) |stamp| {
                         if (self.pending_delta == null or stamp.ticks < self.pending_delta.?.ticks) self.pending_delta = stamp;
@@ -1201,6 +1235,7 @@ const App = struct {
                         stream.clearScriptCalls(self.a);
                         stream.text.clearRetainingCapacity();
                         self.transcript.items[stream.slot] = .{ .kind = .tool_arguments_start, .name = stream.name, .call_id = stream.call_id };
+                        self.viewport.invalidateSlot(stream.slot);
                     } else _ = try self.openArguments(event);
                 },
                 .tool_arguments_delta => {
@@ -1208,6 +1243,7 @@ const App = struct {
                     const stream = &self.arguments.items[index];
                     try stream.text.appendSlice(self.a, event.text);
                     self.transcript.items[stream.slot].text = stream.text.items;
+                    self.viewport.invalidateSlot(stream.slot);
                 },
                 .tool_arguments_end => {
                     const index = self.argumentIndex(event) orelse try self.openArguments(event);
@@ -1215,6 +1251,7 @@ const App = struct {
                     stream.text.clearRetainingCapacity();
                     try stream.text.appendSlice(self.a, event.text);
                     self.transcript.items[stream.slot] = .{ .kind = .tool_arguments_end, .name = stream.name, .call_id = stream.call_id, .text = stream.text.items };
+                    self.viewport.invalidateSlot(stream.slot);
                 },
                 .tool_start => {
                     const index = self.argumentIndex(event) orelse try self.openArguments(event);
@@ -1222,6 +1259,7 @@ const App = struct {
                     stream.text.clearAndFree(self.a);
                     self.transcript.items[stream.slot] = try self.ownEvent(event);
                     self.transcript.items[stream.slot].tool_started = Io.Timestamp.now(self.io, .awake);
+                    self.viewport.invalidateSlot(stream.slot);
                     self.previewEdit(stream, event);
                 },
                 .tool_update => {
@@ -1241,6 +1279,7 @@ const App = struct {
                         calls.items[position - 1].deinit();
                         calls.items[position - 1] = owned_call;
                     }
+                    self.viewport.invalidateSlot(stream.slot);
                 },
                 .assistant => {
                     self.retry_display = null;
@@ -1253,6 +1292,8 @@ const App = struct {
                             var finished = try self.ownEvent(event);
                             finished.reply = try finished.reply.withPreviewReasoning(self.view.allocator(), streamed);
                             self.transcript.items[slot] = finished;
+                            self.viewport.invalidateSlot(slot);
+                            self.viewport.updateEstimate(slot, finished);
                         }
                     } else if (event.reply.bytes.len != 0) try self.appendEvent(event);
                     self.preview_index = null;
@@ -1285,7 +1326,7 @@ const App = struct {
                         }
                         if (self.argumentIndex(event)) |index| {
                             if (self.arguments.items[index].expansion_override and finished.entry_id.len != 0)
-                                try self.toggleToolExpansion(finished.entry_id);
+                                try self.toggleToolExpansion(finished.entry_id, at);
                             self.closeArguments(index);
                         }
                         if (self.pointer_press) |*press| {
@@ -1299,6 +1340,8 @@ const App = struct {
                             }
                         }
                         self.transcript.items[at] = try self.ownEvent(finished);
+                        self.viewport.invalidateSlot(at);
+                        self.viewport.updateEstimate(at, self.transcript.items[at]);
                     } else try self.appendEvent(event);
                 },
                 else => try self.appendEvent(event),
@@ -1306,14 +1349,26 @@ const App = struct {
         }
         if (self.job == null) {
             const a = self.view.allocator();
-            for (self.transcript.items) |*event| switch (event.kind) {
-                .compacting => event.* = .{ .kind = .notice, .text = "Compaction interrupted." },
-                .tool_start => event.* = .{ .kind = .notice, .text = try std.fmt.allocPrint(a, "Tool updates interrupted ({s}).", .{event.name}) },
-                .tool_arguments_start, .tool_arguments_delta, .tool_arguments_end => event.* = .{ .kind = .notice, .text = try std.fmt.allocPrint(a, "Tool call interrupted ({s}).", .{event.name}) },
-                else => {},
-            };
+            for (self.arguments.items) |stream| {
+                if (stream.slot >= self.transcript.items.len) continue;
+                const entry = &self.transcript.items[stream.slot];
+                switch (entry.kind) {
+                    .tool_start => {
+                        entry.* = .{ .kind = .notice, .text = try std.fmt.allocPrint(a, "Tool updates interrupted ({s}).", .{entry.name}) };
+                        self.viewport.invalidateSlot(stream.slot);
+                    },
+                    .tool_arguments_start, .tool_arguments_delta, .tool_arguments_end => {
+                        entry.* = .{ .kind = .notice, .text = try std.fmt.allocPrint(a, "Tool call interrupted ({s}).", .{entry.name}) };
+                        self.viewport.invalidateSlot(stream.slot);
+                    },
+                    else => {},
+                }
+            }
             self.clearArguments();
-            if (self.preview_index) |slot| self.transcript.items[slot] = try self.ownEvent(self.transcript.items[slot]);
+            if (self.preview_index) |slot| {
+                self.transcript.items[slot] = try self.ownEvent(self.transcript.items[slot]);
+                self.viewport.invalidateSlot(slot);
+            }
             self.preview_index = null;
         }
     }
@@ -1360,7 +1415,7 @@ const App = struct {
                     .declined => "Compaction cancelled",
                     .finished => "",
                 };
-                if (result_notice.len != 0) try self.transcript.append(self.a, .{ .kind = .notice, .text = result_notice });
+                if (result_notice.len != 0) try self.pushEvent(.{ .kind = .notice, .text = result_notice });
                 self.setNotice("");
                 self.flushCompactionInputs() catch |err| {
                     self.setErrorNotice(try std.fmt.allocPrint(self.arena, "Failed to send queued messages: {s}", .{formatError(err)}));
@@ -2074,7 +2129,7 @@ const App = struct {
         arena = .init(self.a);
     }
 
-    fn settleFileCompletion(self: *App, mode: tui.Tui.Mode) !void {
+    fn settleFileCompletion(self: *App) !void {
         const lookup = self.file_lookup orelse return;
         if (!lookup.done.isSet()) return;
         self.file_lookup = null;
@@ -2088,7 +2143,7 @@ const App = struct {
             lookup.menu.arena = .init(self.a);
             if (lookup.explicit_tab and self.completion.?.list.items.len == 1) try self.acceptCompletion(false);
         }
-        for (lookup.pending_keys.items) |input| try self.key(input, mode);
+        for (lookup.pending_keys.items) |input| try self.key(input);
     }
 
     fn acceptCompletion(self: *App, enter: bool) !void {
@@ -2324,7 +2379,6 @@ const App = struct {
     }
 
     fn applyPreference(self: *App, updated: Settings, item: Settings.Item) !bool {
-        const previous_mode = self.preferences.tui_mode;
         const saved = if (self.settings_path) |path|
             updated.save(self.a, self.io, path, item) catch |err| {
                 self.setErrorNotice(try std.fmt.allocPrint(self.arena, "Failed to save settings: {s}", .{formatError(err)}));
@@ -2340,7 +2394,6 @@ const App = struct {
             if (self.theme.select(self.preferences.theme orelse Theme.system_name)) self.themeChanged();
             self.theme_sync_dirty = true;
         }
-        if (item != .tui_mode) self.preferences.tui_mode = previous_mode;
         self.controller.setRunPolicy(self.preferences.runPolicy(self.run_defaults));
         self.controller.setCodexTransportPreference(self.preferences.codexTransportPreference());
         const show_thinking = !(self.preferences.hide_thinking orelse false);
@@ -2368,7 +2421,7 @@ const App = struct {
                     return;
                 }
                 const updated = self.preferences.cycle(item, self.skillCommands(), self.startup_default, self.controller.runPolicy());
-                if (item == .tui_mode) self.pending_mode = updated else _ = try self.applyPreference(updated, item);
+                _ = try self.applyPreference(updated, item);
             },
         }
     }
@@ -2422,7 +2475,7 @@ const App = struct {
         self.last_escape = now;
     }
 
-    fn key(self: *App, k: kit.terminal.keys.Key, mode: tui.Tui.Mode) !void {
+    fn key(self: *App, k: kit.terminal.keys.Key) !void {
         if (k.kind == .release) return;
         if (!(k.code == .char and k.mods.ctrl and k.code.char == 'c')) self.interrupt = null;
         if (k.code != .escape) self.last_escape = null;
@@ -2460,7 +2513,7 @@ const App = struct {
             }
             return;
         }
-        if (mode == .fullscreen and try self.searchKey(k)) return;
+        if (try self.searchKey(k)) return;
         if (self.dialog) |dialog| {
             self.interrupt = null;
             const pending = dialog.record.token.len != 0;
@@ -2517,7 +2570,7 @@ const App = struct {
         }
         const prior = self.completionMatch();
         const force_paths = prior != null and prior.?.kind == .path;
-        if (mode == .fullscreen and self.completion == null and !force_paths and self.viewportKey(k)) return;
+        if (self.completion == null and !force_paths and self.viewportKey(k)) return;
         if (job_control.supported and k.code == .char and k.code.char == 'z' and k.mods.ctrl and
             !k.mods.shift and !k.mods.alt and !k.mods.super and !k.mods.hyper and !k.mods.meta)
         {
@@ -2686,6 +2739,7 @@ const App = struct {
     }
 
     fn themeChanged(self: *App) void {
+        self.theme_epoch +%= 1;
         self.syntax.clearCache();
         for (self.arguments.items) |*entry| entry.write_highlight.deinit();
         if (self.search) |*search| search.index.invalidate();
@@ -2783,119 +2837,134 @@ const App = struct {
         images: ?ToolImages.Protocol,
     };
 
-    fn appendCards(self: *App, screen: *const tui.Tui, display: CardDisplay, document: *std.ArrayList(tui.Node), events: []const Event, follows_chat: bool, interactive: bool) !bool {
-        const a = screen.arena;
+    fn cardDisplay(self: *const App, screen: *const tui.Tui, inline_images: bool) CardDisplay {
+        const columns = screen.size.col;
+        const output_padding = self.preferences.outputPadding();
+        const expand_key = self.presentation.shortcuts.expand_tools.label;
+        const image_protocol: ?ToolImages.Protocol = switch (screen.options.media) {
+            .pixels => .kitty,
+            .iterm2 => .iterm2,
+            .cells, .none => null,
+        };
+        return .{
+            .columns = columns,
+            .output_padding = output_padding,
+            .shell = .{
+                .columns = columns,
+                .padding = output_padding,
+                .expanded = self.expanded,
+                .palette = &self.theme.palette,
+                .expand_key = expand_key,
+                .collapsed_rows = self.presentation.shell.collapsed_rows,
+            },
+            .images = if (inline_images) image_protocol else null,
+        };
+    }
+
+    fn activeStreamForSlot(self: *App, slot: usize) ?*Arguments {
+        for (self.arguments.items) |*stream| {
+            if (stream.slot == slot) return stream;
+        }
+        return null;
+    }
+
+    fn isCardCacheable(self: *const App, display: CardDisplay, slot: usize, event: Event) bool {
+        if (self.preview_index == slot) return false;
+        if (event.kind == .user_shell and event.data == .null) return false;
+        if (display.images != null and event.images.len != 0) return false;
+        for (self.arguments.items) |stream| {
+            if (stream.slot == slot) return false;
+        }
+        return true;
+    }
+
+    fn renderCard(
+        self: *App,
+        a: std.mem.Allocator,
+        screen: *const tui.Tui,
+        display: CardDisplay,
+        slot: usize,
+        event: Event,
+        active: ?*Arguments,
+        interactive: bool,
+        final_images: bool,
+        has_previous: bool,
+    ) !?tui.Node {
         const columns = display.columns;
         const output_padding = display.output_padding;
         const shell_display = display.shell;
         const image_protocol = display.images;
         const palette = &self.theme.palette;
         const expand_key = self.presentation.shortcuts.expand_tools.label;
-        var has_chat = follows_chat;
-        // Opening and removing streams preserves transcript slot order.
-        var streams: []Arguments = if (interactive) self.arguments.items else &.{};
-        for (events, 0..) |event, slot| {
-            const active = if (streams.len != 0 and streams[0].slot == slot) &streams[0] else null;
-            if (active != null) streams = streams[1..];
-            const card = switch (event.kind) {
-                .user_shell => try self.shellCard(a, event, shell_display),
-                .assistant => try self.replyCard(a, event.reply, slot, columns, output_padding, !interactive, screen.mode == .fullscreen) orelse continue,
-                .compacted, .branch_summary => blk: {
-                    const kind: md.Summary = if (event.kind == .compacted) .{ .compacted = event.compaction_tokens_before } else .branch;
-                    const expanded = self.expanded != self.tool_expansions.contains(event.entry_id);
-                    const summary = try md.summaryWithOptions(a, &self.syntax, palette, kind, event.text, columns, output_padding, expanded, expand_key, .{ .hyperlinks = self.hyperlinks });
-                    break :blk if (!interactive) summary else try md.mouseRegion(a, slot + 1, summary);
-                },
-                .tool_start, .tool_end, .tool_arguments_start, .tool_arguments_delta, .tool_arguments_end => tool_card: {
-                    const tool = std.meta.stringToEnum(UiPresentation.Tool, event.name) orelse .other;
-                    const live = self.toolPreview(a, event, tool, active);
-                    const local = if (event.kind == .tool_end) self.tool_expansions.contains(event.entry_id) else if (active) |stream| stream.expansion_override else false;
-                    break :tool_card try ToolView.render(a, event, tool, .{
-                        .columns = columns,
-                        .output_padding = output_padding,
-                        .expanded = self.expanded != local,
-                        .mouse_key = if (!interactive) null else slot + 1,
-                        .theme = palette,
-                        .location = .{ .cwd = self.controller.settings.workspace, .home = self.home, .hyperlinks = self.hyperlinks },
-                        .syntax = &self.syntax,
-                        .presentation = &self.presentation,
-                        .images = if (image_protocol != null and event.images.len != 0) .{
-                            .previews = try self.tool_images.get(self.a, &self.scope.tasks, self.controller, self.mailbox.wake.notification(), event, image_protocol.?, screen.mode != .fullscreen and !interactive),
-                            .protocol = image_protocol.?,
-                            .cell_width = screen.options.cell_width,
-                            .cell_height = screen.options.cell_height,
-                            .preferred_width = self.preferences.imageWidth(),
-                        } else null,
-                    }, live);
-                },
-                .notice => blk: {
-                    if (std.mem.eql(u8, event.name, session_info_notice) and event.data == .object) {
-                        var rows: std.ArrayList(tui.Node) = .empty;
-                        try UiPresentation.Frame.appendBound(a, &rows, self.presentation.session_info.rows, columns -| (2 * output_padding), palette, event.data);
-                        break :blk tui.Node{ .box = .{ .padding = .{ .left = output_padding, .right = output_padding }, .children = rows.items } };
-                    }
-                    const role: Theme.Role = if (std.mem.eql(u8, event.name, name_warning))
-                        .warning
-                    else if (std.mem.eql(u8, event.name, error_notice))
-                        .@"error"
-                    else if (std.mem.eql(u8, event.name, status_notice) or std.mem.eql(u8, event.name, name_notice))
-                        .dim
-                    else
-                        break :blk try md.eventWithOptions(a, &self.syntax, event.kind, event.text, self.expanded, columns, output_padding, palette, expand_key, .{ .hyperlinks = self.hyperlinks });
-                    break :blk tui.Node{ .box = .{
-                        .padding = .{ .left = output_padding, .right = output_padding },
-                        .children = try a.dupe(tui.Node, &.{palette.text(role, try md.clean(a, event.text))}),
-                    } };
-                },
-                else => try md.eventWithOptions(a, &self.syntax, event.kind, event.text, self.expanded, columns, output_padding, palette, expand_key, .{ .hyperlinks = self.hyperlinks }),
-            };
-            const leading = switch (event.kind) {
-                .user => has_chat,
-                .user_shell => false,
-                else => true,
-            };
-            try document.append(a, .{ .stack = .{
-                .children = if (leading) try a.dupe(tui.Node, &.{ .{ .spacer = 1 }, card }) else try a.dupe(tui.Node, &.{card}),
-                .scroll_stop = event.kind == .user,
-            } });
-            has_chat = true;
-        }
-        return has_chat;
-    }
-
-    fn stablePrefix(self: *const App) usize {
-        var end = self.preview_index orelse self.transcript.items.len;
-        if (self.arguments.items.len != 0) end = @min(end, self.arguments.items[0].slot);
-        for (self.transcript.items[0..end], 0..) |event, i| switch (event.kind) {
-            .compacting, .tool_start, .tool_arguments_start, .tool_arguments_delta, .tool_arguments_end => return i,
-            .user_shell => if (event.call_id.len != 0) return i,
-            else => {},
+        const card = switch (event.kind) {
+            .user_shell => try self.shellCard(a, event, shell_display),
+            .assistant => try self.replyCard(a, event.reply, slot, columns, output_padding, !interactive, interactive) orelse return null,
+            .compacted, .branch_summary => blk: {
+                const kind: md.Summary = if (event.kind == .compacted) .{ .compacted = event.compaction_tokens_before } else .branch;
+                const expanded = self.expanded != self.tool_expansions.contains(event.entry_id);
+                const summary = try md.summaryWithOptions(a, &self.syntax, palette, kind, event.text, columns, output_padding, expanded, expand_key, .{ .hyperlinks = self.hyperlinks });
+                break :blk if (!interactive) summary else try md.mouseRegion(a, slot + 1, summary);
+            },
+            .tool_start, .tool_end, .tool_arguments_start, .tool_arguments_delta, .tool_arguments_end => tool_card: {
+                const tool = std.meta.stringToEnum(UiPresentation.Tool, event.name) orelse .other;
+                const live = self.toolPreview(a, event, tool, active);
+                const local = if (event.kind == .tool_end) self.tool_expansions.contains(event.entry_id) else if (active) |stream| stream.expansion_override else false;
+                break :tool_card try ToolView.render(a, event, tool, .{
+                    .columns = columns,
+                    .output_padding = output_padding,
+                    .expanded = self.expanded != local,
+                    .mouse_key = if (!interactive) null else slot + 1,
+                    .theme = palette,
+                    .location = .{ .cwd = self.controller.settings.workspace, .home = self.home, .hyperlinks = self.hyperlinks },
+                    .syntax = &self.syntax,
+                    .presentation = &self.presentation,
+                    .images = if (image_protocol != null and event.images.len != 0) .{
+                        .previews = try self.tool_images.get(self.a, &self.scope.tasks, self.controller, self.mailbox.wake.notification(), event, image_protocol.?, final_images),
+                        .protocol = image_protocol.?,
+                        .cell_width = screen.options.cell_width,
+                        .cell_height = screen.options.cell_height,
+                        .preferred_width = self.preferences.imageWidth(),
+                    } else null,
+                }, live);
+            },
+            .notice => blk: {
+                if (std.mem.eql(u8, event.name, session_info_notice) and event.data == .object) {
+                    var rows: std.ArrayList(tui.Node) = .empty;
+                    try UiPresentation.Frame.appendBound(a, &rows, self.presentation.session_info.rows, columns -| (2 * output_padding), palette, event.data);
+                    break :blk tui.Node{ .box = .{ .padding = .{ .left = output_padding, .right = output_padding }, .children = rows.items } };
+                }
+                const role: Theme.Role = if (std.mem.eql(u8, event.name, name_warning))
+                    .warning
+                else if (std.mem.eql(u8, event.name, error_notice))
+                    .@"error"
+                else if (std.mem.eql(u8, event.name, status_notice) or std.mem.eql(u8, event.name, name_notice))
+                    .dim
+                else
+                    break :blk try md.eventWithOptions(a, &self.syntax, event.kind, event.text, self.expanded, columns, output_padding, palette, expand_key, .{ .hyperlinks = self.hyperlinks });
+                break :blk tui.Node{ .box = .{
+                    .padding = .{ .left = output_padding, .right = output_padding },
+                    .children = try a.dupe(tui.Node, &.{palette.text(role, try md.clean(a, event.text))}),
+                } };
+            },
+            else => try md.eventWithOptions(a, &self.syntax, event.kind, event.text, self.expanded, columns, output_padding, palette, expand_key, .{ .hyperlinks = self.hyperlinks }),
         };
-        return end;
+        const leading = switch (event.kind) {
+            .user => has_previous,
+            .user_shell => false,
+            else => true,
+        };
+        return .{ .stack = .{
+            .children = if (leading) try a.dupe(tui.Node, &.{ .{ .spacer = 1 }, card }) else try a.dupe(tui.Node, &.{card}),
+            .scroll_stop = event.kind == .user,
+        } };
     }
 
-    fn discardPrefix(self: *App, count: usize) void {
-        if (count == 0) return;
-        self.transcript.replaceRangeAssumeCapacity(0, count, &.{});
-        if (self.preview_index) |*slot| slot.* -= count;
-        for (self.arguments.items) |*stream| stream.slot -= count;
-        // Regular scrollback doesn't retain interactive hit targets for rows
-        // printed to the terminal.
-        self.thinking_overrides.clearRetainingCapacity();
-        self.clearPointer();
-        if (self.transcript.items.len == 0) _ = self.view.reset(.free_all);
-    }
-
-    fn printCompleted(self: *App, screen: *tui.Tui, display: CardDisplay, exiting: bool) !void {
-        const count = if (exiting) self.transcript.items.len else self.stablePrefix();
+    fn headerNode(self: *App, a: std.mem.Allocator) !?tui.Node {
+        if (!self.theme.initialized) return null;
         var nodes: std.ArrayList(tui.Node) = .empty;
-        const header = self.theme.initialized and !self.printed_header;
-        if (header) try self.appendStartup(screen.arena, &nodes);
-        const printed = try self.appendCards(screen, display, &nodes, self.transcript.items[0..count], self.printed_chat, false);
-        if (nodes.items.len != 0) try screen.append(.{ .stack = .{ .children = nodes.items } });
-        self.printed_header = self.printed_header or header;
-        self.printed_chat = printed;
-        self.discardPrefix(count);
+        try self.appendStartup(a, &nodes);
+        if (nodes.items.len == 0) return null;
+        return .{ .stack = .{ .children = nodes.items } };
     }
 
     fn appendStartup(self: *App, a: std.mem.Allocator, nodes: *std.ArrayList(tui.Node)) !void {
@@ -2909,10 +2978,227 @@ const App = struct {
         try StartupView.appendSkills(a, nodes, &self.controller.skills, self.home, palette, self.quiet_startup == .full, self.expanded);
     }
 
-    fn draw(self: *App, screen: *tui.Tui, exiting: bool) !void {
+    const CardContext = struct {
+        app: *App,
+        screen: *const tui.Tui,
+        display: CardDisplay,
+
+        fn isCacheable(raw: *anyopaque, slot: usize, event: Event) bool {
+            const self: *CardContext = @ptrCast(@alignCast(raw));
+            return self.app.isCardCacheable(self.display, slot, event);
+        }
+
+        fn buildHeader(raw: *anyopaque, a: std.mem.Allocator) anyerror!?tui.Node {
+            const self: *CardContext = @ptrCast(@alignCast(raw));
+            return self.app.headerNode(a);
+        }
+
+        fn buildCard(raw: *anyopaque, a: std.mem.Allocator, slot: usize, event: Event) anyerror!?tui.Node {
+            const self: *CardContext = @ptrCast(@alignCast(raw));
+            return self.app.renderCard(a, self.screen, self.display, slot, event, self.app.activeStreamForSlot(slot), true, false, slot > 0);
+        }
+    };
+
+    fn indexNodeForSearch(
+        card_arena: *std.heap.ArenaAllocator,
+        strip: *tui.Buffer,
+        node: tui.Node,
+        columns: u16,
+        layout_options: tui.layout.Options,
+        index: *tui.TranscriptSearch,
+        base_row: u32,
+    ) !u32 {
+        const lay: tui.layout.Layout = .{ .arena = card_arena.allocator(), .options = layout_options };
+        const prepared = try lay.prepare(node, columns, null);
+        var row: u32 = 0;
+        while (row < prepared.height) {
+            const rows = @min(32, prepared.height - row);
+            try strip.reset(columns, rows);
+            try lay.draw(strip, prepared, -@as(i64, row));
+            try strip.indexSearchRows(base_row + row, index);
+            row += rows;
+        }
+        return prepared.height;
+    }
+
+    fn indexTranscriptForSearch(self: *App, screen: *const tui.Tui, index: *tui.TranscriptSearch, columns: u16) !void {
+        var display = self.cardDisplay(screen, false);
+        display.images = null;
+        var layout_options = screen.options;
+        layout_options.media = .none;
+        var card_arena = std.heap.ArenaAllocator.init(self.a);
+        defer card_arena.deinit();
+        var strip = tui.Buffer.init(self.a);
+        defer strip.deinit();
+        index.beginSource(columns);
+        var row: u32 = 0;
+        if (try self.headerNode(card_arena.allocator())) |hdr| {
+            const h = try indexNodeForSearch(&card_arena, &strip, hdr, columns, layout_options, index, row);
+            self.viewport.header_height = h;
+            self.viewport.header_measured_epoch = self.viewport.index.layout_epoch;
+            row += h;
+        }
+        for (self.transcript.items, 0..) |event, slot| {
+            _ = card_arena.reset(.retain_capacity);
+            const node = (try self.renderCard(card_arena.allocator(), screen, display, slot, event, self.activeStreamForSlot(slot), true, false, slot > 0)) orelse {
+                _ = self.viewport.index.update(slot, 0, true);
+                continue;
+            };
+            const h = try indexNodeForSearch(&card_arena, &strip, node, columns, layout_options, index, row);
+            _ = self.viewport.index.update(slot, h, true);
+            row += h;
+        }
+    }
+
+    fn copyNodeSelection(
+        strip: *tui.Buffer,
+        card_arena: std.mem.Allocator,
+        node: tui.Node,
+        columns: u16,
+        layout_options: tui.layout.Options,
+        node_start: u64,
+        range: tui.Selection.Range,
+        output: *std.Io.Writer.Allocating,
+    ) !u32 {
+        const lay: tui.layout.Layout = .{ .arena = card_arena, .options = layout_options };
+        const prepared = try lay.prepare(node, columns, null);
+        const h = prepared.height;
+        const node_end = node_start + h;
+        if (h == 0 or node_end <= range.start.row or node_start > range.end.row) return h;
+        const first: u32 = @intCast(@max(node_start, range.start.row) - node_start);
+        const end: u32 = @intCast(@min(node_end - 1, range.end.row) - node_start);
+        var row = first;
+        while (row <= end) {
+            const rows = @min(32, end - row + 1);
+            try strip.reset(columns, rows);
+            try lay.draw(strip, prepared, -@as(i64, row));
+            for (0..rows) |i| {
+                const frame_row: u32 = @intCast(i);
+                const document_row: u32 = @intCast(node_start + row + frame_row);
+                const span = strip.selectionColumns(frame_row, document_row, 0, columns, range);
+                if (document_row != range.start.row) output.writer.writeByte('\n') catch return error.OutOfMemory;
+                strip.writeSelection(&output.writer, frame_row, span) catch return error.OutOfMemory;
+            }
+            row += rows;
+        }
+        return h;
+    }
+
+    fn copyTranscriptSelection(self: *App, screen: *const tui.Tui, display: CardDisplay, range: tui.Selection.Range, copy: *tui.Selection.Copy) !void {
+        const columns = @max(1, screen.size.col);
+        var output: std.Io.Writer.Allocating = .init(copy.allocator);
+        defer output.deinit();
+        var card_arena = std.heap.ArenaAllocator.init(self.a);
+        defer card_arena.deinit();
+        var strip = tui.Buffer.init(self.a);
+        defer strip.deinit();
+        var copy_display = display;
+        copy_display.images = null;
+        var layout_options = screen.options;
+        layout_options.media = .none;
+
+        var doc_row: u64 = 0;
+        if (self.viewport.header_height > 0 and range.start.row < self.viewport.header_height) {
+            if (try self.headerNode(card_arena.allocator())) |hdr| {
+                const h = try copyNodeSelection(&strip, card_arena.allocator(), hdr, columns, layout_options, 0, range, &output);
+                doc_row = h;
+            }
+        } else {
+            doc_row = self.viewport.header_height;
+        }
+
+        const events = self.transcript.items;
+        if (events.len != 0 and range.end.row >= self.viewport.header_height) {
+            const event_start_row = if (range.start.row > self.viewport.header_height) range.start.row - self.viewport.header_height else 0;
+            const start_slot: usize = if (self.viewport.index.findAtRow(event_start_row)) |loc| loc.slot else events.len;
+            if (start_slot < events.len) {
+                doc_row = self.viewport.slotStartRow(start_slot);
+                var slot = start_slot;
+                while (slot < events.len and doc_row <= range.end.row) : (slot += 1) {
+                    _ = card_arena.reset(.retain_capacity);
+                    const node = (try self.renderCard(card_arena.allocator(), screen, copy_display, slot, events[slot], self.activeStreamForSlot(slot), true, false, slot > 0)) orelse continue;
+                    const h = try copyNodeSelection(&strip, card_arena.allocator(), node, columns, layout_options, doc_row, range, &output);
+                    doc_row += h;
+                }
+            }
+        }
+        if (output.written().len != 0) copy.text = try output.toOwnedSlice();
+    }
+
+    fn renderExitTranscript(self: *App, screen: *tui.Tui) !void {
+        try self.tool_images.settle(self.a, self.io);
+        defer self.tool_images.endFrame(self.a);
+        const a = screen.arena;
+        const columns = @max(1, screen.size.col);
+        const image_protocol: ?ToolImages.Protocol = switch (screen.options.media) {
+            .pixels => .kitty,
+            .iterm2 => .iterm2,
+            .cells, .none => null,
+        };
+        const inline_images = image_protocol != null and (self.preferences.show_images orelse true);
+        const display = self.cardDisplay(screen, inline_images);
+        const lay: tui.layout.Layout = .{ .arena = a, .options = screen.options };
+
+        const events = self.transcript.items;
+        const floor = events.len -| exit_max_events;
+        var collected: std.ArrayList(tui.Node) = .empty;
+        var used_rows: u64 = 0;
+        var omitted_events: usize = floor;
+        var clipped_tail = false;
+
+        var slot = events.len;
+        while (slot > floor) {
+            slot -= 1;
+            const node = (try self.renderCard(a, screen, display, slot, events[slot], null, false, true, slot > 0)) orelse continue;
+            const prepared = try lay.prepare(node, columns, null);
+            if (collected.items.len == 0 and prepared.height > exit_max_rows) {
+                const inner = try a.create(tui.Node);
+                inner.* = node;
+                const state = try a.create(tui.ScrollState);
+                state.* = .{ .follow_end = true };
+                const tracks = try a.alloc(tui.Track, 1);
+                tracks[0] = .{
+                    .basis = .{ .cells = exit_max_rows },
+                    .node = .{ .scroll = .{ .child = inner, .state = state, .scrollbar = false } },
+                };
+                try collected.append(a, .{ .axis = .{ .direction = .vertical, .children = tracks } });
+                used_rows = exit_max_rows;
+                omitted_events = slot;
+                clipped_tail = true;
+                break;
+            }
+            if (used_rows + prepared.height > exit_max_rows) {
+                omitted_events = slot + 1;
+                break;
+            }
+            try collected.append(a, node);
+            used_rows += prepared.height;
+        }
+        std.mem.reverse(tui.Node, collected.items);
+
+        var exit_nodes: std.ArrayList(tui.Node) = .empty;
+        if (clipped_tail) {
+            try exit_nodes.append(a, self.theme.palette.text(.dim, "… earlier output truncated"));
+        } else if (omitted_events > 0) {
+            const msg = try std.fmt.allocPrint(a, "… {d} earlier transcript {s} omitted", .{ omitted_events, if (omitted_events == 1) "entry" else "entries" });
+            try exit_nodes.append(a, self.theme.palette.text(.dim, msg));
+        }
+        try exit_nodes.appendSlice(a, collected.items);
+        if (self.dialog == null and (self.outcome_visible or self.recovery_required)) {
+            if (self.outcome) |outcome| {
+                var style = self.theme.palette.style(if (self.turn_error or self.recovery_required) .@"error" else .text);
+                style.bold = true;
+                try exit_nodes.append(a, .{ .text = .{ .bytes = try md.clean(a, outcome), .style = style } });
+            }
+        }
+        if (exit_nodes.items.len != 0) try screen.append(.{ .stack = .{ .children = exit_nodes.items } });
+    }
+
+    fn draw(self: *App, screen: *tui.Tui) !void {
         try self.tool_images.settle(self.a, self.io);
         const a = screen.arena;
-        const columns = screen.size.col;
+        const columns = @max(1, screen.size.col);
+        self.last_columns = columns;
         const output_padding = self.preferences.outputPadding();
         const expand_key = self.presentation.shortcuts.expand_tools.label;
         const palette = &self.theme.palette;
@@ -2925,7 +3211,7 @@ const App = struct {
             .expand_key = expand_key,
             .collapsed_rows = self.presentation.shell.collapsed_rows,
         };
-        const hardware = !exiting and screen.mode == .fullscreen and self.thinking_picker == null and (self.preferences.show_hardware_cursor orelse false);
+        const hardware = self.thinking_picker == null and (self.preferences.show_hardware_cursor orelse false);
         screen.show_hardware_cursor = hardware;
         const image_protocol: ?ToolImages.Protocol = switch (screen.options.media) {
             .pixels => .kitty,
@@ -2933,7 +3219,7 @@ const App = struct {
             .cells, .none => null,
         };
         self.supports_images = image_protocol != null;
-        const inline_images = self.supports_images and (!exiting or image_protocol == .iterm2 or image_protocol == .kitty) and (self.preferences.show_images orelse true);
+        const inline_images = self.supports_images and (self.preferences.show_images orelse true);
         var copied: tui.Selection.Copy = .{ .allocator = self.a };
         defer if (copied.text) |text| self.a.free(text);
         defer self.tool_images.endFrame(self.a);
@@ -2943,12 +3229,7 @@ const App = struct {
             .shell = shell_display,
             .images = if (inline_images) image_protocol else null,
         };
-        const fullscreen = screen.mode == .fullscreen;
-        if (!fullscreen) try self.printCompleted(screen, display, exiting);
-        var document: std.ArrayList(tui.Node) = .empty;
         var children: std.ArrayList(tui.Node) = .empty;
-        if (fullscreen and self.theme.initialized) try self.appendStartup(a, &document);
-        _ = try self.appendCards(screen, display, &document, self.transcript.items, !fullscreen and self.printed_chat, true);
         for (self.completed_shells.items) |job| {
             if (job.deferred) try children.append(a, try self.shellJobCard(a, job, shell_display, false));
         }
@@ -3016,15 +3297,15 @@ const App = struct {
                 }
             }
             try dialog.draw(a, &children, palette, &pickers.dialog, self.hyperlinks);
-        } else if (!exiting and self.session_selector != null) {
+        } else if (self.session_selector != null) {
             try self.session_selector.?.draw(a, &children, columns, palette, self.home, Io.Clock.real.now(self.io).toMilliseconds(), hardware, pickers);
-        } else if (!exiting and self.missing_workspace != null) {
+        } else if (self.missing_workspace != null) {
             try self.missing_workspace.?.prompt.draw(a, &children, columns, palette, &pickers.workspace);
-        } else if (!exiting and self.fork_selector != null) {
+        } else if (self.fork_selector != null) {
             try self.fork_selector.?.draw(a, &children, columns, palette, pickers.fork);
-        } else if (!exiting and self.tree != null) {
+        } else if (self.tree != null) {
             try self.tree.?.draw(a, &children, columns, screen.size.row, palette, self.home, Io.Clock.real.now(self.io).toMilliseconds(), hardware, &pickers.tree);
-        } else if (!exiting and self.settings_list != null) {
+        } else if (self.settings_list != null) {
             const rule = try md.horizontalRule(a, columns);
             try children.append(a, palette.text(.border, rule));
             if (self.theme_picker) |*picker| {
@@ -3038,12 +3319,12 @@ const App = struct {
             try children.append(a, palette.text(.border, rule));
         } else {
             const border = if (ShellInput.Prefix.parse(self.editor.text()) != null) palette.style(.bashMode) else palette.effort(self.controller.selected_effort);
-            const status = if (exiting) null else try self.composerStatus(a, border);
+            const status = try self.composerStatus(a, border);
             const frame = try ComposerView.render(a, &self.editor, columns, self.composer_padding, @max(5, @as(u32, screen.size.row) * 3 / 10), border, status, hardware);
             self.composer_rows = frame.editable_rows;
             try children.append(a, try md.mouseRegion(a, composer_mouse_key, frame.node));
         }
-        if (!exiting and self.composerOwnsCompletion()) {
+        if (self.composerOwnsCompletion()) {
             if (self.completion) |*menu| {
                 const padding = self.composer_padding;
                 const list = try menu.list.render(a, columns -| (2 * padding), .{
@@ -3061,31 +3342,129 @@ const App = struct {
             }
         }
         try self.appendFooter(a, &children, columns);
-        if (fullscreen) {
+        {
+            const bottom_layout: tui.layout.Layout = .{ .arena = a, .options = screen.options };
+            const bottom_prepared = try bottom_layout.prepare(.{ .stack = .{ .children = children.items } }, columns, null);
+            const viewport_rows: u32 = @max(1, @as(u32, screen.size.row) -| bottom_prepared.height);
+
+            self.viewport.setLayoutKey(.{
+                .columns = columns,
+                .output_padding = output_padding,
+                .expanded = self.expanded,
+                .thinking = self.thinking,
+                .hyperlinks = self.hyperlinks,
+                .images = display.images,
+                .image_width = self.preferences.imageWidth(),
+                .cell_width = screen.options.cell_width,
+                .cell_height = screen.options.cell_height,
+                .theme_epoch = self.theme_epoch,
+                .quiet_startup = self.quiet_startup,
+                .theme_initialized = self.theme.initialized,
+            });
+
+            const scroll_now = Io.Timestamp.now(self.io, .awake);
+            if (self.search) |*search| {
+                const source_changed = search.index.needsSource(columns);
+                if (source_changed) try self.indexTranscriptForSearch(screen, &search.index, columns);
+                if (try search.index.refresh(source_changed)) |selected| {
+                    const top = self.viewport.top;
+                    if (selected.start.row < top or selected.end.row >= top + viewport_rows) {
+                        const last_top = self.viewport.totalRows() -| viewport_rows;
+                        const target = @min(last_top, selected.start.row -| viewport_rows / 3);
+                        self.viewport.jumpToRow(target);
+                        self.viewport.suppress_follow_at_end = target == last_top;
+                        self.scrollbar.reveal(scroll_now);
+                    }
+                }
+            }
+
+            var card_ctx: CardContext = .{ .app = self, .screen = screen, .display = display };
+            const window = try self.viewport.resolve(self.a, a, .{
+                .context = &card_ctx,
+                .isCacheable = CardContext.isCacheable,
+                .buildHeader = CardContext.buildHeader,
+                .buildCard = CardContext.buildCard,
+            }, self.transcript.items, columns, viewport_rows, screen.options, &self.selection);
+
+            if (self.selection_drag_pending) {
+                self.selection_drag_pending = false;
+                if (self.selection.active and self.viewport.content_rows > 0) {
+                    const row = if (self.selection.scroll_direction < 0)
+                        self.viewport.top
+                    else
+                        @min(self.viewport.content_rows - 1, self.viewport.top + self.viewport.viewport_rows -| 1);
+                    self.selection.move(.{ .row = @intCast(row), .column = self.selection.column }, null, columns);
+                }
+            }
+
+            if (self.selection.copy_pending) {
+                if (self.selection.range()) |range| {
+                    try self.copyTranscriptSelection(screen, display, range, &copied);
+                }
+            }
+
             const transcript = try a.create(tui.Node);
-            transcript.* = .{ .stack = .{ .children = document.items } };
-            const selection_render: ?tui.Selection.Render = if (self.selection.range()) |range| .{
-                .range = range,
-                .copy = if (self.selection.copy_pending) &copied else null,
+            transcript.* = .{ .stack = .{ .children = window.nodes } };
+            var local_scroll: tui.ScrollState = .{
+                .follow_end = false,
+                .top = window.local_top,
+            };
+            const local_selection: ?tui.Selection.Render = if (self.selection.range()) |range| blk: {
+                const win_start: u64 = window.first_row;
+                const win_end: u64 = window.first_row + window.row_count;
+                if (range.end.row < win_start or range.start.row >= win_end) break :blk null;
+                var local_range = range;
+                if (local_range.start.row < win_start) {
+                    local_range.start = .{ .row = 0, .column = 0 };
+                } else {
+                    local_range.start.row -= @intCast(win_start);
+                }
+                if (local_range.end.row >= win_end) {
+                    local_range.end = .{ .row = @intCast(window.row_count -| 1), .column = columns, .boundary = true };
+                } else {
+                    local_range.end.row -= @intCast(win_start);
+                }
+                break :blk .{ .range = local_range, .copy = null };
             } else null;
             const screen_range: ?tui.Selection.Render = if (self.screen_selection.range()) |range| .{
                 .range = range,
                 .copy = if (self.screen_selection.copy_pending) &copied else null,
             } else null;
-            const scroll_now = Io.Timestamp.now(self.io, .awake);
             self.follow_button = null;
             var overlays: std.ArrayList(tui.layout.Overlay) = .empty;
-            const search_paint: ?tui.layout.SearchPaint = if (self.search) |*search| paint: {
-                if (self.job != null) search.index.invalidate();
+            const decorations = try a.create(TranscriptViewport.Decorations);
+            const search_fg = palette.color(.searchMatchText);
+            const search_bg = palette.color(.searchMatchBg);
+            decorations.* = .{
+                .width = columns,
+                .height = viewport_rows,
+                .top = self.viewport.top,
+                .content_rows = self.viewport.content_rows,
+                .follow_end = self.viewport.follow_end,
+                .show_scrollbar = self.preferences.fullscreen_scrollbar != .hidden and (self.preferences.fullscreen_scrollbar == .always or self.scrollbar.visible(scroll_now)),
+                .scrollbar_active = self.scrollbar.active(),
+                .track_color = palette.color(.scrollbarTrack),
+                .thumb_color = palette.color(.scrollbarThumb),
+                .follow_label = " ↓ Jump to latest message · Ctrl+End ",
+                .follow_style = .{
+                    .background = palette.color(.selectedBg),
+                    .foreground = palette.color(.text),
+                },
+                .follow_bounds = &self.follow_button,
+                .search = if (self.search) |*search| search else null,
+                .search_matching = .{ .foreground = search_fg, .background = search_bg, .underline = true },
+                .search_current = .{ .foreground = search_fg, .background = search_bg, .bold = true, .inverse = true },
+            };
+            try overlays.append(a, .{
+                .node = .{ .custom = tui.Component.init(TranscriptViewport.Decorations, decorations) },
+                .column = 0,
+                .row = 0,
+                .width = columns,
+                .height = viewport_rows,
+            });
+            if (self.search) |*search| {
                 if (try search.overlay(a, columns, screen.size.row, hardware, palette)) |search_overlay| try overlays.append(a, search_overlay);
-                const foreground = palette.color(.searchMatchText);
-                const background = palette.color(.searchMatchBg);
-                break :paint .{
-                    .index = &search.index,
-                    .matching = .{ .foreground = foreground, .background = background, .underline = true },
-                    .current = .{ .foreground = foreground, .background = background, .bold = true, .inverse = true },
-                };
-            } else null;
+            }
             if (self.clipboard_flash) |flash| {
                 const message = try std.fmt.allocPrint(a, " {s} ", .{flash.message});
                 const width: u16 = @intCast(@min(columns, kit.terminal.span_display_width.measure(message)));
@@ -3110,34 +3489,13 @@ const App = struct {
                 .children = &.{
                     .{ .grow = 1, .min = 1, .node = .{ .scroll = .{
                         .child = transcript,
-                        .state = &self.scroll,
+                        .state = &local_scroll,
                         .scrollbar = false,
-                        .selection = selection_render,
-                        .search = search_paint,
-                        .auto_scrollbar = if (self.preferences.fullscreen_scrollbar == .hidden) null else .{
-                            .state = &self.scrollbar,
-                            .now = scroll_now,
-                            .track = palette.color(.scrollbarTrack),
-                            .thumb = palette.color(.scrollbarThumb),
-                            .always_visible = self.preferences.fullscreen_scrollbar == .always,
-                        },
-                        .follow_button = .{
-                            .label = " ↓ Jump to latest message · Ctrl+End ",
-                            .style = .{
-                                .background = palette.color(.selectedBg),
-                                .foreground = palette.color(.text),
-                            },
-                            .bounds = &self.follow_button,
-                        },
+                        .selection = local_selection,
                     } } },
                     .{ .node = .{ .stack = .{ .children = children.items } } },
                 },
             } }, .{}, .{ .overlays = overlays.items, .selection = screen_range });
-        } else {
-            try document.appendSlice(a, children.items);
-            try screen.present(.{ .stack = .{ .children = document.items } }, .{
-                .clear_on_shrink = self.preferences.clear_on_shrink orelse false,
-            });
         }
         self.selection.copy_pending = false;
         self.screen_selection.copy_pending = false;
@@ -3149,8 +3507,9 @@ const App = struct {
         }
     }
 
-    fn toggleToolExpansion(self: *App, id: []const u8) !void {
+    fn toggleToolExpansion(self: *App, id: []const u8, slot: ?usize) !void {
         if (self.search) |*search| search.index.invalidate();
+        if (slot) |idx| self.viewport.invalidateSlot(idx) else self.viewport.invalidateAll();
         if (self.tool_expansions.fetchRemove(id)) |previous| {
             self.a.free(previous.key);
             return;
@@ -3193,13 +3552,13 @@ const App = struct {
     }
 
     fn pointerTarget(self: *App, screen: *const tui.Tui, event: kit.terminal.keys.Mouse) ?PointerTarget {
-        if (self.dialog != null or self.thinking_picker != null or event.row >= self.scroll.viewport_rows) return null;
+        if (self.dialog != null or self.thinking_picker != null or event.row >= self.viewport.viewport_rows) return null;
         if (screen.hyperlinkAt(event.column, event.row)) |url| {
             if (std.mem.startsWith(u8, url, "file:///")) return .{
                 .kind = .link,
                 .id = url,
                 .column = event.column,
-                .row = @intCast(self.scroll.top + event.row),
+                .row = @intCast(self.viewport.top + event.row),
             };
         }
         const hit = screen.mouseHit(event.column, event.row) orelse return null;
@@ -3247,18 +3606,24 @@ const App = struct {
                 if (event.button != .left) return;
                 self.selection.clear();
                 if (target.kind == .tool) {
-                    try self.toggleToolExpansion(target.id);
+                    const hit_slot: ?usize = if (screen.mouseHit(event.column, event.row)) |hit| blk: {
+                        const slot_key: u32 = @truncate(hit.key);
+                        break :blk if (slot_key > 0 and slot_key - 1 < self.transcript.items.len) slot_key - 1 else null;
+                    } else null;
+                    try self.toggleToolExpansion(target.id, hit_slot);
                 } else if (target.thinking_run) |thought_run| {
                     const slots = &self.thinking_overrides;
                     const at = std.sort.lowerBound(ThinkingRun, slots.items, thought_run, ThinkingRun.order);
                     if (at < slots.items.len and std.meta.eql(slots.items[at], thought_run)) {
                         _ = slots.orderedRemove(at);
                     } else try slots.insert(self.a, at, thought_run);
+                    self.viewport.invalidateSlot(thought_run.slot);
                     if (self.search) |*search| search.index.invalidate();
                 } else {
                     for (self.arguments.items) |*stream| {
                         if (std.mem.eql(u8, stream.call_id, target.id)) {
                             stream.expansion_override = !stream.expansion_override;
+                            self.viewport.invalidateSlot(stream.slot);
                             break;
                         }
                     }
@@ -3274,33 +3639,33 @@ const App = struct {
     }
 
     fn selectionPoint(self: *const App, column: u32, row: u32, width: u16) ?tui.Selection.Point {
-        if (self.scroll.viewport_rows == 0 or self.scroll.content_rows == 0 or width == 0) return null;
+        if (self.viewport.viewport_rows == 0 or self.viewport.content_rows == 0 or width == 0) return null;
         return .{
-            .row = @intCast(@min(self.scroll.content_rows - 1, self.scroll.top + @min(row, self.scroll.viewport_rows - 1))),
+            .row = @intCast(@min(self.viewport.content_rows - 1, self.viewport.top + @min(row, self.viewport.viewport_rows - 1))),
             .column = @min(column, width - 1),
         };
     }
 
     fn updateSelectionScroll(self: *App, width: u16, now: Io.Timestamp) void {
+        _ = width;
         const due = self.selection.scroll_at orelse return;
         if (!self.selection.active or now.compare(.lt, due)) return;
-        const bottom = self.scroll.content_rows -| self.scroll.viewport_rows;
-        const next = if (self.selection.scroll_direction < 0) self.scroll.top -| 1 else @min(self.scroll.top + 1, bottom);
-        if (next == self.scroll.top) {
+        const bottom = self.viewport.content_rows -| self.viewport.viewport_rows;
+        const next = if (self.selection.scroll_direction < 0) self.viewport.top -| 1 else @min(self.viewport.top + 1, bottom);
+        if (next == self.viewport.top) {
             self.selection.scroll_at = null;
             return;
         }
-        const row = if (self.selection.scroll_direction < 0) next else @min(self.scroll.content_rows - 1, next + self.scroll.viewport_rows - 1);
-        self.selection.move(.{ .row = @intCast(row), .column = self.selection.column }, null, width);
         self.selection_scroll_word = self.selection.granularity == .word;
-        self.scrollBy(if (next < self.scroll.top) -1 else 1, now);
+        self.selection_drag_pending = true;
+        self.scrollBy(if (next < self.viewport.top) -1 else 1, now);
         self.selection.scroll_at = now.addDuration(.fromMilliseconds(50));
     }
 
     fn resolveScrolledWord(self: *App, screen: *const tui.Tui) void {
         if (!self.selection_scroll_word) return;
         self.selection_scroll_word = false;
-        const row = if (self.selection.scroll_direction < 0) 0 else self.scroll.viewport_rows -| 1;
+        const row = if (self.selection.scroll_direction < 0) 0 else self.viewport.viewport_rows -| 1;
         const point = self.selectionPoint(self.selection.column, row, screen.size.col) orelse return;
         const word = screen.selectionWord(point.column, row) orelse return;
         self.selection.move(point, word, screen.size.col);
@@ -3350,7 +3715,7 @@ const App = struct {
         try self.appendEvent(.{ .kind = .notice, .name = error_notice, .text = message });
     }
 
-    fn settleClipboardReads(self: *App, mode: tui.Tui.Mode) !void {
+    fn settleClipboardReads(self: *App) !void {
         var index: usize = 0;
         while (index < self.clipboard_reads.items.len) {
             if (!self.clipboard_reads.items[index].job.done.isSet()) {
@@ -3360,7 +3725,7 @@ const App = struct {
             const read = self.clipboard_reads.orderedRemove(index);
             defer read.job.destroy();
             if (read.focus) |focus| {
-                if (mode != .fullscreen or !std.meta.eql(self.clipboardFocus(), @as(?ClipboardFocus, focus))) continue;
+                if (!std.meta.eql(self.clipboardFocus(), @as(?ClipboardFocus, focus))) continue;
                 const result = read.job.result catch continue;
                 if (result == .text) self.paste(result.text) catch {};
             } else {
@@ -3394,7 +3759,7 @@ const App = struct {
     }
 
     fn settleClipboard(self: *App, screen: *tui.Tui, env: *const std.process.Environ.Map) !void {
-        try self.settleClipboardReads(screen.mode);
+        try self.settleClipboardReads();
         const now = Io.Timestamp.now(self.io, .awake);
         if (self.clipboard_flash) |flash| {
             if (!now.compare(.lt, flash.until)) self.clipboard_flash = null;
@@ -3445,11 +3810,11 @@ const App = struct {
     fn viewportMouse(self: *App, width: u16, event: kit.terminal.keys.Mouse) bool {
         const now = Io.Timestamp.now(self.io, .awake);
         const geometry = tui.ScrollBar.Geometry.init(
-            self.scroll.viewport_rows,
-            @intCast(self.scroll.content_rows),
-            @intCast(self.scroll.top),
+            self.viewport.viewport_rows,
+            @intCast(self.viewport.content_rows),
+            @intCast(self.viewport.top),
         );
-        const over_track = self.preferences.fullscreen_scrollbar != .hidden and geometry != null and width != 0 and event.column == width - 1 and event.row < self.scroll.viewport_rows;
+        const over_track = self.preferences.fullscreen_scrollbar != .hidden and geometry != null and width != 0 and event.column == width - 1 and event.row < self.viewport.viewport_rows;
         if (event.kind == .scroll) {
             const direction: tui.WheelScroll.Direction = switch (event.button) {
                 .wheel_up => .up,
@@ -3608,9 +3973,9 @@ const App = struct {
         const width = screen.size.col;
         if (self.viewportMouse(width, event)) return;
         if (try self.composerMouse(screen, event)) return;
-        const word = if (self.scroll.viewport_rows != 0) screen.selectionWord(@min(event.column, width -| 1), @min(event.row, self.scroll.viewport_rows - 1)) else null;
+        const word = if (self.viewport.viewport_rows != 0) screen.selectionWord(@min(event.column, width -| 1), @min(event.row, self.viewport.viewport_rows - 1)) else null;
         if (event.kind == .press and event.button == .left) {
-            if (self.dialog == null and self.thinking_picker == null and event.row < self.scroll.viewport_rows) {
+            if (self.dialog == null and self.thinking_picker == null and event.row < self.viewport.viewport_rows) {
                 if (self.selectionPoint(event.column, event.row, width)) |point| {
                     self.selection.press(point, word, width, Io.Timestamp.now(self.io, .awake));
                     if (self.selection.initial != null) {
@@ -3624,7 +3989,7 @@ const App = struct {
         if (self.selection.active) {
             if (self.selectionPoint(event.column, event.row, width)) |point| {
                 if (event.kind == .motion and event.button == .left) {
-                    const direction: i8 = if (event.row == 0) -1 else if (event.row >= self.scroll.viewport_rows - 1) 1 else 0;
+                    const direction: i8 = if (event.row == 0) -1 else if (event.row >= self.viewport.viewport_rows - 1) 1 else 0;
                     self.selection.drag(point, word, width, direction, Io.Timestamp.now(self.io, .awake));
                 } else if (event.kind == .release and (event.button == .left or event.button == .none)) {
                     self.selection.finish(point, word, width);
@@ -3769,7 +4134,7 @@ const StartupScreen = struct {
     fn openTerminal(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map) !TerminalScreen {
         return TerminalScreen.start(a, io, .{
             .pool = null,
-            .mode = .main_screen_rerender,
+            .mode = .fullscreen,
             .environment = environ,
             .images = .none,
             .output = .stdout(),
@@ -3832,7 +4197,6 @@ const StartupScreen = struct {
 pub fn chooseStartupWorkspace(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map, missing: []const u8, workspace: []const u8, resources: Theme.Resources, theme: ?[]const u8, labels: *const UiPresentation.WorkspacePrompt) !WorkspaceChoice {
     var startup = try StartupScreen.start(a, io, environ, resources, theme);
     defer startup.stop();
-    defer startup.present(&.{}) catch {};
     var prompt: WorkspacePrompt = .{ .missing = missing, .current = workspace };
     var frame: std.heap.ArenaAllocator = .init(a);
     defer frame.deinit();
@@ -4045,6 +4409,7 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
         if (app.session_name) |name| a.free(name);
         app.preview.deinit(a);
         app.thinking_overrides.deinit(a);
+        app.viewport.deinit(a);
         app.transcript.deinit(a);
         app.tool_images.deinit(a, io);
         app.syntax.deinit();
@@ -4080,9 +4445,9 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
         .iterm2
     else
         .none;
-    var screen_options: tui.Tui.Options = .{
+    const screen_options: tui.Tui.Options = .{
         .pool = null,
-        .mode = Settings.TuiMode.screenMode(preferences.tui_mode orelse .regular),
+        .mode = .fullscreen,
         .output = .stdout(),
         .input_file = .stdin(),
         .input = false,
@@ -4096,7 +4461,7 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
     var terminal_screen = try TerminalScreen.start(a, io, screen_options);
     defer terminal_screen.stop();
     const screen = &terminal_screen.view;
-    app.fullscreen_history = screen.mode == .fullscreen;
+    app.last_columns = @max(1, screen.size.col);
     try app.theme.loadCatalog(a, io, app.theme_resources, .replace);
     _ = app.theme.select(preferences.theme orelse Theme.system_name);
     _ = try app.theme.apply(a, screen.interactive and screen.input != null);
@@ -4158,7 +4523,7 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
         if (app.session_selector) |*selector| try selector.advance();
         app.collectUserShell(false);
         // Replaying Enter can queue a prompt for settle to dispatch.
-        app.settleFileCompletion(screen.mode) catch |err| app.reportError(err);
+        app.settleFileCompletion() catch |err| app.reportError(err);
         try app.settle();
         app.settleAuth();
         const refresh_deadline = try app.updateDiscovery();
@@ -4182,7 +4547,7 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
             const scope = if (first_draw) kit.tracing.beginEvent("cpi.ui.first_draw") else kit.tracing.Buffer.no_trace;
             defer kit.tracing.endEvent(scope);
             const before = if (timings != null) Stamp.now() else null;
-            try app.draw(screen, false);
+            try app.draw(screen);
             if (first_draw) if (timings) |stats| stats.firstPaint(io);
             app.resolveScrolledWord(screen);
             if (app.clipboard_text != null and app.clipboard_job == null) wake.notify();
@@ -4258,13 +4623,13 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
         switch (event) {
             .key => |key| {
                 if (timings != null and pending_key == null) pending_key = Stamp.now();
-                app.key(key, screen.mode) catch |err| app.reportError(err);
+                app.key(key) catch |err| app.reportError(err);
                 // A nonblocking batch keeps input order and gives repaint and
                 // background work a turn even during sustained typing.
                 for (0..31) |_| {
-                    if (app.quit or app.edit_external or app.pending_mode != null) break;
+                    if (app.quit or app.edit_external) break;
                     const next = input.bufferedTextKey() orelse break;
-                    app.key(next, screen.mode) catch |err| app.reportError(err);
+                    app.key(next) catch |err| app.reportError(err);
                 }
                 if (app.edit_external) {
                     app.edit_external = false;
@@ -4314,48 +4679,16 @@ pub fn run(a: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map
             },
             else => {},
         }
-        if (app.pending_mode) |updated| {
-            app.pending_mode = null;
-            if (screen.mode == .append) {
-                app.setNotice("TUI mode requires a terminal.");
-                continue;
-            }
-            const mode = updated.tui_mode.?;
-            if (mode == .fullscreen and (app.job != null or app.user_shell != null)) {
-                app.setNotice("Switch to fullscreen after the current turn or shell command finishes.");
-                continue;
-            }
-            if (try app.applyPreference(updated, .tui_mode)) {
-                terminal_screen.stop();
-                screen_options.mode = mode.screenMode();
-                terminal_screen = try TerminalScreen.start(a, io, screen_options);
-                app.fullscreen_history = screen.mode == .fullscreen;
-                if (app.fullscreen_history) {
-                    // Regular mode already handed completed rows to the terminal.
-                    // Reload the selected branch; this does not touch the editor.
-                    try app.history();
-                } else {
-                    const start = app.transcript.items.len -| App.recent_history_size;
-                    app.discardPrefix(@min(start, app.stablePrefix()));
-                    app.resetViewport();
-                }
-                app.terminal_title_dirty = true;
-                try requestTheme(&app, screen);
-                try app.showStatus(try std.fmt.allocPrint(app.arena, "TUI mode: {s}", .{@tagName(mode)}));
-            }
-        }
     }
     app.stop();
     app.collectUserShell(true);
     app.flushUserShells() catch |err| app.reportError(err);
     try app.drain();
     if (screen.mode == .fullscreen and app.preferences.fullscreen_exit_output != .@"resume-hint") {
-        // Leave only recent output on the main screen, not the entire transcript.
+        // Leave only a capped recent transcript on the main screen on exit.
         try screen.switchMode(.main_screen_rerender);
         app.resetViewport();
-        const start = app.transcript.items.len -| App.recent_history_size;
-        app.discardPrefix(start);
+        try app.renderExitTranscript(screen);
     }
-    if (screen.mode != .fullscreen) try app.draw(screen, true);
     try screen.finish();
 }

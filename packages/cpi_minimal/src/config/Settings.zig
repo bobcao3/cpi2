@@ -15,17 +15,6 @@ pub const CompletionLimit = enum { @"3", @"5", @"7", @"10", @"15", @"20" };
 pub const QuietStartup = enum { true, header, false };
 pub const DoubleEscape = enum { tree, fork, none };
 pub const Scrollbar = enum { auto, always, hidden };
-pub const TuiMode = enum {
-    regular,
-    fullscreen,
-
-    pub fn screenMode(mode: TuiMode) kit.tui.Tui.Mode {
-        return switch (mode) {
-            .regular => .main_screen_flicker_free,
-            .fullscreen => .fullscreen,
-        };
-    }
-};
 pub const ExitOutput = enum { transcript, @"resume-hint" };
 pub const Wheel = enum { auto, @"1", @"2", @"3", @"5", @"10" };
 pub const Transport = enum { http, websocket, @"websocket-cached", auto };
@@ -40,7 +29,6 @@ show_hardware_cursor: ?bool = null,
 editor_padding: ?EditorPadding = null,
 output_padding: ?OutputPadding = null,
 autocomplete_max_items: ?CompletionLimit = null,
-clear_on_shrink: ?bool = null,
 terminal_progress: ?bool = null,
 steering_mode: ?Controller.QueueMode = null,
 follow_up_mode: ?Controller.QueueMode = null,
@@ -48,7 +36,6 @@ transport: ?Transport = null,
 hide_thinking: ?bool = null,
 quiet_startup: ?QuietStartup = null,
 double_escape: ?DoubleEscape = null,
-tui_mode: ?TuiMode = null,
 fullscreen_exit_output: ?ExitOutput = null,
 fullscreen_scrollbar: ?Scrollbar = null,
 fullscreen_copy_on_select: ?bool = null,
@@ -99,7 +86,6 @@ fn effective(self: Settings, comptime item: Item, skill_commands: bool, quiet_st
         .editor_padding => self.editor_padding orelse .@"0",
         .output_padding => self.output_padding orelse .@"1",
         .autocomplete_max_items => self.autocomplete_max_items orelse .@"5",
-        .clear_on_shrink => self.clear_on_shrink orelse false,
         .terminal_progress => self.terminal_progress orelse false,
         .steering_mode => runtime.queue.steering,
         .follow_up_mode => runtime.queue.follow_up,
@@ -107,7 +93,6 @@ fn effective(self: Settings, comptime item: Item, skill_commands: bool, quiet_st
         .hide_thinking => self.hide_thinking orelse false,
         .quiet_startup => self.quiet_startup orelse quietValue(quiet_startup),
         .double_escape => self.double_escape orelse .tree,
-        .tui_mode => self.tui_mode orelse .regular,
         .fullscreen_exit_output => self.fullscreen_exit_output orelse .transcript,
         .fullscreen_scrollbar => self.fullscreen_scrollbar orelse .auto,
         .fullscreen_copy_on_select => self.fullscreen_copy_on_select orelse true,
@@ -184,7 +169,6 @@ pub fn oscProgressTerminal(env: *const std.process.Environ.Map) bool {
 pub fn withTerminalDefaults(self: Settings, env: *const std.process.Environ.Map) Settings {
     var settings = self;
     settings.show_hardware_cursor = envToggle(env, "CPI_HARDWARE_CURSOR", "PI_HARDWARE_CURSOR") orelse self.show_hardware_cursor orelse false;
-    settings.clear_on_shrink = envToggle(env, "CPI_CLEAR_ON_SHRINK", "PI_CLEAR_ON_SHRINK") orelse self.clear_on_shrink orelse false;
     settings.terminal_progress = self.terminal_progress orelse oscProgressTerminal(env);
     return settings;
 }

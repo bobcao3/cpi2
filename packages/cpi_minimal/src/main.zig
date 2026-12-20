@@ -44,7 +44,6 @@ const Options = struct {
     fork_at: ?[]const u8 = null,
     print: bool = false,
     interactive: bool = false,
-    tui_mode: ?Settings.TuiMode = null,
     themes: std.ArrayList([]const u8) = .empty,
     compact: bool = false,
     no_env: bool = false,
@@ -114,7 +113,6 @@ fn usage(a: std.mem.Allocator, io: std.Io, env: *const std.process.Environ.Map) 
             "  -p, --print                       Print the response and exit\n" ++
             "  --prompt TEXT                     Submit a turn in batch mode (or on startup with --interactive); may repeat\n" ++
             "  --interactive                     Run initial prompts, then stay in the TUI\n" ++
-            "  --tui-mode MODE                   Interface mode: regular {s}(default, terminal scrollback){s} or fullscreen\n" ++
             "  --theme PATH                      Load a theme file or directory; may repeat\n" ++
             "  --list-models                     Query configured providers and print model registry JSON {s}(falls back to local catalog){s}\n" ++
             "  -h, --help                        Show this help and exit\n\n" ++
@@ -159,7 +157,6 @@ fn usage(a: std.mem.Allocator, io: std.Io, env: *const std.process.Environ.Map) 
         .{
             bold, reset,
             bold, reset,
-            dim,  reset,
             dim,  reset,
             bold, reset,
             dim,  reset,
@@ -228,7 +225,6 @@ fn usage(a: std.mem.Allocator, io: std.Io, env: *const std.process.Environ.Map) 
             "  FIREWORKS_MODEL                   Model name for Fireworks {s}(registry default){s}\n" ++
             "  FIREWORKS_ACCOUNT_ID              Account ID for Fireworks {s}(default fireworks){s}\n" ++
             "  CPI_HARDWARE_CURSOR               1 or 0 to override hardware cursor setting\n" ++
-            "  CPI_CLEAR_ON_SHRINK               1 or 0 to override clear-on-shrink setting\n" ++
             "  CPI_HYPERLINKS                    1 or 0 to force OSC 8 hyperlinks on or off\n" ++
             "  CPI_IMAGE_PROTOCOL                Override inline image protocol detection\n" ++
             "  CPI_BASH_TIMEOUT                  Default bash tool timeout in seconds\n" ++
@@ -430,10 +426,6 @@ fn options(a: std.mem.Allocator, args: []const []const u8, config: Config) !Opti
         if (i + 1 >= args.len) return cliError("missing value for {s}", .{arg});
         i += 1;
         const value = args[i];
-        if (std.mem.eql(u8, arg, "--tui-mode")) {
-            out.tui_mode = std.meta.stringToEnum(Settings.TuiMode, value) orelse return cliError("invalid --tui-mode '{s}' (expected regular or fullscreen)", .{value});
-            continue;
-        }
         if (std.mem.eql(u8, arg, "--tools") or std.mem.eql(u8, arg, "-t")) {
             has_tool_selection = true;
             const entries = try ToolLoadout.split(a, value);
@@ -509,7 +501,7 @@ fn resumePathAlias(value: []const u8) bool {
 fn takesValue(arg: []const u8) bool {
     if (std.mem.eql(u8, arg, "--request-id") or std.mem.eql(u8, arg, "--receipt") or
         std.mem.eql(u8, arg, "--view-conversation") or
-        std.mem.eql(u8, arg, "--fork") or std.mem.eql(u8, arg, "--conversation") or std.mem.eql(u8, arg, "--tui-mode") or
+        std.mem.eql(u8, arg, "--fork") or std.mem.eql(u8, arg, "--conversation") or
         std.mem.eql(u8, arg, "--theme") or std.mem.eql(u8, arg, "--tools") or std.mem.eql(u8, arg, "-t") or
         std.mem.eql(u8, arg, "--exclude-tools") or std.mem.eql(u8, arg, "-xt")) return true;
     inline for (.{ "--config", "--memory-bytes", "--workspace", "--session", "--session-dir", "--prompt", "--env-file", "--skill", "--mcp-config", "--model", "--provider", "--model-registry", "--base-url", "--reasoning-effort", "--thinking-levels", "--context-window", "--reserve-tokens", "--keep-recent-tokens", "--background-compaction-tokens", "--max-output-tokens", "--provider-retries", "--provider-retry-delay-ms", "--provider-retry-max-delay-ms", "--trace-file" }) |name| {
@@ -878,7 +870,6 @@ fn run(init: std.process.Init) !void {
         break :blk Settings.Loaded{};
     };
     var preferences = saved_settings.preferences.withTerminalDefaults(init.environ_map);
-    if (opt.tui_mode) |mode| preferences.tui_mode = mode;
     const has_launch_files = opt.files.items.len != 0 and !opt.list_models;
     const launch_files: StartupFiles.Files = if (has_launch_files) try StartupFiles.load(a, gpa, init.io, .{
         .cwd = try std.process.currentPathAlloc(init.io, a),

@@ -121,6 +121,53 @@ An added test without that notice has no leverage and must be deleted. Apply the
 same retention rule to added model/proof claims. Do not report success or finish
 the change while the notice or approval is missing.
 
+## Visual QA for rich TUIs
+
+Changes to rich TUI layout, styling or themes, scrolling, overlays, modals,
+borders, diffs, alignment, cursor rendering, or exit-screen output (such as
+`cpi-minimal`) require visual QA using `ghostmux` screenshots. Plain text
+captures and ANSI-sequence checks alone miss clipping, color bleed, border
+misalignment, overlapping overlays, scrollbar defects, and cursor placement
+bugs.
+
+### Capture workflow
+
+1. Build `ghostmux` from the repository root:
+   `anyzig 0.17.1 build build-ghostmux --release=safe`
+2. Store sockets, PTY logs, and screenshots in a private (`0700`) temporary or
+   scratch directory. Do not commit ad-hoc QA screenshots to the repository.
+3. Launch the TUI in a live `ghostmux` PTY session at representative dimensions
+   (for example `100×30`, plus a narrower or resized viewport via
+   `resize-window`), drive real input with `send-input`, and record `--log` so
+   post-exit main-screen output can be replayed:
+   - Live text capture: `ghostmux -S "$sock" capture-pane --uid <id>`
+   - Live screenshot: `ghostmux -S "$sock" screenshot --uid <id> --output <shot.png>`
+   - Exit main-screen replay: `ghostmux --input <session.pty> --png <exit.png> --text <exit.txt>`
+4. Capture the key states affected by the change (for example initial view,
+   scrolled-back view with scrollbar and jump-to-latest control, open overlays
+   or search, resized layout, and post-exit main-screen output).
+
+### Judge screenshots visually
+
+Open and inspect every captured PNG image (for example with `read_file`).
+Generating a screenshot without inspecting it is not visual QA. Judge:
+
+- **Layout and framing:** alignment, wrapping, borders, padding, and row counts
+  with no torn lines, overflow, or unexpected clipping.
+- **Color and resets:** legible contrast and clean SGR reset boundaries with no
+  color or background bleed past inline spans, diffs, headings, or boxes.
+- **Interactive states:** scrollbar thumb/track visibility, jump-to-latest
+  controls, opaque overlays without underlying text bleed-through, anchored
+  composer/footer chrome, and cursor placement.
+- **Resize and exit:** clean reflow after `resize-window` and clean, properly
+  capped post-exit main-screen output.
+
+### Scope
+
+`ghostmux` screenshots verify visual rendering inside Ghostty's VT state
+machine. They complement—and do not replace—automated tests, leak checks,
+timing measurements, or formal verification.
+
 ## Boundaries and enforcement
 
 | Rule                                                                                                                                                                                                                                                            | Enforcement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -133,3 +180,4 @@ the change while the notice or approval is missing.
 | Generate skill glob fixtures from the pinned vanilla Pi revision and its required minimatch version.                                                                                                                                                            | Confirm the reference revision and dependency version before writing fixtures.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | When changing a fixed tool catalog, upgrade restored tool definitions through Controller. `Config.capabilities` only seeds new journals. Preserve dynamic registries in clients that do not own a fixed catalog.                                                | When changing the fixed catalog, reopen an old journal with the actual CLI, run the affected tools, and verify the append-only journal prefix.                                                                                                                                                                                                                                                                                                                                                                        |
 | When changing service contracts, verify denial against real side effects and preserve cancellation and borrowed-context lifetimes.                                                                                                                              | `anyzig 0.17.1 build --fork "$HOME/Kit.zig" test-controller test-services` exercises loopback denial, actual files and processes, reentry, cancellation, and joined shutdown. `./formal/check.sh controller-boundary` runs the gate and checks that it rejects SHA-verified historical Minimal, chat, and effects source files.                                                                                                                                                                                       |
+| Visually QA rich TUI changes with `ghostmux` PNG screenshots (see [Visual QA for rich TUIs](#visual-qa-for-rich-tuis)).                                                                                                                                         | Inspect live and post-exit replay PNGs from `./zig-out/bin/ghostmux` for layout, contrast, resets, overlays, scrolling, resize reflow, and exit output. Keep ad-hoc QA artifacts out of git.                                                                                                                                                                                                                                                                                                                           |

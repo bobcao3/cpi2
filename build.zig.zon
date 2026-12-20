@@ -14,8 +14,8 @@
 
         // Ghostmux
         .ghostty = .{
-            .url = "git+https://github.com/ghostty-org/ghostty#b2c78c9bd9bc88a16d9c3769b0fb17ddde1b78b1",
-            .hash = "ghostty-1.4.1-dev-5UdBC2n3hwUv6wB8nxuvpl9M8uussV2WYbTbpRe2gIbC",
+            .url = "git+https://github.com/ghostty-org/ghostty#ac799855da576e1b5eb8c1853085228f5d48c72e",
+            .hash = "ghostty-1.4.1-dev-5UdBC-ZjsAV-MgWw9Vnrz6zBIEvnvEIkKzzbrYjG1OLt",
         },
         .kb = .{
             .url = "https://github.com/JimmyLefevre/kb/archive/b07373d.tar.gz",
