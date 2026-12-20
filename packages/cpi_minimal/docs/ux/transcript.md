@@ -18,8 +18,10 @@ Click the track to jump within the transcript, or drag the thumb.
 Ctrl+Shift+F opens **Find in transcript**. Search is case-insensitive and treats
 runs of whitespace and rendered row breaks as a single space. Enter or Ctrl+G
 advances to the next match. Shift+Enter or Ctrl+Shift+G goes to the previous
-match. The overlay arrows do the same. Esc closes search and leaves the viewport
-in place.
+match. The overlay arrows do the same. The floating search box uses an opaque
+themed panel fill (`toolPendingBg`), themed borders (`border`), muted hints, and
+accented underlined hover states on the navigation arrows so underlying cards do
+not bleed through. Esc closes search and leaves the viewport in place.
 
 The default composer embeds the working, retry, compaction, and branch-summary
 indicators in its top border. Retries show the attempt and countdown with an Esc
@@ -71,10 +73,34 @@ The first row shows the workspace, its Git branch when available, and the
 explicit session name. It follows branch switches while the UI is open. Detached
 HEAD appears as `(detached)`. Set or inspect the title with `/name`.
 
-The second row shows cumulative usage and the context estimate. Context usage
-appears as unknown after compaction until another assistant response reports
-usage. The provider prefix appears when multiple providers offer models and
-there is room for the complete label.
+The second row shows cumulative usage and the context estimate. Subscription
+routes display `(sub)` without a zero dollar estimate. Context usage appears as
+unknown after compaction until another assistant response reports usage, and
+`0.0%/0 (auto)` is omitted when the context window is unknown. The provider
+prefix appears when multiple providers offer models and there is room for the
+complete label.
+
+## Markdown formatting
+
+Prose and reasoning paragraphs cap line width at `min(width, 108)` columns for
+readability on wide terminals, while code fences and tables use the full
+available width.
+
+- **Headings:** `#` renders bold and underlined, `##` renders bold, and `###`
+  and deeper render bold with a dimmed/muted prefix.
+- **Links:** `[label](url)` links (`http://`, `https://`, `file://`) render as
+  underlined OSC 8 hyperlinks styled with `mdLink` when hyperlinks are enabled,
+  or as `label (url)` using `mdLink` and `mdLinkUrl` otherwise. `grep`/`find`/`ls`
+  target paths and `[Full output: PATH]` lines also emit OSC 8 `file://`
+  hyperlinks when enabled.
+- **Rules, lists, and quotes:** Thematic breaks (`---`, `***`, `___`) draw a
+  horizontal rule in `mdHr`. Unordered (`- `, `* `, `+ `) and ordered (`1. `)
+  list markers use `mdListBullet`. Blockquotes prefix lines with `│ ` in
+  `mdQuoteBorder` and style body text in `mdQuote`.
+- **Inline spans and resets:** Inline formatting follows flanking rules (so
+  `a * b * c` and `* item` stay literal) and handles escapes, `_italic_`,
+  `~~strike~~`, and nested bold/code. Targeted SGR resets preserve outer
+  heading, quote, reasoning, and box-background styles after inline spans.
 
 ## Streaming Markdown tables
 
@@ -122,14 +148,18 @@ cards show the script's duration and omit the execution header that accompanies
 the result sent to the model. Cancelling a script during a nested host operation
 retains the last recorded call list in the transcript.
 
+Word-level diffs render with bold and underline rather than reverse video so
+edits stay legible inside tinted tool boxes.
+
 ## Tool images
 
 Inline previews sit below the tool card in both collapsed and expanded views.
 Kitty displays PNG directly and receives a converted PNG for JPEG, WebP, GIF,
 and BMP. Kitty conversion applies EXIF orientation where present and uses the
-first frame of animated GIF and WebP. iTerm2 receives the original image bytes
-in regular mode. Fullscreen uses the text fallback on iTerm2. Image width and
-terminal cell size affect placement.
+first frame of animated GIF and WebP. Kitty inline images remain enabled when
+exiting fullscreen with recent output (`fullscreen_exit_output != "resume-hint"`).
+iTerm2 receives the original image bytes in regular mode. Fullscreen uses the
+text fallback on iTerm2. Image width and terminal cell size affect placement.
 
 Tool results go through inline image preparation after the final tool hook. When
 conversion or resizing succeeds, the saved transcript and subsequent model

@@ -1,9 +1,10 @@
 # cpi-minimal
 
-Minimal is a coding assistant built on [cpi2](../../README.md). It uses Pi's
-four tools, skills, and a terminal UI. The [agent guide](../agent/README.md)
-explains what the framework owns. Minimal owns the prompts, tools, and UI. Its
-Pi reference is
+Minimal is a coding assistant built on [cpi2](../../README.md). It ships seven
+built-in tools (`read`, `bash`, `edit`, `write`, `grep`, `find`, and `ls`),
+plus `execute_lua` and deferred MCP helpers, skills, and a terminal UI. The
+[agent guide](../agent/README.md) explains what the framework owns. Minimal owns
+the prompts, tools, and UI. Its Pi reference is
 [commit 90b42bca](https://github.com/earendil-works/pi/tree/90b42bca6ed161b8e7ee40ceda9755205c2882ec).
 
 See the [source tree map](docs/README.md#source-tree) for module entry points.
@@ -33,8 +34,10 @@ zig-out/bin/cpi-minimal --session ./work.jsonl.zst --prompt 'Continue the work'
 zig-out/bin/cpi-minimal --continue
 ```
 
-Prompts run in batch mode by default. Add `--interactive` to stay in the TUI.
-Batch input does not run local slash commands. See `--help` for options and
+Positional prompts open the TUI when stdin and stdout are terminals.
+`--prompt` and `--print` select batch mode. Add `--interactive` to submit
+`--prompt` inputs in the TUI and stay interactive. Batch input does not run
+local slash commands. See `--help` for options and
 [CLI rules](docs/ux/process.md) for mode and flag conflicts.
 
 ### User configuration
@@ -126,11 +129,11 @@ widgets. For example,
 the title. Field prefixes and text rows use `text`, and `look` sets the Kit text
 style.
 
-Minimal can load `.env` from the launch folder. Use `--env-file PATH` to pick
-files, or `--no-env` to skip them. See
-[dotenv](../dotenv/README.md#precedence-and-failure) for precedence. Process
-credentials win over saved defaults. A named provider never borrows a key from
-another provider.
+Minimal can load `.env` from the session workspace directory (for both new and
+resumed sessions). Use `--env-file PATH` to pick files, or `--no-env` to skip
+them. See [dotenv](../dotenv/README.md#precedence-and-failure) for precedence.
+Process credentials win over saved defaults. A named provider never borrows a
+key from another provider.
 
 Saved keys are plaintext in `auth.conf`, under `$XDG_DATA_HOME/cpi-minimal` or
 `$HOME/.local/share/cpi-minimal`. Keep it private. Minimal uses mode `0600`, a
@@ -147,13 +150,15 @@ alone. Keys do not enter prompts, tool arguments, or journals.
 - `/login compatible`: Enter the Responses URL and API key. Use Ctrl+B to go
   back.
 
-Login saves a profile but does not switch routes. `/model` (or `/models`)
-switches routes and refreshes online catalogs in the background.
-Cancel the model picker after OAuth to keep the saved login for later. Use
-`/logout` to select a saved profile or `/forget KIND` to confirm removal by
-name. Both commands remove the local profile and stop legacy re-import. Remote
-access, environment keys, and the active route remain available for the current
-process. See [login and picker rules](docs/ux/dialogs.md).
+Login saves a profile immediately before showing model selection (for both
+OAuth and API-key logins) and does not switch routes. `/model` (or `/models`)
+switches routes and refreshes online catalogs in the background, without
+exposing `-pending` provider labels. Cancel the model picker after login to
+keep the saved credentials for later. Use `/logout` to select a saved profile
+or `/forget KIND` to confirm removal by name. Both commands remove the local
+profile and stop legacy re-import. Remote access, environment keys, and the
+active route remain available for the current process. See
+[login and picker rules](docs/ux/dialogs.md).
 
 The saved OpenAI route can renew its key inside an admitted model call. It saves
 the new key before use and stays on the same account. A `401` can force one
@@ -215,9 +220,13 @@ its own route and keys; see
 uses `FIREWORKS_API_KEY`, `FIREWORKS_MODEL`, and optional
 `FIREWORKS_ACCOUNT_ID` (default `fireworks`) for account-scoped model listing;
 service-account roles and the account model access policy still govern what the
-key can run. Use `/login fireworks` or `FIREWORKS_API_KEY`; base URL is
+key can run. Both live discovery and the reference catalog include Fireworks
+serverless routers (`accounts/fireworks/routers/*`, including `-flex` and
+`-ultrafast` tiers). Use `/login fireworks` or `FIREWORKS_API_KEY`; base URL is
 `https://api.fireworks.ai/inference/v1`. Fireworks uses HTTP Responses regardless
-of `OPENAI_TRANSPORT` or the Codex transport setting. Sessions remember whether
+of `OPENAI_TRANSPORT` or the Codex transport setting. In `settings.json`,
+`transport` uses `http` (accepting legacy `sse` on load), `websocket`,
+`websocket-cached`, or `auto`. Sessions remember whether
 you chose the Fireworks or compatible profile, even at the same URL. If an older
 session matches both profiles, use `/model` to choose one. Catalog prices are not a bill.
 
@@ -259,9 +268,12 @@ options.
 
 ## Tools
 
-The default tools are `read`, `bash`, `edit`, and `write`. Use `--tools` to pick
-names or `*` patterns, or pass a list of `+name` and `-name` modifiers.
-`--exclude-tools` removes matching tools. The `defaultTools` setting in
+The built-in tools are `read`, `bash`, `edit`, `write`, `grep`, `find`, and
+`ls`, plus `execute_lua` and deferred MCP helpers. The default enabled set is
+`read`, `bash`, `edit`, and `write`. Use `--tools` to pick names or `*`
+patterns, or pass a list of `+name` and `-name` modifiers. `--exclude-tools`
+removes matching tools. Repeated `--tools` and `--exclude-tools` flags append
+to the selection. The `default_tools` setting (or legacy `defaultTools`) in
 `settings.json` sets the launch defaults.
 
 Use `--tools +grep,+find,+ls` to add the read-only search and directory tools.
@@ -308,10 +320,11 @@ they timed out. Empty or whitespace-only output appears as `(no output)`.
 
 Above 12,000 UTF-16 code units, Bash keeps roughly one third from the start
 and two thirds from the end. The omission marker includes a line range and
-a path to the full raw output. Set `OPPI_BASH_TIMEOUT`, `OPPI_MAX_OUTPUT_CHARS`
-or `OPPI_OUTPUT_DIR` to override the defaults. The default snapshot directory
-is `/tmp/oppi-output`. [Exec](../services/README.md#synchronous-execution)
-keeps separate logs and receipts in `tool-output` for replay.
+a path to the full raw output. Set `CPI_BASH_TIMEOUT`, `CPI_MAX_OUTPUT_CHARS`,
+or `CPI_OUTPUT_DIR` to override the defaults (legacy `OPPI_*` aliases are also
+accepted). The default snapshot directory is `/tmp/oppi-output`.
+[Exec](../services/README.md#synchronous-execution) keeps separate logs and
+receipts in `tool-output` for replay.
 
 Direct calls send text and image attachments to the model. UI details stay
 in the session. MCP and `execute_lua` retain their own result formats.
@@ -350,7 +363,8 @@ paths supplied with `--skill`. The first distinct file with a given skill name
 wins. The slash menu shows `[p]`, `[u]`, or `[t]` for project, user, or
 temporary scope. An explicit path can retain the scope of a matching discovered
 resource. Use `--no-skills` to load only paths supplied with `--skill`. Use
-`/reload` when idle to reload skills. Minimal reads workspace `.pi` settings and
+`/reload` when idle to reload skills and themes (and refresh the `read` tool's
+image auto-resize preference). Minimal reads workspace `.pi` settings and
 user skill paths from its own `config.conf`.
 
 Use `/skill:NAME [args]` to submit a skill with a prompt. Expansion failure
@@ -394,7 +408,11 @@ Shift+Tab cycles thinking effort. Type `@` for recursive file suggestions when
 
 A tool panel can show arguments before any tool runs. Neither a preview nor a
 shell tail is a receipt. Usage counts committed calls, not the provider bill.
-Unknown token counts are not zero. See
+Unknown token counts are not zero. Terminal overrides use `CPI_*` environment
+variables (`CPI_HARDWARE_CURSOR`, `CPI_CLEAR_ON_SHRINK`, `CPI_HYPERLINKS`,
+`CPI_IMAGE_PROTOCOL`, `CPI_FOLLOW_UP_MODE`, `CPI_AFTER_FAILED_RUN`), with legacy
+`PI_*` compatibility aliases accepted for the cursor, shrink, hyperlink, and
+image protocol settings. See
 [transcript and outcomes](docs/ux/transcript.md).
 
 ## Sessions and compaction
@@ -427,9 +445,12 @@ Minimal creates `.jsonl.zst` [journals](../agent/docs/journal.md) and can resume
 `--inspect` or `--watch` with a session path for a
 [read-only view](docs/context-journal.md#read-only-inspection).
 
-`/fork ID` creates a new conversation at that cut. Use `--conversation ID` in
-batch mode or `/select ID` to change the current path. Forking does not revert
-files or processes. See [fork rules](docs/context-journal.md#historical-forks).
+Bare `/fork` opens the user-message picker to fork into a new independent
+session. `/fork ENTRY_ID` creates a child conversation at that cut. Use
+`--conversation ID` to scope batch input, receipts, forks, `--inspect`, and
+`--watch` (`--view-conversation` is kept as a compatibility alias), or
+`/select ID` to change the current path. Forking does not revert files or
+processes. See [fork rules](docs/context-journal.md#historical-forks).
 
 Compaction replaces part of the model context with a summary. It does not erase
 journal history. On failure the old selection stays in place; proposed summary
