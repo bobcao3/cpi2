@@ -22,6 +22,7 @@ const content_aliases = [_][]const u8{ "content", "contents", "text", "data" };
 const offset_aliases = [_][]const u8{ "offset", "start_line", "line" };
 const limit_aliases = [_][]const u8{ "limit", "lines", "max_lines" };
 const timeout_aliases = [_][]const u8{ "timeout", "timeout_seconds", "timeoutSeconds", "timeout_sec" };
+const sgr_reset = "\x1b[22;23;24;39m";
 
 fn argAlias(args: j.Value, comptime names: []const []const u8) j.Value {
     inline for (names) |name| {
@@ -98,9 +99,9 @@ pub fn render(a: Allocator, event: Event, tool: UiPresentation.Tool, display: Di
             var code: [96]u8 = undefined;
             var error_code: [96]u8 = undefined;
             const source = j.get(args, "source");
-            break :title try std.fmt.allocPrint(a, "{s}{s}\x1b[0m{s}{s}\x1b[0m", .{
-                bold(palette.style(.toolTitle)).sgr(&code),      name,
-                display.theme.style(.@"error").sgr(&error_code), if (source == .null or source == .string) "" else " [invalid arg]",
+            break :title try std.fmt.allocPrint(a, "{s}{s}{s}{s}{s}{s}", .{
+                bold(palette.style(.toolTitle)).sgr(&code),      name,                                                       sgr_reset,
+                display.theme.style(.@"error").sgr(&error_code), if (source == .null or source == .string) "" else " [invalid arg]", sgr_reset,
             });
         },
         .other => try genericTitle(a, name, args, expanded, palette),
@@ -170,7 +171,7 @@ pub fn render(a: Allocator, event: Event, tool: UiPresentation.Tool, display: Di
                     const full = j.text(j.get(details, "fullOutputPath"));
                     if (full.len != 0) {
                         try body.append(a, .{ .spacer = 1 });
-                        try body.append(a, colored(try std.fmt.allocPrint(a, "[Full output: {s}]", .{try md.clean(a, full)}), palette.style(.warning)));
+                        try body.append(a, colored(try std.fmt.allocPrint(a, "[Full output: {s}]", .{try linkedPathLabel(a, full, location)}), palette.style(.warning)));
                     }
                 }
             },
@@ -208,7 +209,7 @@ pub fn render(a: Allocator, event: Event, tool: UiPresentation.Tool, display: Di
                 try appendHeadPreview(a, &body, output, limit, palette.style(if (failed) .@"error" else .toolOutput), display, .visual);
                 const full = j.text(j.get(details, "fullOutputPath"));
                 if (!expanded and full.len != 0) {
-                    try body.append(a, colored(try std.fmt.allocPrint(a, "Full output: {s}", .{try md.clean(a, full)}), palette.style(.muted)));
+                    try body.append(a, colored(try std.fmt.allocPrint(a, "Full output: {s}", .{try linkedPathLabel(a, full, location)}), palette.style(.muted)));
                 }
             },
             .search_warning => if (search) |card| try appendSearchWarning(a, &body, &display.presentation.search, card, details, palette.style(.warning)),
@@ -336,9 +337,9 @@ fn wordDiffLine(a: Allocator, prefix: []const u8, indent: []const u8, changes: [
             first = false;
             try bytes.appendSlice(a, change.text[0..plain]);
             if (plain == change.text.len) continue;
-            try bytes.appendSlice(a, "\x1b[7m");
+            try bytes.appendSlice(a, "\x1b[1;4m");
             try bytes.appendSlice(a, change.text[plain..]);
-            try bytes.appendSlice(a, "\x1b[27m");
+            try bytes.appendSlice(a, "\x1b[22;24m");
         }
     }
     return bytes.items;
@@ -466,16 +467,25 @@ fn shortPath(a: Allocator, raw: []const u8, home: []const u8) ![]const u8 {
     return try std.fmt.allocPrint(a, "~{c}{s}", .{ std.fs.path.sep, relative });
 }
 
+fn fileUriOrNull(a: Allocator, raw: []const u8, location: paths.Location) !?[]const u8 {
+    if (raw.len == 0 or !location.hyperlinks) return null;
+    const absolute = paths.resolve(a, location, raw) catch |err| switch (err) {
+        error.InvalidFileUrl => return null,
+        error.OutOfMemory => return error.OutOfMemory,
+    };
+    return try paths.fileUri(a, absolute);
+}
+
+fn linkedPathLabel(a: Allocator, raw: []const u8, location: paths.Location) ![]const u8 {
+    const label = try md.clean(a, raw);
+    const uri = (try fileUriOrNull(a, raw, location)) orelse return label;
+    return kit.terminal.hyperlink.wrap(a, label, uri);
+}
+
 fn ordinaryFileTitle(a: Allocator, name: []const u8, path: ?[]const u8, suffix: []const u8, location: paths.Location, palette: *const Theme.Palette) ![]const u8 {
     const raw = path orelse return fileTitle(a, name, null, suffix, .normal, null, palette, "");
     const label = try shortPath(a, raw, location.home);
-    const uri = if (raw.len > 0 and location.hyperlinks) make_uri: {
-        const absolute = paths.resolve(a, location, raw) catch |err| switch (err) {
-            error.InvalidFileUrl => break :make_uri null,
-            error.OutOfMemory => return error.OutOfMemory,
-        };
-        break :make_uri try paths.fileUri(a, absolute);
-    } else null;
+    const uri = try fileUriOrNull(a, raw, location);
     return fileTitle(a, name, label, suffix, .normal, uri, palette, "");
 }
 
@@ -485,7 +495,8 @@ fn searchTitle(a: Allocator, name: []const u8, card: *const UiPresentation.Searc
     var pattern_code: [96]u8 = undefined;
     const output = palette.style(.toolOutput).sgr(&output_code);
     const raw = stringArgument(j.get(args, "path"));
-    const path = if (raw) |value| if (value.len == 0) "." else try shortPath(a, value, location.home) else "[invalid arg]";
+    const target_raw: ?[]const u8 = if (raw) |value| if (value.len == 0) "." else value else null;
+    const path = if (target_raw) |value| try shortPath(a, value, location.home) else "[invalid arg]";
     const count = j.get(args, "limit");
     const suffix = blk: {
         if (count == .null) break :blk "";
@@ -493,8 +504,8 @@ fn searchTitle(a: Allocator, name: []const u8, card: *const UiPresentation.Searc
         break :blk try std.fmt.allocPrint(a, "{s}{s}{s}", .{ card.limit[0], value, card.limit[1] });
     };
     if (card.heading == .file) {
-        const heading = try ordinaryFileTitle(a, name, if (raw != null) path else null, "", location, palette);
-        return std.fmt.allocPrint(a, "{s}{s}{s}\x1b[0m", .{ heading, output, suffix });
+        const heading = try ordinaryFileTitle(a, name, target_raw, "", location, palette);
+        return std.fmt.allocPrint(a, "{s}{s}{s}{s}", .{ heading, output, suffix, sgr_reset });
     }
     const pattern = stringArgument(j.get(args, "pattern"));
     const active_pattern_style = if (pattern == null) palette.style(.toolDiffRemoved) else palette.style(.accent);
@@ -504,9 +515,16 @@ fn searchTitle(a: Allocator, name: []const u8, card: *const UiPresentation.Searc
         "[invalid arg]";
     const glob = if (card.heading == .regex) j.text(j.get(args, "glob")) else "";
     const glob_label = if (glob.len == 0) "" else try std.fmt.allocPrint(a, " ({s})", .{try md.clean(a, glob)});
-    return std.fmt.allocPrint(a, "{s}{s}\x1b[0m {s}{s}\x1b[0m{s} in {s}{s}{s}\x1b[0m", .{
-        bold(palette.style(.toolTitle)).sgr(&title_code), name,                  active_pattern_style.sgr(&pattern_code), pattern_label,
-        output,                                           try md.clean(a, path), glob_label,                              suffix,
+    const path_label = try md.clean(a, path);
+    const path_display = if (target_raw) |target|
+        if (try fileUriOrNull(a, target, location)) |uri| try kit.terminal.hyperlink.wrap(a, path_label, uri) else path_label
+    else
+        path_label;
+    return std.fmt.allocPrint(a, "{s}{s}{s} {s}{s}{s}{s} in {s}{s}{s}{s}", .{
+        bold(palette.style(.toolTitle)).sgr(&title_code), name,         sgr_reset,
+        active_pattern_style.sgr(&pattern_code),          pattern_label, sgr_reset,
+        output,                                           path_display, glob_label,
+        suffix,                                           sgr_reset,
     });
 }
 
@@ -537,17 +555,21 @@ fn fileTitle(a: Allocator, name: []const u8, path: ?[]const u8, suffix: []const 
     const color = if (path == null) palette.style(.toolDiffRemoved) else if (raw.len == 0 or kind == .skill) palette.style(.toolOutput) else palette.style(.accent);
     const label = if (raw.len == 0) "..." else try md.clean(a, raw);
     const display = if (uri) |target| try kit.terminal.hyperlink.wrap(a, label, target) else label;
-    return std.fmt.allocPrint(a, "{s}{s}\x1b[0m {s}{s}\x1b[0m{s}{s}\x1b[0m{s}{s}{s}{s}\x1b[0m", .{
+    return std.fmt.allocPrint(a, "{s}{s}{s} {s}{s}{s}{s}{s}{s}{s}{s}{s}{s}{s}", .{
         bold(if (kind == .skill) palette.style(.accent) else palette.style(.toolTitle)).sgr(&title_code),
         name,
+        sgr_reset,
         color.sgr(&path_code),
         display,
+        sgr_reset,
         palette.style(.warning).sgr(&suffix_code),
         suffix,
+        sgr_reset,
         palette.style(.dim).sgr(&hint_code),
         if (kind == .normal) "" else " (",
         expand_key,
         if (kind == .normal) "" else " to expand)",
+        sgr_reset,
     });
 }
 
@@ -558,23 +580,27 @@ fn shellTitle(a: Allocator, command: ?[]const u8, args: j.Value, palette: *const
     const timeout = argAlias(args, &timeout_aliases);
     const suffix = switch (timeout) {
         .null => "",
-        .bool => if (timeout.bool) " (timeout trues)" else "",
-        .string => if (timeout.string.len == 0) "" else try std.fmt.allocPrint(a, " (timeout {s}s)", .{try md.clean(a, timeout.string)}),
-        .integer, .float, .number_string => block: {
-            const value = lineNumber(timeout) orelse break :block "";
-            break :block if (value == 0) "" else try std.fmt.allocPrint(a, " (timeout {s}s)", .{try printLineNumber(a, value)});
+        .bool => if (timeout.bool) " (invalid timeout)" else "",
+        .string => if (timeout.string.len == 0) "" else block: {
+            const value = lineNumber(timeout) orelse break :block " (invalid timeout)";
+            break :block if (value <= 0) "" else try std.fmt.allocPrint(a, " (timeout {s}s)", .{try printLineNumber(a, value)});
         },
-        .object => " (timeout [object Object]s)",
-        .array => " (timeout s)",
+        .integer, .float, .number_string => block: {
+            const value = lineNumber(timeout) orelse break :block " (invalid timeout)";
+            break :block if (value <= 0) "" else try std.fmt.allocPrint(a, " (timeout {s}s)", .{try printLineNumber(a, value)});
+        },
+        .object, .array => " (invalid timeout)",
     };
     const raw = command orelse "[invalid arg]";
     const color = if (command == null) palette.style(.toolDiffRemoved) else if (raw.len == 0) palette.style(.toolOutput) else palette.style(.toolTitle);
-    return std.fmt.allocPrint(a, "{s}$ {s}{s}\x1b[0m{s}{s}\x1b[0m", .{
+    return std.fmt.allocPrint(a, "{s}$ {s}{s}{s}{s}{s}{s}", .{
         bold(palette.style(.toolTitle)).sgr(&title_code),
         bold(color).sgr(&command_code),
         if (raw.len == 0) "..." else try md.clean(a, raw),
+        sgr_reset,
         palette.style(.toolOutput).sgr(&output_code),
         suffix,
+        sgr_reset,
     });
 }
 
@@ -582,14 +608,14 @@ fn genericTitle(a: Allocator, name: []const u8, args: j.Value, expanded: bool, p
     var title_code: [96]u8 = undefined;
     const safe = try md.clean(a, name);
     const style = bold(palette.style(.toolTitle)).sgr(&title_code);
-    if (args == .null) return std.fmt.allocPrint(a, "{s}{s}\x1b[0m", .{ style, safe });
+    if (args == .null) return std.fmt.allocPrint(a, "{s}{s}{s}", .{ style, safe, sgr_reset });
     const encoded = try std.json.Stringify.valueAlloc(a, args, .{ .whitespace = if (expanded) .indent_2 else .minified });
     const body = try md.clean(a, encoded);
-    if (expanded) return std.fmt.allocPrint(a, "{s}{s}\x1b[0m\n{s}", .{ style, safe, body });
-    if (body.len <= 100) return std.fmt.allocPrint(a, "{s}{s}\x1b[0m {s}", .{ style, safe, body });
+    if (expanded) return std.fmt.allocPrint(a, "{s}{s}{s}\n{s}", .{ style, safe, sgr_reset, body });
+    if (body.len <= 100) return std.fmt.allocPrint(a, "{s}{s}{s} {s}", .{ style, safe, sgr_reset, body });
     var cut: usize = 97;
     while (body[cut] & 0xc0 == 0x80) cut -= 1;
-    return std.fmt.allocPrint(a, "{s}{s}\x1b[0m {s}...", .{ style, safe, body[0..cut] });
+    return std.fmt.allocPrint(a, "{s}{s}{s} {s}...", .{ style, safe, sgr_reset, body[0..cut] });
 }
 
 fn colored(text: []const u8, color: tui.Style) tui.Node {
@@ -795,12 +821,11 @@ fn appendScriptCall(a: Allocator, body: *std.ArrayList(tui.Node), call: j.Value,
     else
         "";
     const name = try md.clean(a, j.text(j.get(call, "name")));
-    try body.append(a, tui.text(try std.fmt.allocPrint(a, "{s}{s}\x1b[0m {s}{s}\x1b[0m{s}{s}{s}\x1b[0m{s}{s}\x1b[0m", .{
-        theme.style(role).sgr(&icon_style),        icon,
-        theme.style(.toolTitle).sgr(&title_style), name,
-        theme.style(.muted).sgr(&muted_style),     if (args.len == 0) "" else " ",
-        args,                                      theme.style(.dim).sgr(&dim_style),
-        duration,
+    try body.append(a, tui.text(try std.fmt.allocPrint(a, "{s}{s}{s} {s}{s}{s}{s}{s}{s}{s}{s}{s}{s}", .{
+        theme.style(role).sgr(&icon_style),        icon, sgr_reset,
+        theme.style(.toolTitle).sgr(&title_style), name, sgr_reset,
+        theme.style(.muted).sgr(&muted_style),     if (args.len == 0) "" else " ", args, sgr_reset,
+        theme.style(.dim).sgr(&dim_style),         duration, sgr_reset,
     }), .plain));
     if (expanded) {
         const reason = try plainOutput(a, j.text(j.get(call, "error")));

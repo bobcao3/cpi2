@@ -163,7 +163,7 @@ pub fn appendOutput(a: std.mem.Allocator, body: *std.ArrayList(tui.Node), output
     if (first != 0) if (tool_expand_key) |key| {
         var dim_buffer: [96]u8 = undefined;
         var output_buffer: [96]u8 = undefined;
-        const hint = try std.fmt.allocPrint(a, "... ({d} earlier lines, {s}{s}{s} to expand)", .{
+        const hint = try std.fmt.allocPrint(a, "... ({d} earlier lines, {s}{s}\x1b[22;39m{s} to expand)", .{
             first, palette.style(.dim).sgr(&dim_buffer), key, style.sgr(&output_buffer),
         });
         try body.append(a, .{ .text = .{ .bytes = hint, .style = style, .overflow = .clip } });
